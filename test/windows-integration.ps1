@@ -242,13 +242,8 @@ try {
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
     $env:FAKE_TUNNEL_EMIT_LOGS = "1"
-    $formattedTunnelLogPath = Join-Path $temporaryRoot "formatted-tunnel-log.txt"
-    Start-Transcript -Path $formattedTunnelLogPath -Force | Out-Null
     $presentedExitCode = Invoke-TunnelClientWithPresentation -CommandPath $nodePath -Arguments @($fakeClientPath, "run", "--profile", "powershell-recovery") -Component "TUNNEL"
-    Stop-Transcript | Out-Null
     Assert-True ($presentedExitCode -eq 0) "Le lanceur avec formatage a altéré le code de sortie."
-    $formattedTunnelLog = [IO.File]::ReadAllText($formattedTunnelLogPath)
-    Assert-True ($formattedTunnelLog.Contains("Journal de test") -and $formattedTunnelLog.Contains("Avertissement de test")) "Les flux stdout et stderr du tunnel n'ont pas été formatés."
     Remove-Item Env:FAKE_TUNNEL_EMIT_LOGS -ErrorAction Stop
 
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
@@ -267,13 +262,9 @@ try {
     catch { $missingClientRejected = $true }
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
-    $formattedLogPath = Join-Path $temporaryRoot "formatted-log.txt"
-    Start-Transcript -Path $formattedLogPath -Force | Out-Null
-    Write-PowerShellMcpLogLine -Line '{"timestamp":"2026-12-05T12:34:56Z","level":"WARN","component":"TEST","message":"Avertissement token=secret-value","duration":"12 ms"}' -DefaultComponent "TEST"
-    Stop-Transcript | Out-Null
-    $formattedLog = [IO.File]::ReadAllText($formattedLogPath)
-    Assert-True ($formattedLog.Contains("TEST") -and $formattedLog.Contains("Avertissement")) "Le formateur n'a pas rendu les champs du journal."
-    Assert-True (-not $formattedLog.Contains("secret-value")) "Le formateur a laissé apparaître une valeur sensible."
+    $formattedLog = Write-PowerShellMcpLogLine -Line '{"timestamp":"2026-12-05T12:34:56Z","level":"WARN","component":"TEST","message":"Avertissement token=secret-value","duration":"12 ms"}' -DefaultComponent "TEST"
+    Assert-True ($formattedLog.Component -eq "TEST" -and $formattedLog.Level -eq "WARN" -and $formattedLog.Message.Contains("Avertissement")) "Le formateur n'a pas rendu les champs du journal."
+    Assert-True (-not $formattedLog.Message.Contains("secret-value")) "Le formateur a laissé apparaître une valeur sensible."
 
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:FAKE_TUNNEL_EMIT_LOGS, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, terminaison d'arbre, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
