@@ -126,6 +126,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - label: "7.0.0 — minimum technique candidat"
+            version: "7.0.0"
           - label: "7.6.6 LTS"
             version: "7.6.6"
           - label: "7.7.0 stable"

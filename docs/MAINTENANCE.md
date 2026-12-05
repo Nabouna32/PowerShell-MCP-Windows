@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
+Version : 1.0.5  
+Dernière mise à jour : 2026-12-05 23:01:13 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -27,13 +27,13 @@ Le calendrier effectif est défini uniquement dans [`.github/dependabot.yml`](..
 
 ## Versions PowerShell
 
-La matrice CI et les choix proposés par Setup sont volontairement alignés sur les mêmes versions testées : Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable. Lorsqu'une nouvelle version LTS ou stable doit être proposée, mettre à jour ensemble :
+La matrice CI mesure les versions effectivement testées ; elle ne doit jamais devenir une liste blanche d'exécution. Le minimum technique PowerShell 7 est 7.0.0, confirmé par les tests d'intégration Windows et MCP de la CI de la PR #32. Setup accepte toute version PowerShell 7 signée par Microsoft à partir de ce minimum, y compris les versions intermédiaires et les préversions plus récentes, en signalant celles qui ne figurent pas dans la matrice. PowerShell 7.6.6 LTS et 7.7.0 stable sont les versions épinglées proposées en l'absence d'une installation compatible. Setup privilégie la version 7 compatible la plus récente déjà détectée et ne propose pas de rétrogradation. Lorsqu'une nouvelle version LTS ou stable doit être proposée au téléchargement, mettre à jour ensemble :
 
 - les versions testées dans `.github/workflows/ci.yml` ;
 - les versions proposées, les tags de release et les empreintes SHA-256 dans `scripts/Setup-PowerShell-MCP.ps1` ;
 - les versions validées dans `docs/TESTING.md` et les choix décrits dans `docs/INSTALLATION.md`.
 
-Ne pas faire pointer Setup vers une version PowerShell 7 qui n'a pas encore passé la matrice CI. Les archives sont installées en mode portable sous le dossier local du projet, leur SHA-256 et la signature Microsoft du binaire sont vérifiées ; ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
+Ne pas télécharger automatiquement une version non testée. Les archives proposées par Setup restent des versions stables explicitement épinglées ; leur SHA-256 et la signature Microsoft du binaire sont vérifiées. Les installations existantes accessibles sont comparées par version ; la plus récente qui respecte le minimum et la signature est présélectionnée. Une version hors matrice reste acceptée avec avertissement, mais son fonctionnement n'est pas garanti. Ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
 
 ## Parcours d'une mise à jour
 

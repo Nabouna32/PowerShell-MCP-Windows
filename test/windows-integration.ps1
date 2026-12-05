@@ -1,10 +1,45 @@
 ﻿$ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
+. (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
 
 function Assert-True {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw $Message }
 }
+
+$versionCompatibilityCases = @(
+    @{ Output = "PowerShell 7.0.0"; Expected = $true; Tested = $true }
+    @{ Output = "PowerShell 7.6.5"; Expected = $true; Tested = $false }
+    @{ Output = "PowerShell 7.7.0-preview.5"; Expected = $true; Tested = $false }
+    @{ Output = "PowerShell 8.0.0-beta.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 6.2.0"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 7.0.0-preview.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell version inconnue"; Expected = $false; Tested = $false }
+)
+foreach ($versionCase in $versionCompatibilityCases) {
+    $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionCase.Output
+    Assert-True (($null -ne $versionStatus) -eq $versionCase.Expected) "La détection du minimum technique est incorrecte pour $($versionCase.Output)."
+    if ($versionCase.Expected) {
+        Assert-True ($versionStatus.IsTested -eq $versionCase.Tested) "La détection de présence dans la matrice CI est incorrecte pour $($versionCase.Output)."
+    }
+}
+
+$runtimeCandidates = @(
+    [pscustomobject]@{
+        Source = "C:\PowerShell\7.6.6\pwsh.exe"
+        VersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput "PowerShell 7.6.6"
+    }
+    [pscustomobject]@{
+        Source = "C:\PowerShell\7.7.0-preview.5\pwsh.exe"
+        VersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput "PowerShell 7.7.0-preview.5"
+    }
+    [pscustomobject]@{
+        Source = "C:\PowerShell\7.7.0\pwsh.exe"
+        VersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput "PowerShell 7.7.0"
+    }
+)
+$selectedRuntime = Select-PowerShellMcpVersion -Candidates $runtimeCandidates
+Assert-True ($selectedRuntime.Source -eq "C:\PowerShell\7.7.0\pwsh.exe") "Setup n'a pas privilégié la version stable la plus récente face à une LTS plus ancienne et une préversion de même version."
 
 function ConvertTo-KeyInfo {
     param([ConsoleKey]$Key, [char]$Character = [char]0)
@@ -85,10 +120,13 @@ try {
     $powerShellExecutableName = if ($PSVersionTable.PSVersion.Major -ge 6) { "pwsh.exe" } else { "powershell.exe" }
     $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
     if ($PSVersionTable.PSVersion.Major -ge 6) {
-        . (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
         $selectedExistingEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "1" }
-        Assert-True ($selectedExistingEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Setup n'a pas conservé le moteur PowerShell 7 existant sélectionné."
-        $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "4" }
+        $selectedVersionOutput = (& $selectedExistingEngine --version).Trim()
+        $selectedVersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $selectedVersionOutput
+        Assert-True ($null -ne $selectedVersionStatus) "Setup n'a pas sélectionné une installation PowerShell 7 compatible."
+        Assert-True ($selectedVersionStatus.CoreVersion -ge $PSVersionTable.PSVersion) "Setup n'a pas privilégié la version PowerShell 7 compatible la plus récente détectée."
+        $legacyChoice = if ($selectedVersionStatus.CoreVersion -lt [version]"7.6.6") { "4" } elseif ($selectedVersionStatus.CoreVersion -lt [version]"7.7.0" -or ($selectedVersionStatus.CoreVersion -eq [version]"7.7.0" -and $selectedVersionStatus.IsPrerelease)) { "3" } else { "2" }
+        $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { $legacyChoice }
         $expectedLegacyEngineFromSetup = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         Assert-True ($selectedLegacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngineFromSetup)) "Setup ne permet pas de conserver explicitement Windows PowerShell 5.1."
     }
