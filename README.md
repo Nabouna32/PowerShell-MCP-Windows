@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
 Version : 0.1.8  
-Dernière mise à jour : 2026-12-05 14:49:38 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 15:00:19 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -38,7 +38,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 
 ## Installation initiale
 
-1. Cloner ce dépôt sur le PC, par exemple dans `C:\\dev\\projects\\PowerShell-MCP-Windows`.
+1. Cloner ce dépôt sur le PC, par exemple dans `C:\dev\projects\PowerShell-MCP-Windows`.
 2. Créer un nouveau tunnel dans Platform. **Ne pas réutiliser l'identifiant du tunnel de Nabouna-MCP** : les deux serveurs doivent pouvoir tomber et redémarrer indépendamment.
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC et attendre la fin du processus élevé : son code de sortie est retransmis au lanceur initial.
