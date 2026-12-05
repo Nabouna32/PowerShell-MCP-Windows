@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
 Version : 1.0.8  
-Dernière mise à jour : 2026-12-05 23:58:22 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 ## Vue d'ensemble
 
