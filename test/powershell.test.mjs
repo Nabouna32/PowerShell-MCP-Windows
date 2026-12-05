@@ -107,6 +107,17 @@ test("arrête le processus lorsque la limite de sortie est dépassée", async ()
   assert.equal(result.terminationError, undefined);
 });
 
+test("limite conjointement les sorties standard et d'erreur à quatre Mio", async () => {
+  const result = await executePowerShell({
+    script: "[Console]::Write(('o' * 3145728)); [Console]::Error.Write(('e' * 3145728)); Start-Sleep -Seconds 5",
+    timeoutSeconds: 10
+  });
+
+  assert.equal(result.outputTruncated, true);
+  assert.ok(Buffer.byteLength(result.stdout, "utf8") + Buffer.byteLength(result.stderr, "utf8") <= 4 * 1024 * 1024);
+  assert.equal(result.terminationError, undefined);
+});
+
 test("respecte le délai maximal demandé", async () => {
   const result = await executePowerShell({
     script: "Start-Sleep -Seconds 10",
@@ -139,10 +150,22 @@ test("signale un échec d'arrêt au lieu d'attendre indéfiniment", async () => 
   }
 });
 
-test("arrête aussi les processus enfants après un timeout", async () => {
-  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-child-"));
+test("arrête les processus descendants imbriqués après un timeout", async () => {
+  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-descendants-"));
   const childPidPath = path.join(temporaryDirectory, "child.pid").replaceAll("'", "''");
+  const grandchildPidPath = path.join(temporaryDirectory, "grandchild.pid").replaceAll("'", "''");
   const parentPidPath = path.join(temporaryDirectory, "parent.pid").replaceAll("'", "''");
+  const grandchildScript = [
+    "[IO.File]::WriteAllText('" + grandchildPidPath + "', [string]$PID)",
+    "Start-Sleep -Seconds 30"
+  ].join("\r\n");
+  const encodedGrandchildScript = Buffer.from(grandchildScript, "utf16le").toString("base64");
+  const childScript = [
+    "$grandchild = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedGrandchildScript + "') -PassThru -WindowStyle Hidden",
+    "[IO.File]::WriteAllText('" + childPidPath + "', [string]$PID)",
+    "Start-Sleep -Seconds 30"
+  ].join("\r\n");
+  const encodedChildScript = Buffer.from(childScript, "utf16le").toString("base64");
   let parentPid;
   let result;
 
@@ -150,31 +173,32 @@ test("arrête aussi les processus enfants après un timeout", async () => {
     const resultPromise = executePowerShell({
       script: [
         "[IO.File]::WriteAllText('" + parentPidPath + "', [string]$PID)",
-        "$child = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList '-NoProfile -Command \"Start-Sleep -Seconds 30\"' -PassThru -WindowStyle Hidden",
-        "[IO.File]::WriteAllText('" + childPidPath + "', [string]$child.Id)",
+        "Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedChildScript + "') -WindowStyle Hidden | Out-Null",
         "Start-Sleep -Seconds 30"
       ].join("\r\n"),
-      timeoutSeconds: 2
+      timeoutSeconds: 3
     });
     parentPid = Number((await waitForFile(path.join(temporaryDirectory, "parent.pid"))).trim());
     assert.ok(Number.isInteger(parentPid) && parentPid > 0);
+    const childPid = Number((await waitForFile(path.join(temporaryDirectory, "child.pid"))).trim());
+    const grandchildPid = Number((await waitForFile(path.join(temporaryDirectory, "grandchild.pid"))).trim());
+    assert.ok(Number.isInteger(childPid) && childPid > 0);
+    assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
     result = await resultPromise;
 
     assert.equal(result.timedOut, true);
-    const childPid = Number((await readFile(path.join(temporaryDirectory, "child.pid"), "utf8")).trim());
-    assert.ok(Number.isInteger(childPid) && childPid > 0);
-
     const probe = await executePowerShell({
-      script: "if (Get-Process -Id " + childPid + " -ErrorAction SilentlyContinue) { exit 9 }; [Console]::Write('child-stopped')",
+      script: "@(" + childPid + ", " + grandchildPid + ") | ForEach-Object { if (Get-Process -Id $_ -ErrorAction SilentlyContinue) { exit 9 } }; [Console]::Write('descendants-stopped')",
       timeoutSeconds: 10
     });
     assert.equal(probe.exitCode, 0);
-    assert.match(probe.stdout, /child-stopped/);
+    assert.match(probe.stdout, /descendants-stopped/);
   } finally {
     if (parentPid && !result) await terminateProcessTreeForTest(parentPid);
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
 });
+
 
 test("refuse un délai hors limites", async () => {
   await assert.rejects(
