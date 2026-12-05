@@ -28,10 +28,10 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 1. Clonez le dépôt dans un dossier local :
 
-```powershell
-git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
-Set-Location PowerShell-MCP-Windows
-```
+   ```powershell
+   git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
+   Set-Location PowerShell-MCP-Windows
+   ```
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel : [Paramètres des tunnels](https://platform.openai.com/settings/organization/tunnels). Associez-le aussi à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
