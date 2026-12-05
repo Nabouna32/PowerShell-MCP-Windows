@@ -41,9 +41,13 @@ Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 co
 
 Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
 
-Les versions 7 téléchargées par Setup sont extraites dans le dossier local du projet et ne modifient pas les installations MSI, Microsoft Update ou winget. Les installations existantes sont examinées depuis leur chemin d'origine ; parmi elles, la plus récente qui respecte le minimum et la signature Microsoft est présélectionnée. Setup n'installe pas une version épinglée plus ancienne lorsqu'une version supérieure est déjà détectée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
+Setup ne télécharge ni n'installe PowerShell. Les installations existantes sont examinées depuis leur chemin d'origine ; la plus récente qui respecte le minimum et la signature Microsoft est sélectionnée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
 
-## Présentation et journaux\n\nLes sorties du client tunnel sont capturées séparément, puis rendues avec l'heure locale `HH:mm:ss`, un niveau coloré (INFO, WARN, ERROR, DEBUG), un composant et les détails utiles. Le serveur Node.js émet ses événements structurés sur `stderr`. Le flux `stdout` reste exclusivement réservé au protocole MCP stdio. Les messages sont expurgés des valeurs de secrets reconnues avant affichage.\n\n## Verrouillage local
+## Présentation et journaux
+
+Les sorties du client tunnel sont capturées séparément, puis rendues avec l'heure locale `HH:mm:ss`, un niveau coloré (INFO, WARN, ERROR, DEBUG), un composant et les détails utiles. Le serveur Node.js émet ses événements structurés sur `stderr`. Le flux `stdout` reste exclusivement réservé au protocole MCP stdio. Les messages sont expurgés des valeurs de secrets reconnues avant affichage.
+
+## Verrouillage local
 
 Le fichier `runtime.lock` est ouvert avec `FileShare.None` : un seul processus `Setup.cmd` ou `Start.cmd` du même profil Windows peut le détenir. Cela évite les installations concurrentes et les doubles démarrages accidentels. Le fichier reste vide et le système libère le verrou à la fermeture du processus.
 
