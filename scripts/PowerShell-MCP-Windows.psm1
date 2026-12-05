@@ -195,7 +195,7 @@ function Get-PowerShellMcpCandidatePaths {
         $installationRoots += (Join-Path ${env:ProgramFiles(x86)} "PowerShell")
     }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\\PowerShell")
+        $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\PowerShell")
     }
 
     foreach ($root in $installationRoots) {
@@ -209,9 +209,9 @@ function Get-PowerShellMcpCandidatePaths {
     }
 
     $appPathKeys = @(
-        "HKLM:\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
-        "HKLM:\SOFTWARE\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
-        "HKCU:\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe"
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe"
     )
     foreach ($key in $appPathKeys) {
         if (Test-Path -LiteralPath $key) {
@@ -289,7 +289,7 @@ function Resolve-PowerShellMcpExecutable {
         throw "Aucune installation PowerShell 7 compatible n'a été détectée et SystemRoot est absent."
     }
 
-    $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
     $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
     if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\.1\.") {
