@@ -46,6 +46,15 @@ jobs:
           if (-not $setupContent.Contains('Read-MaskedInput -Prompt "Identifiant du tunnel')) {
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
           }
+          if (-not $setupContent.Contains('Get-Command "npm.cmd"')) {
+            throw "Setup doit appeler directement npm.cmd."
+          }
+          if ($setupContent.Contains('powerShellExecutable =')) {
+            throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
+          }
+          if (-not $moduleContent.Contains('Get-Command "pwsh.exe"')) {
+            throw "La détection dynamique du moteur PowerShell est absente."
+          }
           if (-not $setupContent.Contains('-AsSecureString')) {
             throw "La clé runtime doit être conservée en SecureString."
           }
