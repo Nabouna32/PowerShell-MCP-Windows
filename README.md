@@ -15,7 +15,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Fonctionnalités
 
 - Installation et démarrage guidés avec `Setup.cmd` et `Start.cmd`.
-- Setup et Start s'exécutent avec la version PowerShell compatible la plus récente déjà installée, préversion comprise ; Windows PowerShell 5.1 n'est utilisé qu'en l'absence de PowerShell 7 compatible.
+- L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
