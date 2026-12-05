@@ -1,4 +1,5 @@
 ﻿#requires -Version 5.1
+param([switch]$WaitAtEnd)
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -15,7 +16,7 @@ $profileName = "powershell-recovery"
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
+    $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" -WaitAtEnd' -f $PSCommandPath
     $elevatedProcess = Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -WorkingDirectory $repoRoot -Wait -PassThru
     exit $elevatedProcess.ExitCode
 }
@@ -155,4 +156,9 @@ finally {
 }
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
+    if ($WaitAtEnd) {
+        Write-Information -MessageData "" -InformationAction Continue
+        Write-Information -MessageData "Installation terminee. Appuyez sur une touche pour fermer cette fenetre..." -InformationAction Continue
+        [void][Console]::ReadKey($true)
+    }
 }
