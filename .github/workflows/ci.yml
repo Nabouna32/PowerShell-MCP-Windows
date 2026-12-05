@@ -44,6 +44,8 @@ jobs:
           )
           $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
+          $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
+          $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
           if (-not $setupContent.Contains('Read-Host -Prompt "Identifiant du tunnel')) {
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
           }
@@ -52,6 +54,12 @@ jobs:
           }
           if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
             throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
+          }
+          if (-not $presentationContent.Contains("Invoke-PowerShellMcpHostSelection") -or -not $startContent.Contains("Invoke-PowerShellMcpHostSelection")) {
+            throw "Setup et Start doivent sélectionner le même moteur PowerShell récent."
+          }
+          if (-not $startContent.Contains("--log.format=json") -or -not $presentationContent.Contains("Write-PowerShellMcpLogLine")) {
+            throw "Le formatage structuré des journaux est absent."
           }
           if (-not $moduleContent.Contains('Get-Command "pwsh.exe"')) {
             throw "La détection dynamique du moteur PowerShell est absente."
