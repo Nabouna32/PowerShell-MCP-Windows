@@ -1,5 +1,7 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
@@ -97,17 +99,32 @@ if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
     throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
 }
 
-if (-not [string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
-    $secureKey = ConvertTo-SecureString -String $env:CONTROL_PLANE_API_KEY -AsPlainText -Force
-}
-else {
-    $secureKey = Read-Host "Clé runtime OpenAI (saisie masquée, enregistrée localement avec DPAPI)" -AsSecureString
-}
+Write-Host "La clé runtime sera saisie de manière masquée et protégée par DPAPI CurrentUser."
+$secureKey = Read-Host "Clé runtime OpenAI (saisie masquée)" -AsSecureString
 if ($secureKey.Length -eq 0) {
     throw "La clé runtime OpenAI est vide."
 }
-$encryptedKey = ConvertFrom-SecureString -SecureString $secureKey
-Set-Content -LiteralPath $secretPath -Value $encryptedKey -Encoding ASCII
+
+Add-Type -AssemblyName System.Security
+$keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+$keyBytes = [byte[]]::new($secureKey.Length * 2)
+try {
+    [Runtime.InteropServices.Marshal]::Copy($keyPointer, $keyBytes, 0, $keyBytes.Length)
+    $protectedBytes = [Security.Cryptography.ProtectedData]::Protect(
+        $keyBytes,
+        $null,
+        [Security.Cryptography.DataProtectionScope]::CurrentUser
+    )
+    $encryptedKey = [Convert]::ToBase64String($protectedBytes)
+    Set-Content -LiteralPath $secretPath -Value $encryptedKey -Encoding ASCII
+}
+finally {
+    [Array]::Clear($keyBytes, 0, $keyBytes.Length)
+    if ($null -ne $protectedBytes) {
+        [Array]::Clear($protectedBytes, 0, $protectedBytes.Length)
+    }
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)
+}
 
 $config = [ordered]@{
     tunnelId = $tunnelId
@@ -116,12 +133,12 @@ $config = [ordered]@{
 }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 
-$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+$plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
-    $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
 }
 finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
 }
 $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
@@ -143,4 +160,4 @@ Write-Host ""
 Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
 Write-Host "Profil : $profileName"
 Write-Host "Tunnel : $tunnelId"
-Write-Host "Clé runtime : enregistrée chiffrée DPAPI, jamais écrite en clair sur disque."
+Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque."

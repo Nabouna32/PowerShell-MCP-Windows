@@ -22,6 +22,46 @@ jobs:
           node-version: 22
       - name: Installer les dépendances
         run: npm install --no-audit --no-fund
+      - name: Vérifier les scripts PowerShell et DPAPI
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $scriptPaths = @(
+            "scripts/Setup-PowerShell-MCP.ps1",
+            "scripts/Start-PowerShell-MCP.ps1"
+          )
+          foreach ($scriptPath in $scriptPaths) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $scriptPath),
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "Erreur de syntaxe PowerShell dans $scriptPath"
+            }
+            $scriptBytes = [IO.File]::ReadAllBytes((Join-Path $PWD $scriptPath))
+            if ($scriptBytes.Length -lt 3 -or $scriptBytes[0] -ne 0xEF -or $scriptBytes[1] -ne 0xBB -or $scriptBytes[2] -ne 0xBF) {
+              throw "Le script $scriptPath doit être encodé en UTF-8 avec BOM."
+            }
+          }
+          Add-Type -AssemblyName System.Security
+          $sample = [Text.Encoding]::UTF8.GetBytes("DPAPI Windows CI")
+          $protected = [Security.Cryptography.ProtectedData]::Protect(
+            $sample,
+            $null,
+            [Security.Cryptography.DataProtectionScope]::CurrentUser
+          )
+          $unprotected = [Security.Cryptography.ProtectedData]::Unprotect(
+            $protected,
+            $null,
+            [Security.Cryptography.DataProtectionScope]::CurrentUser
+          )
+          if ([Text.Encoding]::UTF8.GetString($unprotected) -ne "DPAPI Windows CI") {
+            throw "Le test de chiffrement/déchiffrement DPAPI a échoué."
+          }
       - name: Vérifier la syntaxe
         run: npm run check
       - name: Exécuter les tests Windows

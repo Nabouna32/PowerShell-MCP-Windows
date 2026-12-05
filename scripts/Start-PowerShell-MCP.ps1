@@ -1,5 +1,7 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
@@ -29,14 +31,23 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "node_modules") -PathType 
     throw "Les dépendances Node.js sont absentes. Lancer Setup.cmd."
 }
 
+Add-Type -AssemblyName System.Security
 $encryptedKey = (Get-Content -LiteralPath $secretPath -Raw).Trim()
-$secureKey = ConvertTo-SecureString -String $encryptedKey
-$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+$protectedBytes = [Convert]::FromBase64String($encryptedKey)
+$plainBytes = [Security.Cryptography.ProtectedData]::Unprotect(
+    $protectedBytes,
+    $null,
+    [Security.Cryptography.DataProtectionScope]::CurrentUser
+)
 try {
-    $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    $env:CONTROL_PLANE_API_KEY = [Text.Encoding]::Unicode.GetString($plainBytes)
 }
 finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+    [Array]::Clear($protectedBytes, 0, $protectedBytes.Length)
+    [Array]::Clear($plainBytes, 0, $plainBytes.Length)
+}
+if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
+    throw "La clé runtime déchiffrée est vide."
 }
 
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
