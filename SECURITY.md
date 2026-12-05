@@ -1,7 +1,7 @@
 # Sécurité
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
 
 ## Périmètre
 
@@ -9,7 +9,7 @@ PowerShell-MCP-Windows donne à un utilisateur autorisé la capacité d'exécute
 
 Toute vulnérabilité permettant un accès non autorisé au tunnel, une fuite de clé runtime, une exécution inattendue ou un contournement des limites de sécurité doit être traitée comme sensible.
 
-## Signaler une vulnérabilité
+## Signalements
 
 - Ne publiez pas de vulnérabilité, de preuve d'exploitation, de clé, de journal sensible ou de configuration privée dans une issue ou une discussion publique.
 - Si le dépôt propose le signalement privé de vulnérabilité, utilisez **Security → Report a vulnerability** sur GitHub.
@@ -17,9 +17,18 @@ Toute vulnérabilité permettant un accès non autorisé au tunnel, une fuite de
 
 Le signalement privé dépend des fonctionnalités activées sur le dépôt et peut ne pas être disponible. Aucun délai de réponse ou de correction n'est garanti.
 
+## Contrôles automatisés
+
+- **CodeQL** analyse le code JavaScript/TypeScript à chaque PR, à chaque changement de `main` et selon un calendrier hebdomadaire.
+- **Dependabot** vérifie chaque semaine les dépendances npm et les actions GitHub, y compris les mises à jour majeures.
+- **Dependency Review** examine les nouvelles dépendances introduites par une PR et bloque les vulnérabilités de sévérité élevée ou critique.
+- **npm audit** est exécuté par la CI avec un seuil élevé.
+
+Ces contrôles réduisent le risque mais ne constituent pas une garantie d'absence de vulnérabilité. Ils ne remplacent ni une revue humaine ni un audit d'intrusion.
+
 ## Versions et mises à jour
 
-Le signalement concerne en priorité la version courante du dépôt et la dernière version publiée, lorsqu'une version publiée existe. Les correctifs sont préparés sur une branche puis soumis à la CI avant intégration dans `main`.
+Les mises à jour Dependabot sont soumises à la CI. Une mise à jour majeure peut introduire une rupture de compatibilité et doit être revue avant fusion. Les correctifs de sécurité sont traités en priorité, sans fusion automatique non vérifiée.
 
 ## Précautions pour les utilisateurs
 

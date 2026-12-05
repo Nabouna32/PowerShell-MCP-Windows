@@ -21,7 +21,6 @@ function Convert-SecureStringToPlainText {
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
 try {
-    # The identifier input must mask pasted characters and correctly erase on Backspace.
     $identifierKeys = @(
         (New-KeyInfo ([ConsoleKey]::T) 't'),
         (New-KeyInfo ([ConsoleKey]::U) 'u'),
@@ -44,7 +43,6 @@ try {
     Assert-True ($identifierOutput.ToString().Contains("*")) "L'identifiant n'a pas affiché d'astérisques."
     Assert-True ($identifierOutput.ToString().Contains("`b `b")) "Le retour arrière n'a pas effacé le masque visuel."
 
-    # The runtime key uses the same visible mask but is returned as a SecureString.
     $runtimeText = "runtime-secret"
     $runtimeKeys = @()
     foreach ($character in $runtimeText.Substring(0, $runtimeText.Length - 1).ToCharArray()) {
@@ -65,7 +63,6 @@ try {
     Assert-True ($runtimeOutput.ToString().Contains("`b `b")) "Le retour arrière de la clé runtime n'a pas effacé le masque visuel."
     Assert-True (-not $runtimeOutput.ToString().Contains($runtimeText)) "La clé runtime a été affichée en clair."
 
-    # DPAPI is exercised for real on the Windows runner.
     $secretPath = Join-Path $temporaryRoot "runtime.dpapi"
     Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
     $encryptedContent = [IO.File]::ReadAllText($secretPath)
@@ -77,7 +74,6 @@ try {
     catch { $corruptSecretRejected = $true }
     Assert-True $corruptSecretRejected "Un fichier DPAPI corrompu a été accepté."
 
-    # Hash verification and ZIP extraction use the same .NET APIs as the installer.
     $archiveSource = Join-Path $temporaryRoot "archive-source"
     [void](New-Item -ItemType Directory -Path $archiveSource)
     $fixturePath = Join-Path $archiveSource "fixture.txt"
@@ -96,7 +92,6 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($archivePath, $extractPath)
     Assert-True ([IO.File]::ReadAllText((Join-Path $extractPath "fixture.txt")) -eq "archive-integrity-fixture") "L'extraction ZIP de test a altéré le contenu."
 
-    # Configuration parsing rejects missing and malformed values.
     $configPath = Join-Path $temporaryRoot "config.json"
     $missingConfigurationRejected = $false
     try { Read-TunnelConfiguration -Path $configPath | Out-Null }
@@ -112,7 +107,6 @@ try {
     catch { $invalidConfigurationRejected = $true }
     Assert-True $invalidConfigurationRejected "Une configuration invalide a été acceptée."
 
-    # A real child process records the exact argv it receives; no real OpenAI key is used.
     $nodePath = (Get-Command node.exe -ErrorAction Stop).Source
     $fakeClientPath = Join-Path $PSScriptRoot "..\fixtures\fake-tunnel-client.mjs"
     $logPath = Join-Path $temporaryRoot "tunnel-arguments.jsonl"
@@ -145,7 +139,6 @@ try {
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
 
-    # Startup errors must remain visible as non-zero exit codes.
     $env:FAKE_TUNNEL_EXIT_CODE = "17"
     $initFailure = Invoke-TunnelClient -CommandPath $nodePath -Arguments @($fakeClientPath, "init", "--force")
     Assert-True ($initFailure -eq 17) "Le code d'erreur de init a été masqué."

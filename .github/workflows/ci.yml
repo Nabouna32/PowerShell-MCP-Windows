@@ -8,11 +8,13 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   verification:
     name: Vérifications Windows
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
@@ -23,6 +25,11 @@ jobs:
           cache: npm
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
+      - name: Examiner les nouvelles dépendances
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
       - name: Analyser les scripts PowerShell
         shell: powershell
         run: |

@@ -65,6 +65,7 @@ function Protect-LocalSecret {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecureValue)
     $plainBytes = [byte[]]::new($SecureValue.Length * 2)
     $protectedBytes = $null
+    $temporaryPath = $Path + "." + [guid]::NewGuid().ToString("N") + ".tmp"
     try {
         [Runtime.InteropServices.Marshal]::Copy($pointer, $plainBytes, 0, $plainBytes.Length)
         $protectedBytes = [Security.Cryptography.ProtectedData]::Protect(
@@ -72,9 +73,13 @@ function Protect-LocalSecret {
             $null,
             [Security.Cryptography.DataProtectionScope]::CurrentUser
         )
-        [IO.File]::WriteAllText($Path, [Convert]::ToBase64String($protectedBytes), [Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText($temporaryPath, [Convert]::ToBase64String($protectedBytes), [Text.Encoding]::ASCII)
+        Move-Item -LiteralPath $temporaryPath -Destination $Path -Force
     }
     finally {
+        if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
+            Remove-Item -LiteralPath $temporaryPath -Force
+        }
         [Array]::Clear($plainBytes, 0, $plainBytes.Length)
         if ($null -ne $protectedBytes) {
             [Array]::Clear($protectedBytes, 0, $protectedBytes.Length)
