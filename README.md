@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.1  
-Dernière mise à jour : 2026-12-05 10:39:09 (Europe/Paris)
+Version : 0.1.2  
+Dernière mise à jour : 2026-12-05 10:42:33 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -30,7 +30,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC.
 5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances.
-6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release.
+6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release. Le calcul utilise directement l'API cryptographique .NET pour rester compatible avec Windows PowerShell et PowerShell 7, sans dépendre de la disponibilité de la commande `Get-FileHash`.
 7. Il demande l'identifiant du nouveau tunnel. Pour la clé runtime, il reprend `CONTROL_PLANE_API_KEY` si elle est déjà présente dans l'environnement ; sinon, il la demande une seule fois dans une saisie masquée.
 8. La clé est enregistrée chiffrée avec DPAPI pour le compte Windows courant. Elle n'est ni affichée ni enregistrée dans le dépôt.
 9. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
