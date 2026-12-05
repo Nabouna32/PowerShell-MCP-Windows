@@ -34,10 +34,10 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 1. Cloner le dépôt sur le PC Windows :
 
-```powershell
-git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
-Set-Location PowerShell-MCP-Windows
-```
+   ```powershell
+   git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
+   Set-Location PowerShell-MCP-Windows
+   ```
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
 4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
