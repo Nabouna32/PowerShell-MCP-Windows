@@ -23,7 +23,7 @@ Le tunnel doit être distinct de celui de Nabouna-MCP ou de tout autre serveur. 
 4. Acceptez l'élévation UAC. Le lanceur attend la fin du processus élevé et transmet son code de sortie.
 5. Le programme vérifie Node.js, puis installe les dépendances verrouillées avec `npm ci`.
 6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
-7. Il demande l'identifiant du tunnel et la clé runtime si les variables d'environnement correspondantes ne sont pas définies. Les saisies sont masquées ; la clé n'est pas affichée en clair.
+7. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
 8. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant.
 9. Le programme crée le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
 
