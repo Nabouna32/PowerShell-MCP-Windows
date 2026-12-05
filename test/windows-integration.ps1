@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
 
 function Assert-True {
@@ -138,7 +138,9 @@ try {
     $records = @(Get-Content -LiteralPath $logPath | ForEach-Object { ConvertFrom-Json $_ })
     Assert-True ($records.Count -eq 3) "Le faux client n'a pas reçu les trois commandes attendues."
     Assert-True ($records[0].args[0] -eq "init") "Le premier argument réellement reçu n'est pas init."
-    Assert-True ($records[0].args[([Array]::IndexOf($records[0].args, "--mcp-command") + 1)] -eq $mcpCommand) "La commande MCP a été altérée entre PowerShell et le processus enfant."
+    $mcpArgumentIndex = [Array]::IndexOf([string[]]$records[0].args, "--mcp-command")
+    $actualMcpCommand = [string]$records[0].args[$mcpArgumentIndex + 1]
+    Assert-True ($actualMcpCommand -ceq $mcpCommand) ("Commande MCP altérée. Attendu: " + $mcpCommand + " ; reçu: " + $actualMcpCommand + " ; arguments: " + (ConvertTo-Json -Compress $records[0].args))
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
