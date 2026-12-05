@@ -14,7 +14,7 @@ function writeLog(level, component, message, details = {}) {
     component,
     message,
     ...details
-  })}\\n`);
+  })}\n`);
 }
 
 function createServer() {
