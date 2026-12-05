@@ -115,6 +115,7 @@ function Get-PowerShellMcpVersionStatus {
     $isTested = $normalizedOutput -in @("PowerShell 7.0.0", "PowerShell 7.6.6", "PowerShell 7.7.0")
     return [pscustomobject]@{
         Version = $normalizedOutput.Substring("PowerShell ".Length)
+        CoreVersion = $version
         IsPrerelease = -not [string]::IsNullOrWhiteSpace($prerelease)
         IsTested = $isTested
     }
@@ -134,52 +135,56 @@ function Select-PowerShellExecutable {
     }
 
     $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-    $existingPowerShell = $null
-    $currentEngineIsValid = $false
+    $candidatePaths = @()
     if (-not [string]::IsNullOrWhiteSpace($CurrentExecutable) -and [IO.Path]::GetFileName($CurrentExecutable) -ieq "pwsh.exe") {
         if (Test-Path -LiteralPath $CurrentExecutable -PathType Leaf) {
-            $existingPowerShell = [pscustomobject]@{ Source = [IO.Path]::GetFullPath($CurrentExecutable) }
-            $currentEngineIsValid = $true
+            $candidatePaths += [IO.Path]::GetFullPath($CurrentExecutable)
         }
         else {
             Write-Information -MessageData "Le moteur PowerShell précédemment configuré est absent : $CurrentExecutable. Un nouveau choix est nécessaire." -InformationAction Continue
         }
     }
-    if ($null -eq $existingPowerShell) {
-        $existingPowerShell = Get-Command "pwsh.exe" -CommandType Application -ErrorAction SilentlyContinue
+
+    $pathCommands = @(Get-Command "pwsh.exe" -CommandType Application -All -ErrorAction SilentlyContinue)
+    foreach ($pathCommand in $pathCommands) {
+        $candidatePaths += [IO.Path]::GetFullPath($pathCommand.Source)
     }
-    $existingVersion = $null
-    $existingVersionStatus = $null
-    if ($null -ne $existingPowerShell) {
-        $existingSignature = Get-AuthenticodeSignature -FilePath $existingPowerShell.Source
-        if ($existingSignature.Status -ne "Valid" -or $null -eq $existingSignature.SignerCertificate -or $existingSignature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
-            Write-Information -MessageData "Le pwsh.exe détecté n'a pas une signature Microsoft valide. Il ne sera pas exécuté ni sélectionné." -InformationAction Continue
-            $existingPowerShell = $null
-            $currentEngineIsValid = $false
+    $candidatePaths = @($candidatePaths | Select-Object -Unique)
+
+    $validCandidates = @()
+    foreach ($candidatePath in $candidatePaths) {
+        $signature = Get-AuthenticodeSignature -FilePath $candidatePath
+        if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+            Write-Information -MessageData "Le pwsh.exe détecté à $candidatePath n'a pas une signature Microsoft valide. Il ne sera pas exécuté ni sélectionné." -InformationAction Continue
+            continue
         }
-        else {
-            $existingPowerShellExecutable = Assert-MicrosoftPowerShellExecutable -Path $existingPowerShell.Source
-            $versionOutput = (& $existingPowerShellExecutable --version).Trim()
-            if ($LASTEXITCODE -ne 0) {
-                Write-Information -MessageData "Le pwsh.exe détecté ne répond pas correctement à --version. Il ne sera pas sélectionné." -InformationAction Continue
-                $existingPowerShell = $null
-                $currentEngineIsValid = $false
-            }
-            else {
-                $existingVersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
-                if ($null -eq $existingVersionStatus) {
-                    Write-Information -MessageData "PowerShell $versionOutput est inférieur au minimum technique 7.0.0 ou sa version est illisible. Il ne sera pas sélectionné." -InformationAction Continue
-                    $existingPowerShell = $null
-                    $currentEngineIsValid = $false
-                }
-                else {
-                    $existingVersion = $existingVersionStatus.Version
-                }
-            }
+
+        $executable = Assert-MicrosoftPowerShellExecutable -Path $candidatePath
+        $versionOutput = (& $executable --version).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            Write-Information -MessageData "Le pwsh.exe détecté à $candidatePath ne répond pas correctement à --version. Il ne sera pas sélectionné." -InformationAction Continue
+            continue
+        }
+
+        $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
+        if ($null -eq $versionStatus) {
+            Write-Information -MessageData "PowerShell $versionOutput est inférieur au minimum technique 7.0.0 ou sa version est illisible. Il ne sera pas sélectionné." -InformationAction Continue
+            continue
+        }
+
+        $validCandidates += [pscustomobject]@{
+            Source = $candidatePath
+            VersionStatus = $versionStatus
         }
     }
 
+    $existingPowerShell = $validCandidates |
+        Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false } |
+        Select-Object -First 1
+
     if ($null -ne $existingPowerShell) {
+        $existingVersionStatus = $existingPowerShell.VersionStatus
+        $existingVersion = $existingVersionStatus.Version
         if ($existingVersionStatus.IsTested) {
             Write-Information -MessageData "PowerShell $existingVersion figure dans la matrice CI et sa signature Microsoft est valide." -InformationAction Continue
         }
@@ -189,23 +194,38 @@ function Select-PowerShellExecutable {
         if ($existingVersionStatus.IsPrerelease) {
             Write-Information -MessageData "Cette installation est une préversion. Elle peut contenir des régressions et n'est pas recommandée pour un usage de production." -InformationAction Continue
         }
-        Write-Information -MessageData "[1] Utiliser cette installation PowerShell 7" -InformationAction Continue
-        Write-Information -MessageData "[2] Installer PowerShell 7.6.6 LTS dans le dossier local du projet" -InformationAction Continue
-        Write-Information -MessageData "[3] Installer PowerShell 7.7.0 stable dans le dossier local du projet" -InformationAction Continue
-        Write-Information -MessageData "[4] Ignorer et conserver Windows PowerShell 5.1" -InformationAction Continue
-        $defaultChoice = if ($currentEngineIsValid) { "1" } else { "4" }
-        $choice = & $PromptReader "Moteur MCP [$defaultChoice]"
-        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = $defaultChoice }
-        switch ($choice) {
-            "1" { return [IO.Path]::GetFullPath($existingPowerShell.Source) }
-            "2" { return (Install-PowerShellRuntime -Version "7.6.6" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
-            "3" { return (Install-PowerShellRuntime -Version "7.7.0" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
-            "4" { return $windowsPowerShellExecutable }
-            default { throw "Choix de moteur invalide. Relancer Setup.cmd et sélectionner une option proposée." }
+
+        $menu = @([pscustomobject]@{ Number = "1"; Label = "Utiliser PowerShell $existingVersion déjà installé"; Action = "existing" })
+        $nextNumber = 2
+        if ($existingVersionStatus.CoreVersion -lt [version]"7.6.6") {
+            $menu += [pscustomobject]@{ Number = [string]$nextNumber; Label = "Installer PowerShell 7.6.6 LTS"; Action = "lts" }
+            $nextNumber++
+        }
+        if ($existingVersionStatus.CoreVersion -lt [version]"7.7.0" -or ($existingVersionStatus.CoreVersion -eq [version]"7.7.0" -and $existingVersionStatus.IsPrerelease)) {
+            $menu += [pscustomobject]@{ Number = [string]$nextNumber; Label = "Installer PowerShell 7.7.0 stable"; Action = "stable" }
+            $nextNumber++
+        }
+        $legacyNumber = [string]$nextNumber
+        $menu += [pscustomobject]@{ Number = $legacyNumber; Label = "Ignorer PowerShell 7 et conserver Windows PowerShell 5.1"; Action = "legacy" }
+
+        foreach ($item in $menu) {
+            Write-Information -MessageData "[$($item.Number)] $($item.Label)" -InformationAction Continue
+        }
+        $choice = & $PromptReader "Moteur MCP [1]"
+        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
+        $selectedOption = $menu | Where-Object { $_.Number -eq $choice } | Select-Object -First 1
+        if ($null -eq $selectedOption) {
+            throw "Choix de moteur invalide. Relancer Setup.cmd et sélectionner une option proposée."
+        }
+        switch ($selectedOption.Action) {
+            "existing" { return [IO.Path]::GetFullPath($existingPowerShell.Source) }
+            "lts" { return (Install-PowerShellRuntime -Version "7.6.6" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+            "stable" { return (Install-PowerShellRuntime -Version "7.7.0" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+            "legacy" { return $windowsPowerShellExecutable }
         }
     }
 
-    Write-Information -MessageData "PowerShell 7 est recommandé, mais reste facultatif : Windows PowerShell 5.1 est également testé." -InformationAction Continue
+    Write-Information -MessageData "Aucune installation PowerShell 7 compatible n'a été détectée. PowerShell 7 est recommandé, mais reste facultatif : Windows PowerShell 5.1 est également testé." -InformationAction Continue
     Write-Information -MessageData "[1] Installer PowerShell 7.6.6 LTS dans le dossier local du projet" -InformationAction Continue
     Write-Information -MessageData "[2] Installer PowerShell 7.7.0 stable dans le dossier local du projet" -InformationAction Continue
     Write-Information -MessageData "[3] Ignorer et conserver Windows PowerShell 5.1" -InformationAction Continue
