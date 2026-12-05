@@ -177,7 +177,7 @@ function Select-PowerShellMcpVersion {
     return $orderedCandidates[0]
 }
 
-function Get-PowerShellMcpCandidatePaths {
+function Get-PowerShellMcpCandidatePath {
     [CmdletBinding()]
     param()
 
@@ -241,7 +241,7 @@ function Resolve-PowerShellMcpExecutable {
         $detectedCandidatePaths = $CandidatePaths
     }
     else {
-        $detectedCandidatePaths = Get-PowerShellMcpCandidatePaths
+        $detectedCandidatePaths = Get-PowerShellMcpCandidatePath
     }
 
     foreach ($candidatePath in $detectedCandidatePaths) {
@@ -490,4 +490,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePaths, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
