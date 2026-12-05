@@ -42,12 +42,12 @@ try {
         throw "La clé runtime déchiffrée est vide."
     }
 
-    Write-Host "=== PowerShell MCP Windows ===" -ForegroundColor Cyan
-    Write-Host "Tunnel indépendant : $($config.tunnelId)" -ForegroundColor Gray
-    Write-Host "Exécution administrateur : activée" -ForegroundColor Green
-    Write-Host "Moteur PowerShell MCP : $powerShellExecutable" -ForegroundColor Gray
-    Write-Host "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP." -ForegroundColor DarkGray
-    Write-Host ""
+    Write-Information -MessageData "=== PowerShell MCP Windows ===" -InformationAction Continue
+    Write-Information -MessageData "Tunnel indépendant : $($config.tunnelId)" -InformationAction Continue
+    Write-Information -MessageData "Exécution administrateur : activée" -InformationAction Continue
+    Write-Information -MessageData "Moteur PowerShell MCP : $powerShellExecutable" -InformationAction Continue
+    Write-Information -MessageData "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP." -InformationAction Continue
+    Write-Information -MessageData "" -InformationAction Continue
 
     $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
     if ($doctorExitCode -ne 0) {
