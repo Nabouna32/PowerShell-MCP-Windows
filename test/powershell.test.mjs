@@ -6,6 +6,15 @@ import path from "node:path";
 import test from "node:test";
 import { executePowerShell } from "../src/powershell.mjs";
 
+const configuredPowerShellExecutable = process.env.POWERSHELL_MCP_EXECUTABLE;
+if (configuredPowerShellExecutable !== undefined && configuredPowerShellExecutable.trim().length === 0) {
+  throw new Error("POWERSHELL_MCP_EXECUTABLE est défini mais ne contient aucun chemin.");
+}
+const powerShellExecutable = configuredPowerShellExecutable !== undefined
+  ? path.resolve(configuredPowerShellExecutable)
+  : path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+const powerShellExecutableLiteral = "'" + powerShellExecutable.replaceAll("'", "''") + "'";
+
 function terminateProcessTreeForTest(pid) {
   const executable = path.join(process.env.SystemRoot, "System32", "taskkill.exe");
   return new Promise((resolve, reject) => {
@@ -161,7 +170,7 @@ test("arrête les processus descendants imbriqués après un timeout", async () 
   ].join("\r\n");
   const encodedGrandchildScript = Buffer.from(grandchildScript, "utf16le").toString("base64");
   const childScript = [
-    "$grandchild = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedGrandchildScript + "') -PassThru -WindowStyle Hidden",
+    "$grandchild = Start-Process -FilePath $powerShellExecutableLiteral -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedGrandchildScript + "') -PassThru -WindowStyle Hidden",
     "[IO.File]::WriteAllText('" + childPidPath + "', [string]$PID)",
     "Start-Sleep -Seconds 30"
   ].join("\r\n");
@@ -173,7 +182,7 @@ test("arrête les processus descendants imbriqués après un timeout", async () 
     const resultPromise = executePowerShell({
       script: [
         "[IO.File]::WriteAllText('" + parentPidPath + "', [string]$PID)",
-        "Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedChildScript + "') -WindowStyle Hidden | Out-Null",
+        "Start-Process -FilePath $powerShellExecutableLiteral -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedChildScript + "') -WindowStyle Hidden | Out-Null",
         "Start-Sleep -Seconds 30"
       ].join("\r\n"),
       timeoutSeconds: 3
