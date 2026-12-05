@@ -48,7 +48,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 | Analyse PowerShell | Analyse syntaxique des quatre scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
 | Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
-| Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
+| Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite de sortie, arrêt après timeout et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
 | Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
