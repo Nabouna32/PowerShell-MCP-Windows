@@ -26,6 +26,7 @@ $PowerShellFiles = @(
   "scripts/Setup-PowerShell-MCP.ps1",
   "scripts/Start-PowerShell-MCP.ps1",
   "scripts/PowerShell-MCP-Windows.psm1",
+  "scripts/PowerShell-MCP-Presentation.psm1",
   "test/windows-integration.ps1"
 )
 $Diagnostics = foreach ($Path in $PowerShellFiles) {
