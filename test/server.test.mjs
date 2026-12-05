@@ -6,7 +6,7 @@ import test from "node:test";
 test("le serveur négocie MCP stdio et exécute powershell_execute", async () => {
   const child = spawn(process.execPath, ["src/server.mjs"], {
     cwd: process.cwd(),
-    env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "CONTROL_PLANE_API_KEY")),
+    env: { ...process.env, CONTROL_PLANE_API_KEY: "ci-runtime-secret-must-not-reach-powershell" },
     stdio: ["pipe", "pipe", "pipe"]
   });
 
@@ -85,7 +85,7 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
       params: {
         name: "powershell_execute",
         arguments: {
-          script: "[Console]::Write('mcp-stdio-integration-ok')",
+          script: "if (Test-Path Env:CONTROL_PLANE_API_KEY) { throw 'runtime-key-leaked' }; [Console]::Write('mcp-stdio-integration-ok')",
           timeoutSeconds: 10
         }
       }
