@@ -241,6 +241,16 @@ try {
     Assert-True ($actualMcpCommand -ceq $mcpCommand) ("Commande MCP altérée. Attendu: " + $mcpCommand + " ; reçu: " + $actualMcpCommand + " ; arguments: " + (ConvertTo-Json -InputObject $records[0].args -Compress))
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
+    $env:FAKE_TUNNEL_EMIT_LOGS = "1"
+    $formattedTunnelLogPath = Join-Path $temporaryRoot "formatted-tunnel-log.txt"
+    Start-Transcript -Path $formattedTunnelLogPath -Force | Out-Null
+    $presentedExitCode = Invoke-TunnelClientWithPresentation -CommandPath $nodePath -Arguments @($fakeClientPath, "run", "--profile", "powershell-recovery") -Component "TUNNEL"
+    Stop-Transcript | Out-Null
+    Assert-True ($presentedExitCode -eq 0) "Le lanceur avec formatage a altéré le code de sortie."
+    $formattedTunnelLog = [IO.File]::ReadAllText($formattedTunnelLogPath)
+    Assert-True ($formattedTunnelLog.Contains("Journal de test") -and $formattedTunnelLog.Contains("Avertissement de test")) "Les flux stdout et stderr du tunnel n'ont pas été formatés."
+    Remove-Item Env:FAKE_TUNNEL_EMIT_LOGS -ErrorAction Stop
+
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
 
     $env:FAKE_TUNNEL_EXIT_CODE = "17"
