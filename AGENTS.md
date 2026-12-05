@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.0.7  
-Dernière mise à jour : 2026-12-05 15:26:49 (Europe/Paris)
+Version : 1.0.8  
+Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
 
 ## Objectif
 
@@ -47,13 +47,20 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 
 - Node.js ESM et API MCP officielle.
 - Tests automatisés via GitHub Actions sur Windows.
-- PSScriptAnalyzer 1.25.0, version épinglée, analyse les scripts PowerShell ; tous les diagnostics Error et Warning bloquent la CI sans exception. Les messages de statut utilisent le flux Information avec `-InformationAction Continue`. La saisie masquée écrit directement dans l'interface de l'hôte PowerShell pour conserver l'affichage caractère par caractère ; aucun appel direct à `Console.Write` n'est utilisé. Les quatre fichiers PowerShell doivent être en UTF-8 avec BOM.
+- PSScriptAnalyzer 1.25.0, version épinglée, analyse les scripts PowerShell ; tous les diagnostics Error et Warning bloquent la CI sans exception.
+- Les quatre fichiers PowerShell ciblés doivent être en UTF-8 avec BOM.
 - Messages d'erreur explicites ; aucun fallback silencieux.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
-- CodeQL analyse uniquement le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine ; il ne remplace pas PSScriptAnalyzer pour PowerShell.
-- Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
+- CodeQL analyse le code JavaScript/TypeScript ; il ne remplace pas PSScriptAnalyzer pour PowerShell.
+- Les définitions et calendriers des contrôles automatisés sont maintenus dans `.github/workflows/` et `.github/dependabot.yml`. Ne pas recopier leurs paramètres détaillés dans le README.
 - Les mises à jour Dependabot ne sont pas fusionnées automatiquement.
-- La limite Dependabot est d'une PR ouverte par écosystème ; les deux écosystèmes peuvent donc produire jusqu'à deux PR simultanées.
 - La protection de `main` doit imposer une PR et les contrôles requis « Vérifications Windows » et « Analyse JavaScript et TypeScript » avant fusion. Les règles de protection sont configurées dans les paramètres GitHub du dépôt.
 - Documenter les changements durables dans le même changement que le code.
+
+## Documentation publique
+
+- Le README sert d'entrée rapide aux utilisateurs ; il ne doit pas devenir un journal d'implémentation ou de CI.
+- Les procédures détaillées vont dans `docs/INSTALLATION.md`, l'architecture et les limites de confiance dans `docs/ARCHITECTURE.md`, les tests dans `docs/TESTING.md` et les workflows de maintenance dans `docs/MAINTENANCE.md`.
+- Chaque information durable doit avoir une source canonique. Les autres fichiers renvoient vers cette source au lieu de recopier les détails.
+- Les documents publics décrivent le comportement réellement présent, les prérequis, les risques et les limites ; ne jamais présenter une simulation CI comme une validation sur installation réelle.

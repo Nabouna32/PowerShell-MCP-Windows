@@ -1,0 +1,57 @@
+# Tests et intégration continue
+
+Version : 1.0.0  
+Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
+
+Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
+
+## Vérifications locales pour les contributeurs
+
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur, PowerShell 5.1 ou supérieur.
+
+Depuis la racine du dépôt :
+
+```powershell
+npm ci
+npm run check
+npm test
+npm audit --audit-level=high
+```
+
+Les tests Windows doivent être exécutés sur Windows ; ils ne constituent pas une suite multiplateforme.
+
+## Workflow CI Windows
+
+Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fusion et les changements de `main`. Il comporte un job Windows avec un délai maximal de 20 minutes.
+
+| Étape | Contrôle |
+|---|---|
+| Analyse PowerShell | Analyse syntaxique des quatre scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
+| PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
+| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
+| Syntaxe JavaScript | `npm run check` sur les modules et fichiers de test concernés. |
+| Tests Node.js | `npm test`, dont négociation MCP stdio, découverte et appel de l'outil, exécution PowerShell, protection de la clé runtime, codes de sortie, Unicode et arrêt après timeout. |
+| Audit des dépendances | `npm audit --audit-level=high`. |
+| Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
+
+## Analyse CodeQL
+
+Le workflow [CodeQL](../.github/workflows/codeql.yml) analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et selon un calendrier hebdomadaire.
+
+**Limite importante : CodeQL n'analyse pas les scripts PowerShell de ce dépôt.** Leur contrôle repose sur l'analyse syntaxique, PSScriptAnalyzer et les tests exécutés sur Windows.
+
+## Ce que la CI ne valide pas
+
+La CI utilise des identifiants et des clés fictifs. Elle ne peut pas prouver :
+
+- qu'une vraie clé runtime est autorisée auprès d'OpenAI ;
+- que le tunnel réel est associé au bon espace de travail ;
+- que le tunnel démarre sur le PC du propriétaire avec son compte Windows ;
+- que l'outil apparaît et fonctionne dans une session ChatGPT réelle ;
+- que la configuration UAC et DPAPI est correcte sur chaque poste Windows.
+
+Ces vérifications nécessitent une installation réelle. Elles ne doivent pas être présentées comme réussies sur la seule base des simulations CI.
+
+## Interpréter un résultat
+
+Une PR doit être validée sur son SHA exact. Après fusion, les workflows sur le commit de `main` doivent également se terminer avec succès. Un ancien run vert ne valide pas un nouveau commit.
