@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Version : 1.0.3  
-Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 15:06:54 (Europe/Paris)
 
 ## Objectif
 
@@ -47,10 +47,11 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 
 - Node.js ESM et API MCP officielle.
 - Tests automatisés via GitHub Actions sur Windows.
+- PSScriptAnalyzer 1.25.0, version épinglée, analyse statiquement les scripts PowerShell dans le job Windows ; les diagnostics Error et Warning bloquent la CI.
 - Messages d'erreur explicites ; aucun fallback silencieux.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
-- CodeQL analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
+- CodeQL analyse uniquement le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine ; il ne remplace pas PSScriptAnalyzer pour PowerShell.
 - Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
 - Les mises à jour Dependabot ne sont pas fusionnées automatiquement.
 - La limite Dependabot est d'une PR ouverte par écosystème ; les deux écosystèmes peuvent donc produire jusqu'à deux PR simultanées.
