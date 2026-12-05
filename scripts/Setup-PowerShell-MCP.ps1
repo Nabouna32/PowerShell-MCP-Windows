@@ -13,7 +13,7 @@ $configPath = Join-Path $localRoot "config.json"
 $binaryDirectory = Join-Path $localRoot "bin"
 $profileName = "powershell-recovery"
 
-function Install-NodeDependencies {
+function Install-NodeDependency {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$NpmCommandPath)
 
@@ -59,7 +59,7 @@ if ($LASTEXITCODE -ne 0 -or [version]($nodeVersion.TrimStart("v")) -lt [version]
 
 Push-Location $repoRoot
 try {
-    Install-NodeDependencies -NpmCommandPath $npmCommand.Source
+    Install-NodeDependency -NpmCommandPath $npmCommand.Source
 }
 finally {
     Pop-Location
