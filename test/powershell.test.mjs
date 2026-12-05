@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -19,6 +19,19 @@ function terminateProcessTreeForTest(pid) {
       else reject(new Error("Le nettoyage du processus PowerShell de test a échoué."));
     });
   });
+}
+
+async function waitForFile(filePath) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try {
+      return await readFile(filePath, "utf8");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  throw new Error("Le processus PowerShell n'a pas créé son fichier PID.");
 }
 
 test("exécute un script PowerShell et récupère sa sortie", async () => {
@@ -81,15 +94,28 @@ test("préserve les caractères Unicode sur une sortie découpée en plusieurs b
 });
 
 test("arrête le processus lorsque la limite de sortie est dépassée", async () => {
-  const result = await executePowerShell({
-    script: "[Console]::Write(('x' * 5242880)); Start-Sleep -Seconds 30",
-    timeoutSeconds: 10
-  });
+  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-output-"));
+  const pidPath = path.join(temporaryDirectory, "process.pid").replaceAll("'", "''");
+  let processId;
+  let result;
 
-  assert.equal(result.timedOut, false);
-  assert.equal(result.outputTruncated, true);
-  assert.ok(Buffer.byteLength(result.stdout, "utf8") <= 4 * 1024 * 1024);
-  assert.equal(result.terminationError, undefined);
+  try {
+    const resultPromise = executePowerShell({
+      script: "[IO.File]::WriteAllText('" + pidPath + "', [string]$PID); [Console]::Write(('x' * 5242880)); Start-Sleep -Seconds 30",
+      timeoutSeconds: 10
+    });
+    processId = Number((await waitForFile(path.join(temporaryDirectory, "process.pid"))).trim());
+    assert.ok(Number.isInteger(processId) && processId > 0);
+    result = await resultPromise;
+
+    assert.equal(result.timedOut, false);
+    assert.equal(result.outputTruncated, true);
+    assert.ok(Buffer.byteLength(result.stdout, "utf8") <= 4 * 1024 * 1024);
+    assert.equal(result.terminationError, undefined);
+  } finally {
+    if (processId && !result) await terminateProcessTreeForTest(processId);
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
 });
 
 test("respecte le délai maximal demandé", async () => {
@@ -108,19 +134,16 @@ test("signale un échec d'arrêt au lieu d'attendre indéfiniment", async () => 
   let processId;
 
   try {
-    await assert.rejects(
-      executePowerShell({
-        script: "[IO.File]::WriteAllText('" + pidPath + "', [string]$PID); Start-Sleep -Seconds 30",
-        timeoutSeconds: 1,
-        terminateProcessTree: async () => {
-          throw new Error("Échec simulé de taskkill.");
-        }
-      }),
-      /peut encore être actif.*Échec simulé de taskkill/
-    );
-
-    processId = Number((await readFile(path.join(temporaryDirectory, "process.pid"), "utf8")).trim());
+    const resultPromise = executePowerShell({
+      script: "[IO.File]::WriteAllText('" + pidPath + "', [string]$PID); Start-Sleep -Seconds 30",
+      timeoutSeconds: 1,
+      terminateProcessTree: async () => {
+        throw new Error("Échec simulé de taskkill.");
+      }
+    });
+    processId = Number((await waitForFile(path.join(temporaryDirectory, "process.pid"))).trim());
     assert.ok(Number.isInteger(processId) && processId > 0);
+    await assert.rejects(resultPromise, /peut encore être actif.*Échec simulé de taskkill/);
   } finally {
     if (processId) await terminateProcessTreeForTest(processId);
     await rm(temporaryDirectory, { recursive: true, force: true });
@@ -134,10 +157,10 @@ test("arrête aussi les processus enfants après un timeout", async () => {
   try {
     const result = await executePowerShell({
       script: [
-        "$child = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList '-NoProfile -Command \\"Start-Sleep -Seconds 30\\"' -PassThru -WindowStyle Hidden",
+        "$child = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList '-NoProfile -Command \"Start-Sleep -Seconds 30\"' -PassThru -WindowStyle Hidden",
         "[IO.File]::WriteAllText('" + pidPath + "', [string]$child.Id)",
         "Start-Sleep -Seconds 30"
-      ].join("\\r\\n"),
+      ].join("\r\n"),
       timeoutSeconds: 2
     });
 
