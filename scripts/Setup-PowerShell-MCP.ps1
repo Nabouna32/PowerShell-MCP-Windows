@@ -112,7 +112,7 @@ finally {
 
 $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
 if ([string]::IsNullOrWhiteSpace($tunnelId)) {
-    "$tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
+    $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
 }
 if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
     throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
