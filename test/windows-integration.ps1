@@ -63,6 +63,25 @@ try {
     Assert-True ($runtimeOutput.ToString().Contains("`b `b")) "Le retour arrière de la clé runtime n'a pas effacé le masque visuel."
     Assert-True (-not $runtimeOutput.ToString().Contains($runtimeText)) "La clé runtime a été affichée en clair."
 
+    $runtimeLockPath = Join-Path $temporaryRoot "runtime.lock"
+    $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path $runtimeLockPath
+    try {
+        $duplicateLockRejected = $false
+        try {
+            $duplicateLock = Enter-PowerShellMcpRuntimeLock -Path $runtimeLockPath
+            Exit-PowerShellMcpRuntimeLock -Lock $duplicateLock
+        }
+        catch {
+            $duplicateLockRejected = $_.Exception.Message -match "Une autre installation ou instance de tunnel peut déjà être active"
+        }
+        Assert-True $duplicateLockRejected "Une deuxième instance a pu acquérir le verrou d'exécution."
+    }
+    finally {
+        Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
+    }
+    $releasedLock = Enter-PowerShellMcpRuntimeLock -Path $runtimeLockPath
+    Exit-PowerShellMcpRuntimeLock -Lock $releasedLock
+
     $secretPath = Join-Path $temporaryRoot "runtime.dpapi"
     Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
     $encryptedContent = [IO.File]::ReadAllText($secretPath)
@@ -154,7 +173,7 @@ try {
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
-    Write-Output "Tests d'intégration Windows : saisie masquée, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
+    Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
 }
 finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
