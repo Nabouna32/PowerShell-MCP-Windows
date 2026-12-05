@@ -8,9 +8,9 @@ function Read-MaskedInput {
     )
 
     & $WriteText $Prompt
+    $length = 0
     if ($AsSecureString) {
         $value = [Security.SecureString]::new()
-        $length = 0
     }
     else {
         $value = [Text.StringBuilder]::new()
