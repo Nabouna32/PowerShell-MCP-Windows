@@ -68,14 +68,14 @@ function Write-PowerShellMcpLogLine {
                 break
             }
         }
-        if ($logEvent.level) { $level = ([string]$event.level).ToUpperInvariant() }
-        if ($logEvent.component) { $component = [string]$event.component }
-        elseif ($logEvent.logger) { $component = [string]$event.logger }
-        if ($logEvent.msg) { $message = [string]$event.msg }
-        elseif ($logEvent.message) { $message = [string]$event.message }
-        elseif ($logEvent.event) { $message = [string]$event.event }
+        if ($logEvent.level) { $level = ([string]$logEvent.level).ToUpperInvariant() }
+        if ($logEvent.component) { $component = [string]$logEvent.component }
+        elseif ($logEvent.logger) { $component = [string]$logEvent.logger }
+        if ($logEvent.msg) { $message = [string]$logEvent.msg }
+        elseif ($logEvent.message) { $message = [string]$logEvent.message }
+        elseif ($logEvent.event) { $message = [string]$logEvent.event }
         foreach ($field in @("status", "duration", "operation", "request_id", "channel", "method", "exitCode")) {
-            $property = $event.PSObject.Properties[$field]
+            $property = $logEvent.PSObject.Properties[$field]
             if ($null -ne $property -and $property.Value) {
                 $details += " $field=$($property.Value)"
             }
