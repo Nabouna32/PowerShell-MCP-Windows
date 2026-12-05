@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.1.5  
-Dernière mise à jour : 2026-12-05 21:29:31 (Europe/Paris)
+Version : 1.1.6  
+Dernière mise à jour : 2026-12-05 21:42:05 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
@@ -24,6 +24,7 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 
 ### Corrigé
 
+- Maintien de la fenêtre PowerShell élevée ouverte à la fin de `Setup.cmd`, avec attente d'une touche dans le processus qui a réellement exécuté l'installation.
 - Retourner une erreur explicite si l'arrêt de l'arbre PowerShell ne peut pas être confirmé, au lieu de laisser l'appel MCP attendre indéfiniment.
 - Résoudre explicitement le chemin système de `taskkill.exe` et borner son propre délai d'exécution.
 
