@@ -95,7 +95,7 @@ La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela
 Le dépôt utilise plusieurs contrôles complémentaires :
 
 - **Dependabot** vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées pour limiter le nombre de PR.
-- **CI Windows** analyse les scripts PowerShell avec PSScriptAnalyzer 1.25.0 (version épinglée), vérifie leur syntaxe et leur encodage UTF-8 avec BOM, exécute les simulations et les tests MCP, puis lance `npm audit --audit-level=high` et Dependency Review sur les PR. Tous les diagnostics Error et Warning bloquent la CI, sauf 13 occurrences console existantes explicitement autorisées par fichier et numéro de ligne ; toute nouvelle occurrence est bloquante.
+- **CI Windows** analyse les scripts PowerShell avec PSScriptAnalyzer 1.25.0 (version épinglée), vérifie leur syntaxe et leur encodage UTF-8 avec BOM, exécute les simulations et les tests MCP, puis lance `npm audit --audit-level=high` et Dependency Review sur les PR. Tous les diagnostics Error et Warning bloquent la CI, sauf 12 occurrences console existantes explicitement autorisées par fichier et numéro de ligne ; toute nouvelle occurrence est bloquante.
 - **CodeQL** analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
 
 Une mise à jour Dependabot n'est jamais considérée comme validée avant la réussite de la CI sur son SHA exact. Les mises à jour majeures peuvent nécessiter une adaptation du code ; elles ne sont pas fusionnées automatiquement.
