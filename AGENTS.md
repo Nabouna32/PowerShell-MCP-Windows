@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Version : 1.0.0  
+Dernière mise à jour : 2026-12-05 12:00:00 (Europe/Paris)
+
+## Objectif
+
+PowerShell-MCP-Windows est un serveur MCP de maintenance Windows indépendant de Nabouna-MCP. Il est conçu pour rester disponible lorsque le serveur principal est en panne.
+
+## Règles impératives
+
+- Communication, documentation, commits, issues et demandes de fusion en français.
+- Code, variables, fonctions, types et identifiants en anglais.
+- Une seule demande de fusion ouverte à la fois.
+- Toute évolution passe par une branche et une demande de fusion vers `main`.
+- La CI GitHub Actions doit valider le SHA exact de la demande de fusion avant fusion.
+- Ne jamais annoncer un test, un build ou une validation sans résultat CI observable.
+- Ne jamais committer de secret, clé, jeton, certificat privé ou fichier de configuration personnel.
+- Relire les fichiers courants et leur SHA avant toute modification.
+- Ne jamais écraser ou réinitialiser des changements locaux de l'utilisateur.
+
+## Architecture
+
+- Serveur MCP Node.js en transport stdio, lancé comme processus enfant par le client officiel OpenAI `tunnel-client`.
+- Le processus de lancement et le serveur MCP doivent être indépendants de Nabouna-MCP.
+- Utiliser un identifiant Secure MCP Tunnel distinct de celui du serveur principal.
+- Ne pas introduire Cloudflare Tunnel dans ce projet.
+- Le serveur MCP doit pouvoir être lancé avec élévation Windows afin que les commandes PowerShell s'exécutent avec le jeton administrateur du processus parent.
+- Le tunnel est un transport privé sortant ; ne pas ouvrir de port entrant sur Windows.
+
+## Accès PowerShell
+
+L'exécution PowerShell arbitraire avec les droits du processus est une fonctionnalité explicite du produit. Ne pas ajouter de liste blanche de commandes ni de bridage fonctionnel artificiel.
+
+Cette capacité est extrêmement sensible : le tunnel doit rester associé uniquement à l'organisation et à l'espace de travail ChatGPT autorisés par le propriétaire. Ne jamais exposer le MCP sur un endpoint public non authentifié.
+
+## Secrets
+
+- La clé runtime OpenAI doit être référencée par `env:CONTROL_PLANE_API_KEY`.
+- Sur Windows, la persister uniquement sous forme chiffrée DPAPI CurrentUser hors du dépôt.
+- La charger en mémoire au lancement, sans l'afficher, la journaliser ou la placer dans les arguments de processus.
+- Le tunnel ID n'est pas un secret, mais sa configuration reste locale.
+- Ne jamais demander à l'utilisateur de communiquer une clé dans le chat.
+
+## Qualité
+
+- Node.js ESM et API MCP officielle.
+- Tests automatisés via GitHub Actions sur Windows.
+- Messages d'erreur explicites ; aucun fallback silencieux.
+- Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
+- Documenter les changements durables dans le même changement que le code.
