@@ -1,19 +1,26 @@
 # Journal des modifications
 
-Version : 1.1.7  
-Dernière mise à jour : 2026-12-05 22:14:26 (Europe/Paris)
+Version : 1.1.8  
+Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
-## [Non publié]
+## [0.1.11] - 2026-12-05
 
 ### Ajouté
 
+- Choix facultatif du moteur MCP pendant Setup : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable.
+- Installation portable des versions PowerShell 7 choisies dans le dossier local du projet, avec vérification SHA-256 des archives officielles et de la signature Microsoft du binaire, sans modifier les installations système existantes.
+- Détection et réutilisation d'une installation PowerShell 7 déjà présente si sa version figure dans la matrice CI.
+- Enregistrement du chemin du moteur choisi dans la configuration locale et sélection explicite au démarrage du serveur MCP.
+- Conservation du moteur Windows PowerShell 5.1 pour les anciennes configurations et pour les utilisateurs qui ignorent la recommandation.
+
+### Renforcé
+
 - Matrice CI de compatibilité PowerShell couvrant Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable.
 - Vérification SHA-256 des archives PowerShell 7 téléchargées depuis les releases officielles.
-- Exécution des tests d'intégration Windows et des tests Node.js/MCP sous les moteurs PowerShell 7 ciblés.
-- Sélection explicite du moteur PowerShell dans les tests via `POWERSHELL_MCP_EXECUTABLE`, sans modifier le moteur par défaut en production.
-
+- Tests de configuration du moteur, de compatibilité des anciennes configurations et de rejet d'un exécutable absent ou non signé.
+- Version du serveur MCP et du package portée à 0.1.11.
 
 ## [0.1.10] - 2026-12-05
 

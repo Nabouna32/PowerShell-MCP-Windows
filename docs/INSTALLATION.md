@@ -1,14 +1,15 @@
 # Installation et démarrage
 
-Version : 1.0.3  
-Dernière mise à jour : 2026-12-05 21:42:05 (Europe/Paris)
+Version : 1.0.4  
+Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
 ## Prérequis
 
 - Windows 10 ou 11, x64 ou ARM64.
-- PowerShell 5.1 ou supérieur.
+- Windows PowerShell 5.1, inclus dans Windows 10/11, pour Setup, l'élévation UAC et Start.
+- PowerShell 7.6.6 LTS ou 7.7.0 stable est facultatif et recommandé pour le moteur MCP ; Setup propose de l'utiliser ou de conserver Windows PowerShell 5.1.
 - Node.js 22 ou supérieur ; `node.exe` et `npm` doivent être accessibles dans le `PATH`.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
@@ -37,13 +38,23 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
 5. Acceptez l'élévation UAC. L'installation s'exécute dans la fenêtre PowerShell élevée ; cette fenêtre reste ouverte à la fin et attend une touche. Le lanceur transmet ensuite son code de sortie.
 6. Le programme vérifie Node.js, puis installe les dépendances verrouillées avec `npm ci`.
-7. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
-8. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
-9. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant.
-10. Le programme crée le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
-11. À la fin, la fenêtre PowerShell qui a réellement exécuté l'installation affiche le résultat et attend une touche avant de se fermer. Cela évite de perdre les diagnostics dans la fenêtre élevée ouverte par l'UAC. Le code de sortie du programme d'installation est conservé.
+7. Setup présente le choix du moteur MCP : utiliser une version PowerShell 7 déjà installée et vérifiée, installer PowerShell 7.6.6 LTS, installer PowerShell 7.7.0 stable, ou ignorer et conserver Windows PowerShell 5.1. Sur une première installation, Entrée conserve 5.1 ; lors d'une réinstallation, Entrée préserve le moteur PowerShell 7 précédemment choisi s'il est toujours présent et vérifié.
+8. Si une version 7 est choisie, Setup télécharge l'archive officielle correspondante, vérifie son empreinte SHA-256 et la signature Microsoft du binaire, puis l'extrait dans `%LOCALAPPDATA%\PowerShell-MCP-Windows\powershell\<version>\`. Cette installation portable est propre au projet : elle ne remplace ni ne modifie une installation MSI, Microsoft Update, winget ou une autre installation système.
+9. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
+10. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
+11. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant. Le chemin absolu du moteur MCP choisi est enregistré dans `config.json`.
+12. Le programme crée le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
+13. À la fin, la fenêtre PowerShell qui a réellement exécuté l'installation affiche le résultat et attend une touche avant de se fermer. Cela évite de perdre les diagnostics dans la fenêtre élevée ouverte par l'UAC. Le code de sortie du programme d'installation est conservé.
 
 En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la cause indiquée avant de relancer `Setup.cmd`.
+
+## Moteur PowerShell utilisé
+
+- Setup et Start continuent d'utiliser Windows PowerShell 5.1 uniquement pour l'amorçage, l'élévation UAC et la gestion du tunnel.
+- Le serveur MCP Node.js lance le moteur enregistré dans `config.json` : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable.
+- La CI a exécuté les tests d'intégration Windows et MCP sur ces trois versions sur des runners x64. Les archives officielles x64 et ARM64 sont prises en charge par Setup, mais l'architecture ARM64 n'est pas encore couverte par la matrice CI. Cela ne garantit pas automatiquement les versions qui ne figurent pas dans la matrice.
+- Si une configuration historique ne contient pas encore le champ `powerShellExecutable`, Start sélectionne explicitement Windows PowerShell 5.1. Si un moteur choisi a été déplacé ou supprimé, le démarrage échoue avec une erreur ; aucun autre moteur n'est sélectionné silencieusement.
+- Le choix PowerShell 7 est facultatif. Le choix « ignorer » conserve le moteur 5.1 et ne télécharge aucune archive PowerShell 7.
 
 ## Démarrage
 
@@ -61,6 +72,7 @@ Les données locales sont stockées dans :
 ```text
 %LOCALAPPDATA%\PowerShell-MCP-Windows\
 ├── bin\tunnel-client.exe
+├── powershell\<version>\ (runtime PowerShell 7 portable, si choisi)
 ├── config.json
 ├── runtime.lock
 └── secrets\control-plane-api-key.dpapi

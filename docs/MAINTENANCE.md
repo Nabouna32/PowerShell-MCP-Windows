@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 15:51:15 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -24,6 +24,16 @@ La configuration actuelle prévoit :
 - aucune fusion automatique.
 
 Le calendrier effectif est défini uniquement dans [`.github/dependabot.yml`](../.github/dependabot.yml). Modifiez ce fichier si l'horaire ou la fréquence doivent changer.
+
+## Versions PowerShell
+
+La matrice CI et les choix proposés par Setup sont volontairement alignés sur les mêmes versions testées : Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable. Lorsqu'une nouvelle version LTS ou stable doit être proposée, mettre à jour ensemble :
+
+- les versions testées dans `.github/workflows/ci.yml` ;
+- les versions proposées, les tags de release et les empreintes SHA-256 dans `scripts/Setup-PowerShell-MCP.ps1` ;
+- les versions validées dans `docs/TESTING.md` et les choix décrits dans `docs/INSTALLATION.md`.
+
+Ne pas faire pointer Setup vers une version PowerShell 7 qui n'a pas encore passé la matrice CI. Les archives sont installées en mode portable sous le dossier local du projet, leur SHA-256 et la signature Microsoft du binaire sont vérifiées ; ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
 
 ## Parcours d'une mise à jour
 

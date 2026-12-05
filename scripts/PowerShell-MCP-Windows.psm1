@@ -131,6 +131,55 @@ function Read-TunnelConfiguration {
     return $configuration
 }
 
+function Assert-MicrosoftPowerShellExecutable {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    if (-not [IO.Path]::IsPathRooted($Path) -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Le binaire PowerShell doit exister à un chemin absolu : $Path"
+    }
+
+    $signature = Get-AuthenticodeSignature -FilePath $Path
+    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+        throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
+    }
+
+    return [IO.Path]::GetFullPath($Path)
+}
+
+function Resolve-PowerShellMcpExecutable {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][psobject]$Configuration)
+
+    if ($null -eq $Configuration) {
+        throw "La configuration du moteur PowerShell est absente."
+    }
+
+    $engineProperty = $Configuration.PSObject.Properties["powerShellExecutable"]
+    if ($null -eq $engineProperty) {
+        if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+            throw "SystemRoot est absent ; le moteur historique Windows PowerShell 5.1 ne peut pas être résolu."
+        }
+        $executable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        Write-Information -MessageData "Configuration historique : Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
+    }
+    else {
+        if ($engineProperty.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($engineProperty.Value)) {
+            throw "Le chemin du moteur PowerShell enregistré dans la configuration est invalide."
+        }
+        $executable = [string]$engineProperty.Value
+    }
+
+    if (-not [IO.Path]::IsPathRooted($executable)) {
+        throw "Le chemin du moteur PowerShell doit être absolu."
+    }
+    $executableName = [IO.Path]::GetFileName($executable)
+    if ($executableName -notin @("powershell.exe", "pwsh.exe")) {
+        throw "Le moteur configuré doit être powershell.exe ou pwsh.exe."
+    }
+    return (Assert-MicrosoftPowerShellExecutable -Path $executable)
+}
+
 function Get-McpCommandLine {
     [CmdletBinding()]
     param(
@@ -321,4 +370,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
