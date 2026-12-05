@@ -47,7 +47,7 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 
 - Node.js ESM et API MCP officielle.
 - Tests automatisés via GitHub Actions sur Windows.
-- PSScriptAnalyzer 1.25.0, version épinglée, analyse statiquement les scripts PowerShell dans le job Windows ; les diagnostics Error et Warning bloquent la CI.
+- PSScriptAnalyzer 1.25.0, version épinglée, analyse statiquement les scripts PowerShell dans le job Windows ; les diagnostics Error et Warning bloquent la CI, sauf PSAvoidUsingWriteHost, conservé en avertissement documenté pour les messages console des lanceurs interactifs.
 - Messages d'erreur explicites ; aucun fallback silencieux.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
