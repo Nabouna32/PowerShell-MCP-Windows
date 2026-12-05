@@ -145,4 +145,39 @@ function Invoke-TunnelClient {
     return $LASTEXITCODE
 }
 
-Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, Invoke-TunnelClient
+function Get-FileSha256 {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            $hashBytes = $algorithm.ComputeHash($stream)
+            return [BitConverter]::ToString($hashBytes).Replace("-", "").ToLowerInvariant()
+        }
+        finally {
+            $stream.Dispose()
+        }
+    }
+    finally {
+        $algorithm.Dispose()
+    }
+}
+
+function Assert-FileSha256 {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$ExpectedDigest
+    )
+
+    $expected = $ExpectedDigest -replace "^sha256:", ""
+    $actual = Get-FileSha256 -Path $Path
+    if ($actual -ne $expected.ToLowerInvariant()) {
+        throw "La vérification SHA-256 du fichier a échoué."
+    }
+    return $actual
+}
+
+Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
