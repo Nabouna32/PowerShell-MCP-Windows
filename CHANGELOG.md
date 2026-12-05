@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.1.0  
-Dernière mise à jour : 2026-12-05 15:51:15 (Europe/Paris)
+Version : 1.1.1  
+Dernière mise à jour : 2026-12-05 16:07:15 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
@@ -19,6 +19,8 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 - Vérification automatisée sous Node.js 22 et 24.
 - Annulation des exécutions CI/CodeQL obsolètes pour une même branche.
 - Épinglage des actions GitHub par SHA de commit complet et désactivation de la persistance du jeton checkout.
+- Vérification syntaxique récursive des fichiers `.js` et `.mjs`, sans liste de fichiers à maintenir manuellement.
+- Documentation des commandes locales PSScriptAnalyzer pour les contributeurs PowerShell.
 
 ## [0.1.8] - 2026-12-05
 

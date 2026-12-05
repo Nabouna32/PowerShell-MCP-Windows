@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 15:43:34 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 16:07:15 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -18,6 +18,25 @@ npm test
 npm audit --audit-level=high
 ```
 
+Pour les scripts PowerShell, installez et exécutez la version de l'analyseur utilisée par la CI :
+
+```powershell
+Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+$PowerShellFiles = @(
+  "scripts/Setup-PowerShell-MCP.ps1",
+  "scripts/Start-PowerShell-MCP.ps1",
+  "scripts/PowerShell-MCP-Windows.psm1",
+  "test/windows-integration.ps1"
+)
+$Diagnostics = foreach ($Path in $PowerShellFiles) {
+  Invoke-ScriptAnalyzer -Path $Path -Severity Error,Warning
+}
+if ($Diagnostics.Count -gt 0) {
+  $Diagnostics | Format-Table RuleName, Severity, ScriptName, Line, Message -Wrap
+  throw "PSScriptAnalyzer a détecté des diagnostics Error ou Warning."
+}
+```
+
 Les tests Windows doivent être exécutés sur Windows ; ils ne constituent pas une suite multiplateforme.
 
 ## Workflow CI Windows
@@ -29,7 +48,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 | Analyse PowerShell | Analyse syntaxique des quatre scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
 | Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
-| Syntaxe JavaScript | `npm run check` sur les modules et fichiers de test concernés. |
+| Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite de sortie, arrêt après timeout et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
 | Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
