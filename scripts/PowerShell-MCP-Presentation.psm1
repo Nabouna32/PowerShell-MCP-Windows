@@ -106,6 +106,7 @@ function Write-PowerShellMcpLogLine {
     Write-PowerShellMcpColoredText -ForegroundColor Gray -Text " $message" -NoNewline
     if ($details) { Write-PowerShellMcpColoredText -ForegroundColor DarkGray -Text "  $($details.Trim())" -NoNewline }
     Write-PowerShellMcpColoredText -ForegroundColor Gray -Text ""
+    return [pscustomobject]@{ Timestamp = $timestamp; Level = $level; Component = $component; Message = $message; Details = $details }
 }
 
 function Invoke-TunnelClientWithPresentation {
@@ -142,7 +143,7 @@ function Invoke-TunnelClientWithPresentation {
                     $outputEnded = $true
                 }
                 else {
-                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component
+                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component | Out-Null
                     $outputTask = $process.StandardOutput.ReadLineAsync()
                 }
             }
