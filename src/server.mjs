@@ -9,7 +9,7 @@ delete process.env.CONTROL_PLANE_API_KEY;
 function createServer() {
   const server = new McpServer({
     name: "powershell-mcp-windows",
-    version: "0.1.8"
+    version: "0.1.9"
   });
 
   server.registerTool(
