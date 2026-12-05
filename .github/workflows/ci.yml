@@ -83,26 +83,9 @@ jobs:
             "test/windows-integration.ps1"
           )
           $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
-          # Seules les utilisations console nécessaires et déjà auditées sont tolérées à leurs lignes précises.
-          # Toute nouvelle occurrence de PSAvoidUsingWriteHost devient bloquante et doit être examinée.
-          $intentionalRuleLocations = @{
-            "Setup-PowerShell-MCP.ps1" = @(23, 143, 144, 145, 146, 147)
-            "Start-PowerShell-MCP.ps1" = @(43, 44, 45, 46, 47)
-            "PowerShell-MCP-Windows.psm1" = @(7)
-          }
-          $intentionalDiagnostics = @($diagnostics | Where-Object {
-            $_.RuleName -eq "PSAvoidUsingWriteHost" -and
-            $intentionalRuleLocations.ContainsKey($_.ScriptName) -and
-            $_.Line -in $intentionalRuleLocations[$_.ScriptName]
-          })
-          $blockingDiagnostics = @($diagnostics | Where-Object { $intentionalDiagnostics -notcontains $_ })
-          if ($intentionalDiagnostics.Count -gt 0) {
-            Write-Output "Diagnostics console explicitement autorisés (fichier et ligne vérifiés) :"
-            $intentionalDiagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
-          }
-          if ($blockingDiagnostics.Count -gt 0) {
-            $blockingDiagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
-            throw "PSScriptAnalyzer a détecté des diagnostics non justifiés à corriger."
+          if ($diagnostics.Count -gt 0) {
+            $diagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
+            throw "PSScriptAnalyzer a détecté des diagnostics Error ou Warning. Tous doivent être corrigés."
           }
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell

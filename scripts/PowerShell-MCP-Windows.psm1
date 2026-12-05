@@ -4,7 +4,7 @@
         [Parameter(Mandatory)][string]$Prompt,
         [switch]$AsSecureString,
         [scriptblock]$ReadKey = { [Console]::ReadKey($true) },
-        [scriptblock]$WriteText = { param([string]$Text) [Console]::Write($Text) }
+        [scriptblock]$WriteText = { param([string]$Text) $Host.UI.Write($Text) }
     )
 
     & $WriteText $Prompt

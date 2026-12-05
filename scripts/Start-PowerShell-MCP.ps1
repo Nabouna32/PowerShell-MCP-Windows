@@ -40,11 +40,11 @@ if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
 $config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
 $env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
 
-Write-Host "=== PowerShell MCP Windows ===" -ForegroundColor Cyan
-Write-Host "Tunnel indépendant : $($config.tunnelId)"
-Write-Host "Exécution administrateur : activée"
-Write-Host "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP."
-Write-Host ""
+Write-Information -MessageData "=== PowerShell MCP Windows ===" -InformationAction Continue
+Write-Information -MessageData "Tunnel indépendant : $($config.tunnelId)" -InformationAction Continue
+Write-Information -MessageData "Exécution administrateur : activée" -InformationAction Continue
+Write-Information -MessageData "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP." -InformationAction Continue
+Write-Information -MessageData "" -InformationAction Continue
 
 $doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
 if ($doctorExitCode -ne 0) {
