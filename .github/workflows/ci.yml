@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    name: Vérifications Windows
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+      - name: Vérifier la syntaxe
+        run: npm run check
+      - name: Exécuter les tests Windows
+        run: npm test
+      - name: Auditer les dépendances
+        run: npm audit --audit-level=high

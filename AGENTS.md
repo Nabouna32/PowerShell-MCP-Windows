@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 12:00:00 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 10:15:27 (Europe/Paris)
 
 ## Objectif
 
@@ -12,7 +12,7 @@ PowerShell-MCP-Windows est un serveur MCP de maintenance Windows indépendant de
 - Communication, documentation, commits, issues et demandes de fusion en français.
 - Code, variables, fonctions, types et identifiants en anglais.
 - Une seule demande de fusion ouverte à la fois.
-- Toute évolution passe par une branche et une demande de fusion vers `main`.
+- Toute évolution passe par une branche et une demande de fusion vers \`main\`.
 - La CI GitHub Actions doit valider le SHA exact de la demande de fusion avant fusion.
 - Ne jamais annoncer un test, un build ou une validation sans résultat CI observable.
 - Ne jamais committer de secret, clé, jeton, certificat privé ou fichier de configuration personnel.
@@ -21,7 +21,7 @@ PowerShell-MCP-Windows est un serveur MCP de maintenance Windows indépendant de
 
 ## Architecture
 
-- Serveur MCP Node.js en transport stdio, lancé comme processus enfant par le client officiel OpenAI `tunnel-client`.
+- Serveur MCP Node.js en transport stdio, lancé comme processus enfant par le client officiel OpenAI \`tunnel-client\`.
 - Le processus de lancement et le serveur MCP doivent être indépendants de Nabouna-MCP.
 - Utiliser un identifiant Secure MCP Tunnel distinct de celui du serveur principal.
 - Ne pas introduire Cloudflare Tunnel dans ce projet.
@@ -36,7 +36,7 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 
 ## Secrets
 
-- La clé runtime OpenAI doit être référencée par `env:CONTROL_PLANE_API_KEY`.
+- La clé runtime OpenAI doit être référencée par \`env:CONTROL_PLANE_API_KEY\`.
 - Sur Windows, la persister uniquement sous forme chiffrée DPAPI CurrentUser hors du dépôt.
 - La charger en mémoire au lancement, sans l'afficher, la journaliser ou la placer dans les arguments de processus.
 - Le tunnel ID n'est pas un secret, mais sa configuration reste locale.
