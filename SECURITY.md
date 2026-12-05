@@ -1,7 +1,7 @@
 # Sécurité
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
 
 ## Périmètre
 
@@ -20,11 +20,11 @@ Le signalement privé dépend des fonctionnalités activées sur le dépôt et p
 ## Contrôles automatisés
 
 - **CodeQL** analyse le code JavaScript/TypeScript à chaque PR, à chaque changement de `main` et selon un calendrier hebdomadaire.
-- **Dependabot** vérifie chaque semaine les dépendances npm et les actions GitHub, y compris les mises à jour majeures.
+- **Dependabot** vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub, y compris les mises à jour majeures.
 - **Dependency Review** examine les nouvelles dépendances introduites par une PR et bloque les vulnérabilités de sévérité élevée ou critique.
 - **npm audit** est exécuté par la CI avec un seuil élevé.
 
-Ces contrôles réduisent le risque mais ne constituent pas une garantie d'absence de vulnérabilité. Ils ne remplacent ni une revue humaine ni un audit d'intrusion.
+Ces contrôles réduisent le risque mais ne constituent pas une garantie d'absence de vulnérabilité. Ils ne remplacent ni une revue humaine ni un audit d'intrusion. Les scripts PowerShell sont actuellement analysés syntaxiquement et testés sur Windows ; ils ne sont pas couverts par CodeQL.
 
 ## Versions et mises à jour
 
