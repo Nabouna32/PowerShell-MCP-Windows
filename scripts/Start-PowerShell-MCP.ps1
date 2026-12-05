@@ -55,7 +55,7 @@ Push-Location $repoRoot
 try {
     $runExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("run", "--profile", $profileName, "--log.level=info", "--log.format=struct-text")
     if ($runExitCode -ne 0) {
-        throw "tunnel-client s'est arrêté avec le code $LASTEXITCODE."
+        throw "tunnel-client s'est arrêté avec le code $runExitCode."
     }
 }
 finally {
