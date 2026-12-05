@@ -7,7 +7,7 @@ Ce document décrit ce que les contrôles automatisés vérifient réellement et
 
 ## Vérifications locales pour les contributeurs
 
-Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du candidat minimum 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum restent acceptées avec avertissement si elles ne sont pas couvertes par la matrice. Un test unitaire vérifie que la version stable la plus récente est préférée à une LTS plus ancienne et à une préversion de même version.
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du minimum technique validé 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum restent acceptées avec avertissement si elles ne sont pas couvertes par la matrice. Un test unitaire vérifie que la version stable la plus récente est préférée à une LTS plus ancienne et à une préversion de même version.
 
 Depuis la racine du dépôt :
 
