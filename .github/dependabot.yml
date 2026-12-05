@@ -6,7 +6,7 @@ updates:
       interval: daily
       time: "03:00"
       timezone: Europe/Paris
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     groups:
       dependances-npm:
         patterns:
@@ -22,7 +22,7 @@ updates:
       interval: daily
       time: "03:00"
       timezone: Europe/Paris
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     groups:
       actions-github:
         patterns:
