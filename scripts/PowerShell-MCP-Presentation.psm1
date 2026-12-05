@@ -60,20 +60,20 @@ function Write-PowerShellMcpLogLine {
     $message = $Line
     $details = ""
     if ($Line.StartsWith("{")) {
-        $event = ConvertFrom-Json -InputObject $Line -ErrorAction Stop
+        $logEvent = ConvertFrom-Json -InputObject $Line -ErrorAction Stop
         foreach ($field in @("timestamp", "time", "ts")) {
-            $property = $event.PSObject.Properties[$field]
+            $property = $logEvent.PSObject.Properties[$field]
             if ($null -ne $property -and $property.Value) {
                 $timestamp = ([DateTimeOffset]::Parse([string]$property.Value)).ToLocalTime().ToString("HH:mm:ss")
                 break
             }
         }
-        if ($event.level) { $level = ([string]$event.level).ToUpperInvariant() }
-        if ($event.component) { $component = [string]$event.component }
-        elseif ($event.logger) { $component = [string]$event.logger }
-        if ($event.msg) { $message = [string]$event.msg }
-        elseif ($event.message) { $message = [string]$event.message }
-        elseif ($event.event) { $message = [string]$event.event }
+        if ($logEvent.level) { $level = ([string]$event.level).ToUpperInvariant() }
+        if ($logEvent.component) { $component = [string]$event.component }
+        elseif ($logEvent.logger) { $component = [string]$event.logger }
+        if ($logEvent.msg) { $message = [string]$event.msg }
+        elseif ($logEvent.message) { $message = [string]$event.message }
+        elseif ($logEvent.event) { $message = [string]$event.event }
         foreach ($field in @("status", "duration", "operation", "request_id", "channel", "method", "exitCode")) {
             $property = $event.PSObject.Properties[$field]
             if ($null -ne $property -and $property.Value) {
@@ -124,39 +124,42 @@ function Invoke-TunnelClientWithPresentation {
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
 
-    $queue = [System.Collections.Concurrent.ConcurrentQueue[object]]::new()
-    $outputHandler = [Diagnostics.DataReceivedEventHandler]{
-        param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $queue.Enqueue([pscustomobject]@{ Component = $Component; Line = $eventArgs.Data }) }
-    }
-    $errorHandler = [Diagnostics.DataReceivedEventHandler]{
-        param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $queue.Enqueue([pscustomobject]@{ Component = $Component; Line = $eventArgs.Data }) }
-    }
-
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
     $started = $false
-    $process.add_OutputDataReceived($outputHandler)
-    $process.add_ErrorDataReceived($errorHandler)
     try {
         if (-not $process.Start()) { throw "Le processus tunnel-client n’a pas pu démarrer." }
         $started = $true
-        $process.BeginOutputReadLine()
-        $process.BeginErrorReadLine()
-        while (-not $process.WaitForExit(100)) {
-            $entry = $null
-            while ($queue.TryDequeue([ref]$entry)) {
-                Write-PowerShellMcpLogLine -Line $entry.Line -DefaultComponent $entry.Component
-                $entry = $null
+        $outputTask = $process.StandardOutput.ReadLineAsync()
+        $errorTask = $process.StandardError.ReadLineAsync()
+        $outputEnded = $false
+        $errorEnded = $false
+
+        while (-not $outputEnded -or -not $errorEnded -or -not $process.HasExited) {
+            if (-not $outputEnded -and $outputTask.IsCompleted) {
+                $line = $outputTask.GetAwaiter().GetResult()
+                if ($null -eq $line) {
+                    $outputEnded = $true
+                }
+                else {
+                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component
+                    $outputTask = $process.StandardOutput.ReadLineAsync()
+                }
             }
+            if (-not $errorEnded -and $errorTask.IsCompleted) {
+                $line = $errorTask.GetAwaiter().GetResult()
+                if ($null -eq $line) {
+                    $errorEnded = $true
+                }
+                else {
+                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component
+                    $errorTask = $process.StandardError.ReadLineAsync()
+                }
+            }
+            [void]$process.WaitForExit(50)
         }
+
         $process.WaitForExit()
-        $entry = $null
-        while ($queue.TryDequeue([ref]$entry)) {
-            Write-PowerShellMcpLogLine -Line $entry.Line -DefaultComponent $entry.Component
-            $entry = $null
-        }
         return [int]$process.ExitCode
     }
     finally {
@@ -169,8 +172,6 @@ function Invoke-TunnelClientWithPresentation {
             }
         }
         finally {
-            $process.remove_OutputDataReceived($outputHandler)
-            $process.remove_ErrorDataReceived($errorHandler)
             $process.Dispose()
         }
     }
