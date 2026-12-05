@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.1.4  
-Dernière mise à jour : 2026-12-05 16:37:58 (Europe/Paris)
+Version : 1.1.5  
+Dernière mise à jour : 2026-12-05 21:29:31 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
@@ -12,6 +12,7 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 - Verrou exclusif local partagé entre Setup.cmd et Start.cmd pour empêcher les installations concurrentes et les doubles démarrages sous le même profil Windows.
 - Vérification automatisée du refus d'une deuxième acquisition et de la libération du verrou.
 - Arrêt de l'arbre `tunnel-client` si le lanceur est interrompu avant la fin normale du processus.
+- Attente d'une touche à la fin de `Setup.cmd`, avec affichage du résultat et conservation du code de sortie, pour laisser le temps de lire les diagnostics.
 
 ### Renforcé
 
