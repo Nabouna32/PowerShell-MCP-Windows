@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.0.4  
-Dernière mise à jour : 2026-12-05 16:37:58 (Europe/Paris)
+Version : 1.0.5  
+Dernière mise à jour : 2026-12-05 22:14:26 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -52,6 +52,24 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
 | Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
+
+## Compatibilité des moteurs PowerShell
+
+La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job historique « Vérifications Windows » conserve l'exécution complète sous Windows PowerShell 5.1. Un job complémentaire télécharge les archives officielles PowerShell 7, vérifie leur SHA-256, puis exécute les tests d'intégration et les tests Node.js/MCP avec le moteur explicitement sélectionné par `POWERSHELL_MCP_EXECUTABLE`.
+
+La matrice actuellement épinglée vérifie :
+
+| Moteur | Version | Rôle |
+|---|---:|---|
+| Windows PowerShell | 5.1 (fourni par Windows) | Référence de compatibilité historique |
+| PowerShell | 7.6.6 LTS | Branche à maintenance longue |
+| PowerShell | 7.7.0 stable | Dernière release stable identifiée lors de la mise en place de la matrice |
+
+Les versions 7 sont téléchargées depuis les releases officielles du dépôt PowerShell et leur empreinte SHA-256 est vérifiée avant extraction. Les versions de la matrice sont volontairement explicites : leur mise à jour doit accompagner la vérification des releases et de leur canal (LTS ou stable).
+
+Le paramètre `POWERSHELL_MCP_EXECUTABLE` sert à sélectionner explicitement le binaire testé. En son absence, le serveur conserve son comportement actuel et utilise Windows PowerShell 5.1. Ce paramètre ne change pas les moteurs utilisés par Setup et Start, qui restent amorcés par Windows PowerShell.
+
+Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
 
 ## Analyse CodeQL
 
