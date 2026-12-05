@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.1.14 — 2026-12-05
+## 0.1.14 — 2026-12-06
 
 - Fait exécuter Setup et Start avec la version PowerShell compatible la plus récente déjà installée ; Windows PowerShell 5.1 ne sert que d'amorçage ou de moteur de compatibilité.
 - Ajoute des journaux colorés avec heure locale, niveaux, composants et durées, tout en réservant stdout au protocole MCP.
@@ -13,7 +13,7 @@
 - Détecte le moteur PowerShell à chaque démarrage, préversions comprises, sans installer de runtime privé.
 
 Version : 1.1.13  
-Dernière mise à jour : 2026-12-05 23:58:22 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
