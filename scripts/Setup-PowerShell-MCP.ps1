@@ -20,7 +20,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 Write-Host "=== Installation PowerShell MCP Windows ===" -ForegroundColor Cyan
 
 $nodeCommand = Get-Command "node.exe" -ErrorAction Stop
-$npmCommand = Get-Command "npm.cmd" -ErrorAction Stop
+$npmCommand = Get-Command "npm" -ErrorAction Stop
 $nodeVersion = (& $nodeCommand.Source --version).Trim()
 if ([version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
     throw "Node.js 22 ou supérieur est requis. Version détectée : $nodeVersion"

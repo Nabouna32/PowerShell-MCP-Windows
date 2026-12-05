@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.0  
-Dernière mise à jour : 2026-12-05 10:19:15 (Europe/Paris)
+Version : 0.1.1  
+Dernière mise à jour : 2026-12-05 10:39:09 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -18,7 +18,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 ## Prérequis
 
 - Windows 10/11.
-- Node.js 22 ou supérieur.
+- Node.js 22 ou supérieur, avec npm accessible dans le `PATH`.
 - Un tunnel OpenAI distinct, créé dans [les paramètres des tunnels OpenAI](https://platform.openai.com/settings/organization/tunnels).
 - Une clé runtime disposant de Tunnels Read + Use pour ce tunnel.
 - Droits Windows permettant l'élévation UAC.
@@ -29,10 +29,11 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 2. Créer un nouveau tunnel dans Platform. **Ne pas réutiliser l'identifiant du tunnel de Nabouna-MCP** : les deux serveurs doivent pouvoir tomber et redémarrer indépendamment.
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC.
-5. Le programme installe les dépendances Node, télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release.
-6. Il demande l'identifiant du nouveau tunnel. Pour la clé runtime, il reprend `CONTROL_PLANE_API_KEY` si elle est déjà présente dans l'environnement ; sinon, il la demande une seule fois dans une saisie masquée.
-7. La clé est enregistrée chiffrée avec DPAPI pour le compte Windows courant. Elle n'est ni affichée ni enregistrée dans le dépôt.
-8. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
+5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances.
+6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release.
+7. Il demande l'identifiant du nouveau tunnel. Pour la clé runtime, il reprend `CONTROL_PLANE_API_KEY` si elle est déjà présente dans l'environnement ; sinon, il la demande une seule fois dans une saisie masquée.
+8. La clé est enregistrée chiffrée avec DPAPI pour le compte Windows courant. Elle n'est ni affichée ni enregistrée dans le dépôt.
+9. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
 
 Si la variable `CONTROL_PLANE_API_KEY` est déjà définie dans le PowerShell qui lance `Setup.cmd`, le script peut la récupérer directement. Sinon, la saisie masquée n'est nécessaire qu'à la première installation ou après suppression du secret local.
 
