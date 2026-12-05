@@ -99,8 +99,31 @@ if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
     throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
 }
 
-Write-Host "La clé runtime sera saisie de manière masquée et protégée par DPAPI CurrentUser."
-$secureKey = Read-Host "Clé runtime OpenAI (saisie masquée)" -AsSecureString
+function Read-SecureKey {
+    $secureString = [Security.SecureString]::new()
+    Write-Host "Clé runtime OpenAI (saisie masquée, aucun caractère affiché) : " -NoNewline
+    while ($true) {
+        $keyInfo = [Console]::ReadKey($true)
+        if ($keyInfo.Key -eq [ConsoleKey]::Enter) {
+            break
+        }
+        if ($keyInfo.Key -eq [ConsoleKey]::Backspace) {
+            if ($secureString.Length -gt 0) {
+                $secureString.RemoveAt($secureString.Length - 1)
+            }
+            continue
+        }
+        if ($keyInfo.KeyChar -ne [char]0) {
+            $secureString.AppendChar($keyInfo.KeyChar)
+        }
+    }
+    Write-Host ""
+    $secureString.MakeReadOnly()
+    return $secureString
+}
+
+Write-Host "La clé runtime sera saisie sans aucun affichage et protégée par DPAPI CurrentUser."
+$secureKey = Read-SecureKey
 if ($secureKey.Length -eq 0) {
     throw "La clé runtime OpenAI est vide."
 }
@@ -144,7 +167,7 @@ $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
 $serverPath = Join-Path $repoRoot "src\server.mjs"
 $nodePath = $nodeCommand.Source
-$mcpCommand = '"' + $nodePath + '" "' + $serverPath + '"'
+$mcpCommand = '"' + $nodePath.Replace("\", "/") + '" "' + $serverPath.Replace("\", "/") + '"'
 
 & $binaryPath init --sample "sample_mcp_stdio_local" --profile $profileName --tunnel-id $tunnelId --mcp-command $mcpCommand --control-plane-api-key-ref "env:CONTROL_PLANE_API_KEY" --force
 if ($LASTEXITCODE -ne 0) {

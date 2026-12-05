@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.5  
-Dernière mise à jour : 2026-12-05 11:15:00 (Europe/Paris)
+Version : 0.1.6  
+Dernière mise à jour : 2026-12-05 10:55:04 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -32,9 +32,10 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances.
 6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release. Le calcul utilise directement l'API cryptographique .NET pour rester compatible avec Windows PowerShell et PowerShell 7.
 7. L'archive est extraite avec `System.IO.Compression.ZipFile` et sa surcharge historique à deux arguments.
-8. Il demande l'identifiant du nouveau tunnel, puis demande toujours la clé runtime avec une saisie masquée.
+8. Il demande l'identifiant du nouveau tunnel, puis saisit la clé runtime sans afficher aucun caractère (ni lettre, ni astérisque).
 9. La clé est chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`) sans dépendre des cmdlets du module `Microsoft.PowerShell.Security`. Le fichier local contient uniquement les octets protégés encodés en Base64.
-10. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
+10. Les chemins de Node.js et du serveur MCP sont convertis en séparateurs `/` avant de construire la commande stdio citée, afin que l'analyse de commande du client ne traite pas les antislashs Windows comme des caractères d'échappement.
+11. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
 
 Les scripts PowerShell sont enregistrés en UTF-8 avec BOM et les lanceurs activent la page de codes UTF-8 afin de préserver les accents dans Windows PowerShell et l'invite de commandes.
 
@@ -72,7 +73,7 @@ Ce serveur donne un contrôle administrateur complet de la machine. Toute person
 - Accorder Tunnels Read + Use uniquement aux personnes qui doivent réellement administrer ce PC.
 - Ne jamais publier un endpoint HTTP public pour ce serveur.
 - Ne jamais committer la clé runtime, les profils locaux ou les fichiers DPAPI.
-- La clé runtime OpenAI est distincte de toute clé API de modèle.
+- La clé runtime OpenAI est distincte de toute clé API de modèle. Pendant sa saisie initiale, aucun caractère n'est affiché.
 
 ## Dépannage
 
