@@ -267,10 +267,6 @@ try {
     catch { $missingClientRejected = $true }
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
-    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
-    Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, terminaison d'arbre, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
-}
-finally {
     $formattedLogPath = Join-Path $temporaryRoot "formatted-log.txt"
     Start-Transcript -Path $formattedLogPath -Force | Out-Null
     Write-PowerShellMcpLogLine -Line '{"timestamp":"2026-12-05T12:34:56Z","level":"WARN","component":"TEST","message":"Avertissement token=secret-value","duration":"12 ms"}' -DefaultComponent "TEST"
@@ -279,6 +275,10 @@ finally {
     Assert-True ($formattedLog.Contains("TEST") -and $formattedLog.Contains("Avertissement")) "Le formateur n'a pas rendu les champs du journal."
     Assert-True (-not $formattedLog.Contains("secret-value")) "Le formateur a laissé apparaître une valeur sensible."
 
+    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
+    Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, terminaison d'arbre, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
+}
+finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
