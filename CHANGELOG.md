@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Version : 1.0.3  
+Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
 
 Ce journal recense les changements notables. Il ne remplace pas l'historique Git.
 
@@ -21,7 +21,9 @@ Ce journal recense les changements notables. Il ne remplace pas l'historique Git
 ### Sécurité et maintenance
 - Ajout de CodeQL pour l'analyse JavaScript/TypeScript.
 - Ajout de Dependency Review sur les demandes de fusion.
-- Configuration Dependabot hebdomadaire pour npm et GitHub Actions, incluant les mises à jour majeures.
+- Passage de Dependabot à une vérification quotidienne à 03:00 (Europe/Paris) pour npm et GitHub Actions, incluant les mises à jour majeures.
+- Limitation à une PR ouverte par écosystème ; aucune fusion automatique.
+- Documentation de la limite de deux PR Dependabot simultanées au maximum.
 - Conservation de l'audit npm dans la CI.
 
 ## [0.1.7] - 2026-12-05

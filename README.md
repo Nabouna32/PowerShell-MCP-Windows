@@ -1,11 +1,11 @@
 # PowerShell MCP Windows
 
 Version : 0.1.8  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 15:00:19 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
-Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client officiel `tunnel-client`. Aucun port entrant n'est ouvert sur le PC.
+Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client officiel `tunnel-client`.
 
 > **Statut : pré-lancement — validation sur une installation réelle en cours.** La CI Windows couvre les tests automatisés et des simulations locales. L'autorisation d'une vraie clé runtime, l'association du tunnel à l'espace de travail ChatGPT et la connexion réelle depuis un PC doivent encore être vérifiées par l'utilisateur.
 
@@ -94,11 +94,11 @@ La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela
 
 Le dépôt utilise plusieurs contrôles complémentaires :
 
-- **Dependabot** vérifie chaque lundi les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées pour limiter le nombre de PR.
+- **Dependabot** vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées pour limiter le nombre de PR.
 - **CI** exécute les tests Windows et `npm audit --audit-level=high` ; la revue des dépendances s'exécute sur chaque PR.
 - **CodeQL** analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
 
-Une mise à jour Dependabot n'est jamais considérée comme validée avant la réussite de la CI sur son SHA exact. Les mises à jour majeures peuvent nécessiter une adaptation du code ; elles ne sont pas fusionnées automatiquement par cette configuration.
+Une mise à jour Dependabot n'est jamais considérée comme validée avant la réussite de la CI sur son SHA exact. Les mises à jour majeures peuvent nécessiter une adaptation du code ; elles ne sont pas fusionnées automatiquement.
 
 ## Dépannage
 

@@ -1,7 +1,7 @@
 # Contribuer
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
 
 Les contributions sont ouvertes. Toute proposition passe par une demande de fusion (Pull Request) et reste soumise à la revue et à la validation du mainteneur.
 
@@ -29,7 +29,9 @@ npm audit --audit-level=high
 
 ## Dépendances
 
-Dependabot vérifie chaque semaine les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées. Une mise à jour majeure peut demander une adaptation du code et ne doit pas être fusionnée sans revue.
+Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées. Une mise à jour majeure peut demander une adaptation du code et ne doit pas être fusionnée sans revue.
+
+La limite est d'une PR ouverte par écosystème ; npm et GitHub Actions sont suivis séparément. Cela peut donc représenter jusqu'à deux PR Dependabot ouvertes simultanément.
 
 Toute nouvelle dépendance doit être justifiée par un besoin réel. La CI exécute Dependency Review sur les PR, `npm audit` et les analyses CodeQL.
 

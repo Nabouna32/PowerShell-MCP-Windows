@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Version : 1.0.3  
+Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
 
 ## Objectif
 
@@ -11,7 +11,8 @@ PowerShell-MCP-Windows est un serveur MCP de maintenance Windows indépendant de
 
 - Communication, documentation, commits, issues et demandes de fusion en français.
 - Code, variables, fonctions, types et identifiants en anglais.
-- Une seule demande de fusion ouverte à la fois.
+- Une seule demande de fusion de travail manuelle ouverte à la fois.
+- Dependabot peut maintenir jusqu'à une PR ouverte par écosystème (npm et GitHub Actions) ; ces mises à jour restent examinées et fusionnées individuellement.
 - Toute évolution passe par une branche et une demande de fusion vers `main`.
 - La CI GitHub Actions doit valider le SHA exact de la demande de fusion avant fusion.
 - Ne jamais annoncer un test, un build ou une validation sans résultat CI observable.
@@ -50,5 +51,8 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
 - CodeQL analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
-- Dependabot vérifie chaque semaine les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
+- Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
+- Les mises à jour Dependabot ne sont pas fusionnées automatiquement.
+- La limite Dependabot est d'une PR ouverte par écosystème ; les deux écosystèmes peuvent donc produire jusqu'à deux PR simultanées.
+- La protection de `main` doit imposer une PR et les contrôles requis « Vérifications Windows » et « Analyse JavaScript et TypeScript » avant fusion. Les règles de protection sont configurées dans les paramètres GitHub du dépôt.
 - Documenter les changements durables dans le même changement que le code.
