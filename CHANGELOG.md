@@ -1,11 +1,14 @@
 # Journal des modifications
 
-Version : 1.0.6  
-Dernière mise à jour : 2026-12-05 15:21:35 (Europe/Paris)
+Version : 1.0.7  
+Dernière mise à jour : 2026-12-05 15:26:49 (Europe/Paris)
 
 Ce journal recense les changements notables. Il ne remplace pas l'historique Git.
 
 ## [0.1.8] - 2026-12-05
+
+### Corrigé
+- Remplacement de l'écriture directe via `Console.Write` dans la saisie masquée par l'interface de l'hôte PowerShell, tout en conservant l'affichage inline des astérisques et du retour arrière.
 
 ### Corrigé
 - Propagation du code de sortie des commandes natives PowerShell vers la réponse MCP.
