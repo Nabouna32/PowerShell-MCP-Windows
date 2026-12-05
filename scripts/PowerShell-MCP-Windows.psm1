@@ -173,7 +173,7 @@ function Select-PowerShellMcpVersion {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object[]]$Candidates)
 
-    $orderedCandidates = @($Candidates | Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false }, @{ Expression = { [regex]::Replace($_.VersionStatus.Version, "\d+", { param($match) $match.Value.PadLeft(10, "0") }) }; Descending = $true })
+    $orderedCandidates = @($Candidates | Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false }, @{ Expression = { [regex]::Replace($_.VersionStatus.Version, "\d+", { param($match) $match.Value.PadLeft(10, [char]"0") }) }; Descending = $true })
     return $orderedCandidates[0]
 }
 
@@ -196,7 +196,6 @@ function Get-PowerShellMcpCandidatePaths {
     }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
         $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\\PowerShell")
-        $installationRoots += (Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows\\powershell")
     }
 
     foreach ($root in $installationRoots) {
@@ -210,9 +209,9 @@ function Get-PowerShellMcpCandidatePaths {
     }
 
     $appPathKeys = @(
-        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
-        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
-        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe"
+        "HKLM:\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
+        "HKLM:\SOFTWARE\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
+        "HKCU:\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe"
     )
     foreach ($key in $appPathKeys) {
         if (Test-Path -LiteralPath $key) {
