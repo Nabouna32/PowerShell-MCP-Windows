@@ -125,7 +125,7 @@ $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
 $serverPath = Join-Path $repoRoot "src\server.mjs"
 $nodePath = $nodeCommand.Source
-$mcpCommand = '"' + $nodePath.Replace("\", "/") + '" "' + $serverPath.Replace("\", "/") + '"'
+$mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
 $initExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force")
 if ($initExitCode -ne 0) {
