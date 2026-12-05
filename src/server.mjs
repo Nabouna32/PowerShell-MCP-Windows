@@ -3,6 +3,9 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
 import { executePowerShell } from "./powershell.mjs";
 
+// Keep the tunnel runtime credential out of the environment inherited by PowerShell commands.
+delete process.env.CONTROL_PLANE_API_KEY;
+
 function createServer() {
   const server = new McpServer({
     name: "powershell-mcp-windows",
