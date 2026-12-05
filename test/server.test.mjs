@@ -94,6 +94,23 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
     assert.equal(call.error, undefined);
     assert.equal(call.result.isError, false);
     assert.match(call.result.content[0].text, /mcp-stdio-integration-ok/);
+
+    child.stdin.write(JSON.stringify({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "powershell_execute",
+        arguments: {
+          script: "throw 'mcp-stdio-integration-error'",
+          timeoutSeconds: 10
+        }
+      }
+    }) + "\n");
+    const failedCall = await waitFor(4);
+    assert.equal(failedCall.error, undefined);
+    assert.equal(failedCall.result.isError, true);
+    assert.match(failedCall.result.content[0].text, /mcp-stdio-integration-error/);
   } finally {
     child.kill();
     lines.close();
