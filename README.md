@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.8  
-Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
+Version : 0.1.9  
+Dernière mise à jour : 2026-12-05 15:44:58 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -19,7 +19,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Outil MCP `powershell_execute` pour exécuter des scripts PowerShell.
 - Délai d'exécution configurable et sortie limitée à 4 Mio par appel.
-- Arrêt de l'arbre de processus en cas de timeout ou de dépassement de sortie.
+- Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
 
 ## Prérequis
 

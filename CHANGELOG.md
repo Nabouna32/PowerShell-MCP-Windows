@@ -1,9 +1,23 @@
 # Journal des modifications
 
-Version : 1.0.8  
-Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
+Version : 1.0.9  
+Dernière mise à jour : 2026-12-05 15:43:34 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
+
+## [0.1.9] - 2026-12-05
+
+### Corrigé
+
+- Retourner une erreur explicite si l'arrêt de l'arbre PowerShell ne peut pas être confirmé, au lieu de laisser l'appel MCP attendre indéfiniment.
+- Résoudre explicitement le chemin système de `taskkill.exe` et borner son propre délai d'exécution.
+
+### Renforcé
+
+- Tests de la sortie d'erreur, du répertoire de travail et de la limite de sortie de 4 Mio.
+- Test de non-régression d'un échec de terminaison et vérification du nettoyage des processus de test.
+- Vérification automatisée sous Node.js 22 et 24.
+- Annulation des exécutions CI/CodeQL obsolètes pour une même branche.
 
 ## [0.1.8] - 2026-12-05
 
