@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
 Version : 0.1.7  
-Dernière mise à jour : 2026-12-05 11:43:00 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 11:50:45 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -29,7 +29,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 2. Créer un nouveau tunnel dans Platform. **Ne pas réutiliser l'identifiant du tunnel de Nabouna-MCP** : les deux serveurs doivent pouvoir tomber et redémarrer indépendamment.
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC.
-5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances.
+5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances avec `npm ci` pour respecter strictement le verrou npm.
 6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release. Le calcul utilise directement l'API cryptographique .NET pour rester compatible avec Windows PowerShell et PowerShell 7.
 7. L'archive est extraite avec `System.IO.Compression.ZipFile` et sa surcharge historique à deux arguments.
 8. Il demande l'identifiant du nouveau tunnel et la clé runtime avec un masquage par astérisques (`*`). Le retour arrière efface aussi le dernier astérisque ; aucune valeur n'est affichée en clair.
