@@ -174,45 +174,47 @@ function ConvertTo-WindowsCommandLineArgument {
 }
 
 function Stop-PowerShellMcpProcessTree {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([Parameter(Mandatory)][int]$ProcessId)
 
-    if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
-        throw "La variable Windows SystemRoot est absente ; l'arbre de processus ne peut pas être arrêté."
-    }
-
-    $startInfo = [Diagnostics.ProcessStartInfo]::new()
-    $startInfo.FileName = Join-Path $env:SystemRoot "System32\taskkill.exe"
-    $startInfo.Arguments = "/PID $ProcessId /T /F"
-    $startInfo.UseShellExecute = $false
-    $startInfo.CreateNoWindow = $true
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-
-    $killer = [Diagnostics.Process]::new()
-    $killer.StartInfo = $startInfo
-    try {
-        if (-not $killer.Start()) {
-            throw "taskkill.exe n'a pas pu démarrer."
+    if ($PSCmdlet.ShouldProcess("l'arbre de processus $ProcessId", "Arrêter")) {
+        if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+            throw "La variable Windows SystemRoot est absente ; l'arbre de processus ne peut pas être arrêté."
         }
-        $standardOutputTask = $killer.StandardOutput.ReadToEndAsync()
-        $standardErrorTask = $killer.StandardError.ReadToEndAsync()
-        if (-not $killer.WaitForExit(5000)) {
-            $killer.Kill()
-            if (-not $killer.WaitForExit(1000)) {
-                throw "taskkill.exe n'a pas pu être arrêté après son délai maximal."
+
+        $startInfo = [Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = Join-Path $env:SystemRoot "System32\taskkill.exe"
+        $startInfo.Arguments = "/PID $ProcessId /T /F"
+        $startInfo.UseShellExecute = $false
+        $startInfo.CreateNoWindow = $true
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+
+        $killer = [Diagnostics.Process]::new()
+        $killer.StartInfo = $startInfo
+        try {
+            if (-not $killer.Start()) {
+                throw "taskkill.exe n'a pas pu démarrer."
             }
-            throw "taskkill.exe n'a pas répondu dans le délai de cinq secondes."
+            $standardOutputTask = $killer.StandardOutput.ReadToEndAsync()
+            $standardErrorTask = $killer.StandardError.ReadToEndAsync()
+            if (-not $killer.WaitForExit(5000)) {
+                $killer.Kill()
+                if (-not $killer.WaitForExit(1000)) {
+                    throw "taskkill.exe n'a pas pu être arrêté après son délai maximal."
+                }
+                throw "taskkill.exe n'a pas répondu dans le délai de cinq secondes."
+            }
+            $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+            $standardError = $standardErrorTask.GetAwaiter().GetResult()
+            if ($killer.ExitCode -ne 0) {
+                $detail = ($standardError + " " + $standardOutput).Trim()
+                throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId. Code : $($killer.ExitCode). Détail : $detail"
+            }
         }
-        $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
-        $standardError = $standardErrorTask.GetAwaiter().GetResult()
-        if ($killer.ExitCode -ne 0) {
-            $detail = ($standardError + " " + $standardOutput).Trim()
-            throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId. Code : $($killer.ExitCode). Détail : $detail"
+        finally {
+            $killer.Dispose()
         }
-    }
-    finally {
-        $killer.Dispose()
     }
 }
 
