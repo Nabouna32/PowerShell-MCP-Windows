@@ -121,8 +121,11 @@ try {
     $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
     if ($PSVersionTable.PSVersion.Major -ge 6) {
         $selectedExistingEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "1" }
-        Assert-True ($selectedExistingEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Setup n'a pas conservé le moteur PowerShell 7 existant sélectionné."
-        $legacyChoice = if ($PSVersionTable.PSVersion -lt [version]"7.6.6") { "4" } elseif ($PSVersionTable.PSVersion -lt [version]"7.7.0") { "3" } else { "2" }
+        $selectedVersionOutput = (& $selectedExistingEngine --version).Trim()
+        $selectedVersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $selectedVersionOutput
+        Assert-True ($null -ne $selectedVersionStatus) "Setup n'a pas sélectionné une installation PowerShell 7 compatible."
+        Assert-True ($selectedVersionStatus.CoreVersion -ge $PSVersionTable.PSVersion) "Setup n'a pas privilégié la version PowerShell 7 compatible la plus récente détectée."
+        $legacyChoice = if ($selectedVersionStatus.CoreVersion -lt [version]"7.6.6") { "4" } elseif ($selectedVersionStatus.CoreVersion -lt [version]"7.7.0" -or ($selectedVersionStatus.CoreVersion -eq [version]"7.7.0" -and $selectedVersionStatus.IsPrerelease)) { "3" } else { "2" }
         $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { $legacyChoice }
         $expectedLegacyEngineFromSetup = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         Assert-True ($selectedLegacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngineFromSetup)) "Setup ne permet pas de conserver explicitement Windows PowerShell 5.1."
