@@ -150,10 +150,12 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           $installDirectory = Join-Path $env:RUNNER_TEMP "powershell-${{ matrix.version }}"
           $archivePath = Join-Path $env:RUNNER_TEMP "powershell-${{ matrix.version }}-win-x64.zip"
           New-Item -ItemType Directory -Path $installDirectory -Force | Out-Null
-          Invoke-WebRequest -Uri "${{ matrix.download_url }}" -OutFile $archivePath
+          Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Uri "${{ matrix.download_url }}" -OutFile $archivePath
           $actualDigest = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualDigest -ne "${{ matrix.sha256 }}") {
             throw "L'empreinte SHA-256 de l'archive PowerShell ${{ matrix.version }} ne correspond pas à la release officielle."
