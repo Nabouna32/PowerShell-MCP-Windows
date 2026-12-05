@@ -154,7 +154,7 @@ try {
         $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
-        $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY") -Component "INSTALLATION"
+        $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
