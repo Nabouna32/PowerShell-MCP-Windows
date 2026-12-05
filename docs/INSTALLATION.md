@@ -53,7 +53,6 @@ En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la
 - Les commandes exécutées par `powershell_execute` utilisent le même moteur détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 est utilisé.
 - La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions 7.0.0, 7.6.6 et 7.7.0 ont été testées historiquement ; la matrice actuelle ne les épingle plus individuellement.
 - Le champ `powerShellExecutable` des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage ; une mise à jour, une installation ou une désinstallation de PowerShell est donc prise en compte sans relancer Setup.
-- Le choix PowerShell 7 est facultatif et aucune version PowerShell n'est téléchargée par Setup. Si plusieurs installations sont détectées, la version compatible la plus récente est utilisée, préversion comprise. Une stable est préférée à une préversion portant le même numéro de version.
 ## Démarrage
 
 1. Double-cliquez sur `Start.cmd`.
