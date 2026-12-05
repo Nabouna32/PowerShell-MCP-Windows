@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
 Version : 0.1.8  
-Dernière mise à jour : 2026-12-05 15:00:19 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 15:06:54 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -95,7 +95,7 @@ La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela
 Le dépôt utilise plusieurs contrôles complémentaires :
 
 - **Dependabot** vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées pour limiter le nombre de PR.
-- **CI** exécute les tests Windows et `npm audit --audit-level=high` ; la revue des dépendances s'exécute sur chaque PR.
+- **CI Windows** analyse les scripts PowerShell avec PSScriptAnalyzer 1.25.0 (version épinglée), vérifie leur syntaxe, exécute les simulations et les tests MCP, puis lance `npm audit --audit-level=high` et Dependency Review sur les PR.
 - **CodeQL** analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
 
 Une mise à jour Dependabot n'est jamais considérée comme validée avant la réussite de la CI sur son SHA exact. Les mises à jour majeures peuvent nécessiter une adaptation du code ; elles ne sont pas fusionnées automatiquement.
@@ -120,6 +120,7 @@ npm audit --audit-level=high
 ```
 
 La CI Windows vérifie notamment :
+- l'analyse statique PSScriptAnalyzer 1.25.0 sur les scripts d'installation, de démarrage, le module et les tests d'intégration ;
 - le masquage des deux saisies, le collage simulé et le retour arrière ;
 - le chiffrement/déchiffrement DPAPI réel sur le runner et le rejet d'un fichier corrompu ;
 - l'intégrité SHA-256 et l'extraction d'une archive ZIP de test ;
