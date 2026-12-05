@@ -114,7 +114,7 @@ try {
 
     # A real child process records the exact argv it receives; no real OpenAI key is used.
     $nodePath = (Get-Command node.exe -ErrorAction Stop).Source
-    $fakeClientPath = Join-Path $PSScriptRoot "fake-tunnel-client.mjs"
+    $fakeClientPath = Join-Path $PSScriptRoot "..\fixtures\fake-tunnel-client.mjs"
     $logPath = Join-Path $temporaryRoot "tunnel-arguments.jsonl"
     $env:FAKE_TUNNEL_LOG = $logPath
     $env:CONTROL_PLANE_API_KEY = "ci-only-not-a-real-key"
