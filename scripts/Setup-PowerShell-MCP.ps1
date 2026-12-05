@@ -79,7 +79,8 @@ if ($actualHash -ne $expectedHash.ToLowerInvariant()) {
     throw "La vérification SHA-256 de tunnel-client a échoué."
 }
 
-Expand-Archive -LiteralPath $downloadPath -DestinationPath $extractPath
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
 $binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
 if ($null -eq $binary) {
     throw "tunnel-client.exe est absent de l'archive officielle."
