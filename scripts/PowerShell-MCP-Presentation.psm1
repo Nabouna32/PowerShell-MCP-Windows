@@ -99,7 +99,7 @@ function Write-PowerShellMcpLogLine {
     Write-PowerShellMcpColoredText -ForegroundColor Cyan -Text $timestamp -NoNewline
     Write-PowerShellMcpColoredText -ForegroundColor Gray -Text "  " -NoNewline
     Write-PowerShellMcpColoredText -ForegroundColor $levelColor -Text ($level.PadRight(5)) -NoNewline
-    Write-Host "  " -NoNewline
+    Write-PowerShellMcpColoredText -ForegroundColor Gray -Text "  " -NoNewline
     Write-PowerShellMcpColoredText -ForegroundColor Magenta -Text "[$component]" -NoNewline
     Write-PowerShellMcpColoredText -ForegroundColor Gray -Text " $message" -NoNewline
     if ($details) { Write-PowerShellMcpColoredText -ForegroundColor DarkGray -Text "  $($details.Trim())" -NoNewline }
