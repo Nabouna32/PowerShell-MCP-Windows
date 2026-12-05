@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 16:16:56 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 21:29:31 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -41,6 +41,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 8. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
 9. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant.
 10. Le programme crée le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
+11. À la fin, `Setup.cmd` affiche le résultat et attend que vous appuyiez sur une touche avant de fermer la fenêtre. Le code de sortie du programme d'installation est conservé, y compris en cas d'erreur.
 
 En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la cause indiquée avant de relancer `Setup.cmd`.
 
