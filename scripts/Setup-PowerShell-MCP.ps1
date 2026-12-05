@@ -187,7 +187,10 @@ function Select-PowerShellExecutable {
         }
     }
 
-    $existingPowerShell = Select-PowerShellMcpVersion -Candidates $validCandidates
+    $existingPowerShell = $null
+    if ($validCandidates.Count -gt 0) {
+        $existingPowerShell = Select-PowerShellMcpVersion -Candidates $validCandidates
+    }
 
     if ($null -ne $existingPowerShell) {
         $existingVersionStatus = $existingPowerShell.VersionStatus
