@@ -19,7 +19,7 @@ Ce journal recense les changements notables. Il ne remplace pas l'historique Git
 - Tests de non-régression pour les codes de sortie natifs, l'Unicode et les processus enfants.
 
 ### Sécurité et maintenance
-- Ajout de PSScriptAnalyzer 1.25.0 (version épinglée) à la CI Windows ; les diagnostics Error et Warning sur les scripts PowerShell bloquent la validation.
+- Ajout de PSScriptAnalyzer 1.25.0 (version épinglée) à la CI Windows ; les diagnostics Error et Warning bloquent la validation, avec une exception documentée et visible pour PSAvoidUsingWriteHost dans les lanceurs interactifs.
 - Ajout de CodeQL pour l'analyse JavaScript/TypeScript.
 - Ajout de Dependency Review sur les demandes de fusion.
 - Passage de Dependabot à une vérification quotidienne à 03:00 (Europe/Paris) pour npm et GitHub Actions, incluant les mises à jour majeures.
