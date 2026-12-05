@@ -6,10 +6,7 @@ import test from "node:test";
 test("le serveur négocie MCP stdio et exécute powershell_execute", async () => {
   const child = spawn(process.execPath, ["src/server.mjs"], {
     cwd: process.cwd(),
-    env: {
-      ...process.env,
-      CONTROL_PLANE_API_KEY: undefined
-    },
+    env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "CONTROL_PLANE_API_KEY")),
     stdio: ["pipe", "pipe", "pipe"]
   });
 
