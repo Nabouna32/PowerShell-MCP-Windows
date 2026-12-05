@@ -35,9 +35,9 @@ try {
         (New-KeyInfo ([ConsoleKey]::D2) '2'),
         (New-KeyInfo ([ConsoleKey]::Enter))
     )
-    $identifierIndex = 0
+    $identifierState = [pscustomobject]@{ Keys = $identifierKeys; Index = 0 }
     $identifierOutput = [Text.StringBuilder]::new()
-    $identifierReader = { $item = $identifierKeys[$identifierIndex]; $identifierIndex++; return $item }
+    $identifierReader = { $item = $identifierState.Keys[$identifierState.Index]; $identifierState.Index++; return $item }
     $identifierWriter = { param([string]$Text) [void]$identifierOutput.Append($Text) }
     $tunnelId = Read-MaskedInput -Prompt "Tunnel" -ReadKey $identifierReader -WriteText $identifierWriter
     Assert-True ($tunnelId -eq "tunnel_2") "La saisie masquée de l'identifiant ou le retour arrière est incorrect."
@@ -51,9 +51,9 @@ try {
         $runtimeKeys += (New-KeyInfo ([ConsoleKey]::A) $character)
     }
     $runtimeKeys += (New-KeyInfo ([ConsoleKey]::Enter))
-    $runtimeIndex = 0
+    $runtimeState = [pscustomobject]@{ Keys = $runtimeKeys; Index = 0 }
     $runtimeOutput = [Text.StringBuilder]::new()
-    $runtimeReader = { $item = $runtimeKeys[$runtimeIndex]; $runtimeIndex++; return $item }
+    $runtimeReader = { $item = $runtimeState.Keys[$runtimeState.Index]; $runtimeState.Index++; return $item }
     $runtimeWriter = { param([string]$Text) [void]$runtimeOutput.Append($Text) }
     $secureKey = Read-MaskedInput -Prompt "Runtime" -AsSecureString -ReadKey $runtimeReader -WriteText $runtimeWriter
     Assert-True ($secureKey -is [Security.SecureString]) "La clé runtime n'est pas conservée en SecureString."
