@@ -135,14 +135,64 @@ function Get-McpCommandLine {
     return '"' + $NodePath.Replace("\", "/") + '" "' + $ServerPath.Replace("\", "/") + '"'
 }
 
+function ConvertTo-WindowsCommandLineArgument {
+    [CmdletBinding()]
+    param([AllowEmptyString()][Parameter(Mandatory)][string]$Argument)
+
+    $builder = [Text.StringBuilder]::new()
+    [void]$builder.Append([char]34)
+    $backslashCount = 0
+    foreach ($character in $Argument.ToCharArray()) {
+        if ([int]$character -eq 92) {
+            $backslashCount++
+            continue
+        }
+        if ([int]$character -eq 34) {
+            for ($index = 0; $index -lt ($backslashCount * 2 + 1); $index++) {
+                [void]$builder.Append([char]92)
+            }
+            [void]$builder.Append([char]34)
+            $backslashCount = 0
+            continue
+        }
+        for ($index = 0; $index -lt $backslashCount; $index++) {
+            [void]$builder.Append([char]92)
+        }
+        $backslashCount = 0
+        [void]$builder.Append($character)
+    }
+    for ($index = 0; $index -lt ($backslashCount * 2); $index++) {
+        [void]$builder.Append([char]92)
+    }
+    [void]$builder.Append([char]34)
+    return $builder.ToString()
+}
+
 function Invoke-TunnelClient {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$CommandPath,
         [Parameter(Mandatory)][string[]]$Arguments
     )
-    & $CommandPath @Arguments
-    return $LASTEXITCODE
+
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $CommandPath
+    $startInfo.Arguments = (@($Arguments | ForEach-Object { ConvertTo-WindowsCommandLineArgument -Argument $_ }) -join " ")
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $false
+
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    try {
+        if (-not $process.Start()) {
+            throw "Le processus tunnel-client n'a pas pu démarrer."
+        }
+        $process.WaitForExit()
+        return $process.ExitCode
+    }
+    finally {
+        $process.Dispose()
+    }
 }
 
 function Get-FileSha256 {
@@ -180,4 +230,4 @@ function Assert-FileSha256 {
     return $actual
 }
 
-Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
