@@ -1,7 +1,7 @@
 # Journal des modifications
 
 Version : 1.1.4  
-Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:37:58 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
@@ -15,6 +15,7 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 
 ### Renforcé
 
+- Tests de terminaison des processus descendants imbriqués et de la limite combinée stdout/stderr.
 - Documentation des permissions Platform et de l'association obligatoire au workspace ChatGPT cible.
 - Ajout du client runtime OpenAI tunnel-client aux notices tierces (Apache-2.0).
 
