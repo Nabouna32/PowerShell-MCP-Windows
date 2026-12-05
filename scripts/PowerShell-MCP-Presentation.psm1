@@ -68,14 +68,14 @@ function Write-PowerShellMcpLogLine {
         }
     }
     else {
-        if ($Line -match "\\b(ERROR|FATAL)\\b") { $level = "ERROR" }
-        elseif ($Line -match "\\b(WARN|WARNING)\\b") { $level = "WARN" }
-        elseif ($Line -match "\\b(DEBUG|TRACE)\\b") { $level = "DEBUG" }
-        $message = $Line -replace '^\\[?(?<time>\\d{2}:\\d{2}:\\d{2})[^]]*\\]?\\s*', ''
+        if ($Line -match "\b(ERROR|FATAL)\b") { $level = "ERROR" }
+        elseif ($Line -match "\b(WARN|WARNING)\b") { $level = "WARN" }
+        elseif ($Line -match "\b(DEBUG|TRACE)\b") { $level = "DEBUG" }
+        $message = $Line -replace '^\[?(?<time>\d{2}:\d{2}:\d{2})[^]]*\]?\s*', ''
         if ($Matches.time) { $timestamp = $Matches.time }
     }
 
-    $message = $message -replace '(?i)((?:api[_-]?key|token|secret|password|authorization)\\s*[:=]\\s*)["'']?[^\\s,"'']+', '$1[masqué]'
+    $message = $message -replace '(?i)((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*)["'']?[^\s,"'']+', '$1[masqué]'
     $levelColor = switch ($level) {
         { $_ -in @("ERROR", "FATAL") } { "Red"; break }
         { $_ -in @("WARN", "WARNING") } { "Yellow"; break }
