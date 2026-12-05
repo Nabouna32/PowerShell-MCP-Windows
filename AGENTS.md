@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 12:00:00 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 10:15:27 (Europe/Paris)
 
 ## Objectif
 
