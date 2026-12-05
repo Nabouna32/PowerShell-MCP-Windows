@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import path from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
+
+function terminateProcessTreeForTest(pid) {
+  const executable = path.join(process.env.SystemRoot, "System32", "taskkill.exe");
+  return new Promise((resolve, reject) => {
+    const killer = spawn(executable, ["/PID", String(pid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore"
+    });
+    killer.once("error", reject);
+    killer.once("close", (exitCode) => {
+      if (exitCode === 0) resolve();
+      else reject(new Error("Le nettoyage du serveur MCP de test a échoué."));
+    });
+  });
+}
 
 test("le serveur négocie MCP stdio et exécute powershell_execute", async () => {
   const child = spawn(process.execPath, ["src/server.mjs"], {
@@ -13,11 +29,13 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
   const lines = createInterface({ input: child.stdout });
   const pending = [];
   const waiters = [];
+  const invalidStdoutLines = [];
   lines.on("line", (line) => {
     let message;
     try {
       message = JSON.parse(line);
     } catch {
+      invalidStdoutLines.push(line);
       return;
     }
     const index = waiters.findIndex((waiter) => waiter.id === message.id);
@@ -58,25 +76,27 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
         capabilities: {},
         clientInfo: { name: "windows-ci", version: "1.0.0" }
       }
-    }) + "\n");
+    }) + "\\n");
     const initialized = await waitFor(1);
     assert.equal(initialized.error, undefined);
     assert.ok(initialized.result?.protocolVersion);
+    assert.deepEqual(invalidStdoutLines, []);
 
     child.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
       method: "notifications/initialized",
       params: {}
-    }) + "\n");
+    }) + "\\n");
     child.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
       id: 2,
       method: "tools/list",
       params: {}
-    }) + "\n");
+    }) + "\\n");
     const tools = await waitFor(2);
     assert.equal(tools.error, undefined);
     assert.ok(tools.result.tools.some((tool) => tool.name === "powershell_execute"));
+    assert.deepEqual(invalidStdoutLines, []);
 
     child.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
@@ -89,11 +109,12 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
           timeoutSeconds: 10
         }
       }
-    }) + "\n");
+    }) + "\\n");
     const call = await waitFor(3);
     assert.equal(call.error, undefined);
     assert.equal(call.result.isError, false);
     assert.match(call.result.content[0].text, /mcp-stdio-integration-ok/);
+    assert.deepEqual(invalidStdoutLines, []);
 
     child.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
@@ -106,13 +127,19 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
           timeoutSeconds: 10
         }
       }
-    }) + "\n");
+    }) + "\\n");
     const failedCall = await waitFor(4);
     assert.equal(failedCall.error, undefined);
     assert.equal(failedCall.result.isError, true);
     assert.match(failedCall.result.content[0].text, /mcp-stdio-integration-error/);
+    assert.deepEqual(invalidStdoutLines, []);
   } finally {
-    child.kill();
+    if (child.exitCode === null) {
+      await terminateProcessTreeForTest(child.pid);
+      if (child.exitCode === null) {
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
+    }
     lines.close();
   }
 });
