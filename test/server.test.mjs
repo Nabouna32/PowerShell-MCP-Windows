@@ -54,7 +54,7 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
       const timer = setTimeout(() => {
         const index = waiters.findIndex((waiter) => waiter.id === id);
         if (index >= 0) waiters.splice(index, 1);
-        reject(new Error(`Délai dépassé en attendant la réponse MCP ${id}.`));
+        reject(new Error("Délai dépassé en attendant la réponse MCP " + id + "."));
       }, 15000);
       waiters.push({
         id,
@@ -76,7 +76,7 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
         capabilities: {},
         clientInfo: { name: "windows-ci", version: "1.0.0" }
       }
-    }) + "\\n");
+    }) + "\n");
     const initialized = await waitFor(1);
     assert.equal(initialized.error, undefined);
     assert.ok(initialized.result?.protocolVersion);
@@ -86,13 +86,13 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
       jsonrpc: "2.0",
       method: "notifications/initialized",
       params: {}
-    }) + "\\n");
+    }) + "\n");
     child.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
       id: 2,
       method: "tools/list",
       params: {}
-    }) + "\\n");
+    }) + "\n");
     const tools = await waitFor(2);
     assert.equal(tools.error, undefined);
     assert.ok(tools.result.tools.some((tool) => tool.name === "powershell_execute"));
@@ -109,7 +109,7 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
           timeoutSeconds: 10
         }
       }
-    }) + "\\n");
+    }) + "\n");
     const call = await waitFor(3);
     assert.equal(call.error, undefined);
     assert.equal(call.result.isError, false);
@@ -127,7 +127,7 @@ test("le serveur négocie MCP stdio et exécute powershell_execute", async () =>
           timeoutSeconds: 10
         }
       }
-    }) + "\\n");
+    }) + "\n");
     const failedCall = await waitFor(4);
     assert.equal(failedCall.error, undefined);
     assert.equal(failedCall.result.isError, true);
