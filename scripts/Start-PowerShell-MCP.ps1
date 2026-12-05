@@ -34,17 +34,20 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "node_modules") -PathType 
     throw "Les dépendances Node.js sont absentes. Lancer Setup.cmd."
 }
 
+$config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
+$powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
+$env:POWERSHELL_MCP_EXECUTABLE = $powerShellExecutable
+$env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
+
 $env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
 if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
     throw "La clé runtime déchiffrée est vide."
 }
 
-$config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
-$env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
-
 Write-Information -MessageData "=== PowerShell MCP Windows ===" -InformationAction Continue
 Write-Information -MessageData "Tunnel indépendant : $($config.tunnelId)" -InformationAction Continue
 Write-Information -MessageData "Exécution administrateur : activée" -InformationAction Continue
+Write-Information -MessageData "Moteur PowerShell MCP : $powerShellExecutable" -InformationAction Continue
 Write-Information -MessageData "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP." -InformationAction Continue
 Write-Information -MessageData "" -InformationAction Continue
 

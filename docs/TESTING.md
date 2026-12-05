@@ -1,13 +1,13 @@
 # Tests et intégration continue
 
-Version : 1.0.5  
-Dernière mise à jour : 2026-12-05 22:14:26 (Europe/Paris)
+Version : 1.0.6  
+Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
 ## Vérifications locales pour les contributeurs
 
-Environnement attendu : Windows 10/11, Node.js 22 ou supérieur, PowerShell 5.1 ou supérieur. La CI vérifie les versions Node.js 22 et 24.
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et un moteur PowerShell validé par la matrice : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable. La CI vérifie Node.js 22 et 24 sous PowerShell 5.1 ; les tests MCP sous PowerShell 7 utilisent Node.js 22.
 
 Depuis la racine du dépôt :
 
@@ -47,7 +47,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 |---|---|
 | Analyse PowerShell | Analyse syntaxique des quatre scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
-| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration, verrou exclusif et libération, arrêt de l'arbre tunnel-client, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
+| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration et choix du moteur MCP, compatibilité des anciennes configurations, rejet d'un exécutable absent ou non signé, verrou exclusif et libération, arrêt de l'arbre tunnel-client, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
 | Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
@@ -55,7 +55,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 
 ## Compatibilité des moteurs PowerShell
 
-La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job historique « Vérifications Windows » conserve l'exécution complète sous Windows PowerShell 5.1. Un job complémentaire télécharge les archives officielles PowerShell 7, vérifie leur SHA-256, puis exécute les tests d'intégration et les tests Node.js/MCP avec le moteur explicitement sélectionné par `POWERSHELL_MCP_EXECUTABLE`.
+La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job historique « Vérifications Windows » conserve l'exécution complète sous Windows PowerShell 5.1. Un job complémentaire appelle directement la fonction `Install-PowerShellRuntime` de Setup en mode chargement de fonctions, télécharge les archives officielles PowerShell 7, vérifie leur SHA-256 épinglée, extrait le runtime et vérifie sa version. Il exécute ensuite les tests d'intégration et les tests Node.js/MCP avec le moteur explicitement sélectionné par `POWERSHELL_MCP_EXECUTABLE`.
 
 La matrice actuellement épinglée vérifie :
 
@@ -67,7 +67,9 @@ La matrice actuellement épinglée vérifie :
 
 Les versions 7 sont téléchargées depuis les releases officielles du dépôt PowerShell et leur empreinte SHA-256 est vérifiée avant extraction. Les versions de la matrice sont volontairement explicites : leur mise à jour doit accompagner la vérification des releases et de leur canal (LTS ou stable).
 
-Le paramètre `POWERSHELL_MCP_EXECUTABLE` sert à sélectionner explicitement le binaire testé. En son absence, le serveur conserve son comportement actuel et utilise Windows PowerShell 5.1. Ce paramètre ne change pas les moteurs utilisés par Setup et Start, qui restent amorcés par Windows PowerShell.
+Le paramètre `POWERSHELL_MCP_EXECUTABLE` sélectionne explicitement le binaire réellement lancé par le serveur Node.js. En production, Start le définit à partir du chemin absolu enregistré dans `config.json`. Une ancienne configuration sans ce champ sélectionne explicitement Windows PowerShell 5.1 ; un chemin configuré mais absent provoque une erreur et ne déclenche aucun changement de moteur. Les scripts Setup et Start restent amorcés par Windows PowerShell 5.1.
+
+Les résultats CI de la PR #30 ont confirmé le succès des tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable sur runners x64. Node.js 22 et 24 sont vérifiés sous Windows PowerShell 5.1 ; les deux moteurs PowerShell 7 sont vérifiés sous Node.js 22. L'architecture ARM64 dispose des archives officielles et du chemin d'installation correspondant, mais n'est pas encore exécutée par la matrice CI.
 
 Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
 

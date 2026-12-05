@@ -84,6 +84,14 @@ try {
 
     $powerShellExecutableName = if ($PSVersionTable.PSVersion.Major -ge 6) { "pwsh.exe" } else { "powershell.exe" }
     $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
+    if ($PSVersionTable.PSVersion.Major -ge 6) {
+        . (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
+        $selectedExistingEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "1" }
+        Assert-True ($selectedExistingEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Setup n'a pas conservé le moteur PowerShell 7 existant sélectionné."
+        $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "4" }
+        $expectedLegacyEngineFromSetup = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        Assert-True ($selectedLegacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngineFromSetup)) "Setup ne permet pas de conserver explicitement Windows PowerShell 5.1."
+    }
     $processToStop = Start-Process -FilePath $powerShellExecutable -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 30") -WindowStyle Hidden -PassThru
     Stop-PowerShellMcpProcessTree -ProcessId $processToStop.Id
     Assert-True ($processToStop.WaitForExit(5000)) "Le processus de test n'a pas été arrêté avec son arbre."
@@ -128,6 +136,52 @@ try {
     $configuration = Read-TunnelConfiguration -Path $configPath
     Assert-True ($configuration.tunnelId -eq "tunnel_test_123") "L'identifiant configuré n'a pas été conservé."
     Assert-True ($configuration.profile -eq "powershell-recovery") "Le profil configuré n'a pas été conservé."
+    $configWithEngine = [ordered]@{
+        tunnelId = "tunnel_test_123"
+        profile = "powershell-recovery"
+        powerShellExecutable = $powerShellExecutable
+    }
+    $configWithEngine | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
+    $configurationWithEngine = Read-TunnelConfiguration -Path $configPath
+    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration $configurationWithEngine
+    $env:POWERSHELL_MCP_EXECUTABLE = $selectedEngine
+    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur explicitement configuré n'a pas été sélectionné."
+    Assert-True ($env:POWERSHELL_MCP_EXECUTABLE -eq $selectedEngine) "Le chemin du moteur n'a pas été transmis au serveur MCP."
+    $missingEngineRejected = $false
+    try {
+        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = (Join-Path $temporaryRoot "missing-pwsh.exe") }) | Out-Null
+    }
+    catch {
+        $missingEngineRejected = $true
+    }
+    Assert-True $missingEngineRejected "Un moteur configuré mais absent a été remplacé silencieusement."
+    $nonPowerShellEngineRejected = $false
+    try {
+        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = (Join-Path $env:SystemRoot "System32\where.exe") }) | Out-Null
+    }
+    catch {
+        $nonPowerShellEngineRejected = $true
+    }
+    Assert-True $nonPowerShellEngineRejected "Un exécutable qui n'est pas PowerShell a été accepté comme moteur MCP."
+    $untrustedEngineDirectory = Join-Path $temporaryRoot "untrusted"
+    New-Item -ItemType Directory -Path $untrustedEngineDirectory | Out-Null
+    $untrustedEnginePath = Join-Path $untrustedEngineDirectory "pwsh.exe"
+    [IO.File]::WriteAllText($untrustedEnginePath, "not a signed PowerShell executable")
+    $unsignedEngineRejected = $false
+    try {
+        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = $untrustedEnginePath }) | Out-Null
+    }
+    catch {
+        $unsignedEngineRejected = $true
+    }
+    Assert-True $unsignedEngineRejected "Un exécutable non signé a été accepté comme moteur PowerShell."
+    $legacyConfiguration = [pscustomobject]@{ tunnelId = "tunnel_test_123"; profile = "powershell-recovery" }
+    $legacyEngine = Resolve-PowerShellMcpExecutable -Configuration $legacyConfiguration
+    $expectedLegacyEngine = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    Assert-True ($legacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngine)) "Une ancienne configuration n'utilise pas explicitement Windows PowerShell 5.1."
+    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = $powerShellExecutable })
+    $env:POWERSHELL_MCP_EXECUTABLE = $selectedEngine
+    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur du test n'a pas été rétabli après le test de compatibilité historique."
     '{"tunnelId":"invalid","profile":"wrong"}' | Set-Content -LiteralPath $configPath -Encoding UTF8
     $invalidConfigurationRejected = $false
     try { Read-TunnelConfiguration -Path $configPath | Out-Null }

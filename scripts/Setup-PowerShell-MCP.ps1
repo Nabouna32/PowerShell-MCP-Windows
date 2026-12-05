@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-param([switch]$WaitAtEnd)
+param([switch]$WaitAtEnd, [switch]$LoadFunctionsOnly)
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -11,7 +11,175 @@ $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
 $configPath = Join-Path $localRoot "config.json"
 $binaryDirectory = Join-Path $localRoot "bin"
+$powerShellDirectory = Join-Path $localRoot "powershell"
 $profileName = "powershell-recovery"
+
+function Install-PowerShellRuntime {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$AssetArchitecture,
+        [Parameter(Mandatory)][string]$PowerShellDirectory
+    )
+
+    $releaseTag = "v$Version"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $release = Invoke-RestMethod -TimeoutSec 60 -Uri "https://api.github.com/repos/PowerShell/PowerShell/releases/tags/$releaseTag" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
+    if ($release.tag_name -ne $releaseTag -or $release.prerelease -or $release.draft) {
+        throw "La release PowerShell $releaseTag n'est pas une release stable officielle."
+    }
+
+    $assetName = "PowerShell-$Version-win-$AssetArchitecture.zip"
+    $asset = @($release.assets | Where-Object { $_.name -eq $assetName })[0]
+    $expectedDigests = @{
+        "7.6.6" = @{
+            "x64" = "sha256:02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860"
+            "arm64" = "sha256:bbde9dda31d148415eccb5fbe1638e6400a144187b006e5b3fd8ec2f39d781be"
+        }
+        "7.7.0" = @{
+            "x64" = "sha256:7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f"
+            "arm64" = "sha256:5dc7440cd98f0ba786a44d7db9205df5058474fd4db143caf7171e8375f34f75"
+        }
+    }
+    $expectedDigest = $expectedDigests[$Version][$AssetArchitecture]
+    if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($expectedDigest) -or $asset.digest -ne $expectedDigest) {
+        throw "L'archive officielle $assetName ou son empreinte SHA-256 ne correspond pas à la version épinglée."
+    }
+
+    New-Item -ItemType Directory -Force -Path $PowerShellDirectory | Out-Null
+    $targetDirectory = Join-Path $PowerShellDirectory $Version
+    $targetExecutable = Join-Path $targetDirectory "pwsh.exe"
+    if (Test-Path -LiteralPath $targetDirectory) {
+        if (-not (Test-Path -LiteralPath $targetExecutable -PathType Leaf)) {
+            throw "Le dossier PowerShell $Version existe mais ne contient pas pwsh.exe. Il ne sera pas écrasé."
+        }
+        Assert-MicrosoftPowerShellExecutable -Path $targetExecutable | Out-Null
+        $existingVersion = (& $targetExecutable --version).Trim()
+        if ($LASTEXITCODE -ne 0 -or $existingVersion -ne "PowerShell $Version") {
+            throw "Le moteur PowerShell déjà présent dans $targetDirectory ne correspond pas à la version attendue."
+        }
+        return $targetExecutable
+    }
+
+    $downloadPath = Join-Path ([IO.Path]::GetTempPath()) ("PowerShell-" + $Version + "-" + [guid]::NewGuid().ToString("N") + ".zip")
+    $temporaryDirectory = Join-Path $PowerShellDirectory ($Version + "." + [guid]::NewGuid().ToString("N"))
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Uri $asset.browser_download_url -OutFile $downloadPath
+        Assert-FileSha256 -Path $downloadPath -ExpectedDigest $expectedDigest | Out-Null
+        Expand-Archive -LiteralPath $downloadPath -DestinationPath $temporaryDirectory -Force
+
+        $temporaryExecutable = Join-Path $temporaryDirectory "pwsh.exe"
+        if (-not (Test-Path -LiteralPath $temporaryExecutable -PathType Leaf)) {
+            throw "pwsh.exe est absent de l'archive PowerShell $Version."
+        }
+        Assert-MicrosoftPowerShellExecutable -Path $temporaryExecutable | Out-Null
+        $downloadedVersion = (& $temporaryExecutable --version).Trim()
+        if ($LASTEXITCODE -ne 0 -or $downloadedVersion -ne "PowerShell $Version") {
+            throw "La version du moteur extrait ne correspond pas à la release PowerShell $Version."
+        }
+
+        Move-Item -LiteralPath $temporaryDirectory -Destination $targetDirectory | Out-Null
+    }
+    finally {
+        foreach ($temporaryPath in @($downloadPath, $temporaryDirectory)) {
+            if (Test-Path -LiteralPath $temporaryPath) {
+                Remove-Item -LiteralPath $temporaryPath -Recurse -Force
+            }
+        }
+    }
+
+    return $targetExecutable
+}
+
+function Select-PowerShellExecutable {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$PowerShellDirectory,
+        [Parameter(Mandatory)][string]$AssetArchitecture,
+        [string]$CurrentExecutable,
+        [scriptblock]$PromptReader
+    )
+
+    if ($null -eq $PromptReader) {
+        $PromptReader = { param($Prompt) Read-Host $Prompt }
+    }
+
+    $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    $existingPowerShell = $null
+    $currentEngineIsValid = $false
+    if (-not [string]::IsNullOrWhiteSpace($CurrentExecutable) -and [IO.Path]::GetFileName($CurrentExecutable) -ieq "pwsh.exe") {
+        if (Test-Path -LiteralPath $CurrentExecutable -PathType Leaf) {
+            $existingPowerShell = [pscustomobject]@{ Source = [IO.Path]::GetFullPath($CurrentExecutable) }
+            $currentEngineIsValid = $true
+        }
+        else {
+            Write-Information -MessageData "Le moteur PowerShell précédemment configuré est absent : $CurrentExecutable. Un nouveau choix est nécessaire." -InformationAction Continue
+        }
+    }
+    if ($null -eq $existingPowerShell) {
+        $existingPowerShell = Get-Command "pwsh.exe" -CommandType Application -ErrorAction SilentlyContinue
+    }
+    $existingVersion = $null
+    if ($null -ne $existingPowerShell) {
+        $existingSignature = Get-AuthenticodeSignature -FilePath $existingPowerShell.Source
+        if ($existingSignature.Status -ne "Valid" -or $null -eq $existingSignature.SignerCertificate -or $existingSignature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+            Write-Information -MessageData "Le pwsh.exe détecté n'a pas une signature Microsoft valide. Il ne sera pas exécuté ni sélectionné automatiquement." -InformationAction Continue
+            $existingPowerShell = $null
+            $currentEngineIsValid = $false
+        }
+        else {
+            $existingPowerShellExecutable = Assert-MicrosoftPowerShellExecutable -Path $existingPowerShell.Source
+            $versionOutput = (& $existingPowerShellExecutable --version).Trim()
+            if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^PowerShell (.+)$") {
+                Write-Information -MessageData "Le pwsh.exe détecté ne répond pas correctement à --version. Il ne sera pas sélectionné automatiquement." -InformationAction Continue
+                $existingPowerShell = $null
+                $currentEngineIsValid = $false
+            }
+            else {
+                $existingVersion = $Matches[1]
+            }
+        }
+    }
+
+    if ($existingVersion -in @("7.6.6", "7.7.0")) {
+        Write-Information -MessageData "PowerShell $existingVersion est déjà installé et figure dans la matrice CI." -InformationAction Continue
+        Write-Information -MessageData "[1] Utiliser cette installation existante" -InformationAction Continue
+        Write-Information -MessageData "[2] Installer PowerShell 7.6.6 LTS dans le dossier local du projet" -InformationAction Continue
+        Write-Information -MessageData "[3] Installer PowerShell 7.7.0 stable dans le dossier local du projet" -InformationAction Continue
+        Write-Information -MessageData "[4] Ignorer et conserver Windows PowerShell 5.1" -InformationAction Continue
+        $defaultChoice = if ($currentEngineIsValid) { "1" } else { "4" }
+        $choice = & $PromptReader "Moteur MCP [$defaultChoice]"
+        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = $defaultChoice }
+        switch ($choice) {
+            "1" { return [IO.Path]::GetFullPath($existingPowerShell.Source) }
+            "2" { return (Install-PowerShellRuntime -Version "7.6.6" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+            "3" { return (Install-PowerShellRuntime -Version "7.7.0" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+            "4" { return $windowsPowerShellExecutable }
+            default { throw "Choix de moteur invalide. Relancer Setup.cmd et sélectionner une option proposée." }
+        }
+    }
+
+    if ($null -ne $existingPowerShell) {
+        Write-Information -MessageData "PowerShell $existingVersion est installé, mais cette version ne figure pas dans la matrice de compatibilité vérifiée. Elle ne sera pas sélectionnée automatiquement." -InformationAction Continue
+    }
+    Write-Information -MessageData "PowerShell 7 est recommandé, mais reste facultatif : Windows PowerShell 5.1 est également testé." -InformationAction Continue
+    Write-Information -MessageData "[1] Installer PowerShell 7.6.6 LTS dans le dossier local du projet" -InformationAction Continue
+    Write-Information -MessageData "[2] Installer PowerShell 7.7.0 stable dans le dossier local du projet" -InformationAction Continue
+    Write-Information -MessageData "[3] Ignorer et conserver Windows PowerShell 5.1" -InformationAction Continue
+    $choice = & $PromptReader "Moteur MCP [3]"
+    if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "3" }
+    switch ($choice) {
+        "1" { return (Install-PowerShellRuntime -Version "7.6.6" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+        "2" { return (Install-PowerShellRuntime -Version "7.7.0" -AssetArchitecture $AssetArchitecture -PowerShellDirectory $PowerShellDirectory) }
+        "3" { return $windowsPowerShellExecutable }
+        default { throw "Choix de moteur invalide. Relancer Setup.cmd et sélectionner une option proposée." }
+    }
+}
+
+if ($LoadFunctionsOnly) {
+    return
+}
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -25,6 +193,15 @@ New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
 Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
+
+$previousPowerShellExecutable = $null
+if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+    $previousConfiguration = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
+    $previousEngineProperty = $previousConfiguration.PSObject.Properties["powerShellExecutable"]
+    if ($null -ne $previousEngineProperty) {
+        $previousPowerShellExecutable = [string]$previousEngineProperty.Value
+    }
+}
 
 $nodeCommand = Get-Command "node.exe" -ErrorAction Stop
 $npmCommand = Get-Command "npm" -ErrorAction Stop
@@ -44,7 +221,7 @@ finally {
     Pop-Location
 }
 
-New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
+New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory, $powerShellDirectory | Out-Null
 
 $architecture = $env:PROCESSOR_ARCHITEW6432
 if ([string]::IsNullOrWhiteSpace($architecture)) {
@@ -55,6 +232,10 @@ $assetArchitecture = switch ($architecture.ToUpperInvariant()) {
     "ARM64" { "arm64" }
     default { throw "Architecture Windows non prise en charge : $architecture" }
 }
+
+$powerShellAssetArchitecture = if ($assetArchitecture -eq "amd64") { "x64" } else { "arm64" }
+$powerShellExecutable = Select-PowerShellExecutable -PowerShellDirectory $powerShellDirectory -AssetArchitecture $powerShellAssetArchitecture -CurrentExecutable $previousPowerShellExecutable
+$powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = $powerShellExecutable })
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $release = Invoke-RestMethod -Uri "https://api.github.com/repos/openai/tunnel-client/releases/latest" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
@@ -107,6 +288,7 @@ try {
     $config = [ordered]@{
         tunnelId = $tunnelId
         profile = $profileName
+        powerShellExecutable = $powerShellExecutable
         updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
     }
     $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
@@ -148,6 +330,7 @@ try {
     Write-Information -MessageData "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -InformationAction Continue
     Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
     Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
+    Write-Information -MessageData "Moteur MCP : $powerShellExecutable" -InformationAction Continue
     Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque." -InformationAction Continue
 }
 finally {

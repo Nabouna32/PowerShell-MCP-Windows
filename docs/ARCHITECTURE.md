@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
+Version : 1.0.3  
+Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -12,8 +12,8 @@ PC Windows
 ┌──────────────────────────────────────────────────────────┐
 │ Lanceur PowerShell (élévation UAC)                        │
 │   └── tunnel-client (tunnel sortant sécurisé)             │
-│         └── Serveur MCP Node.js (transport stdio)          │
-│               └── powershell.exe (processus enfant)        │
+│         └── Serveur MCP Node.js (stdio)                   │
+│               └── PowerShell 5.1 ou 7 (enfant)           │
 └──────────────────────────────────────────────────────────┘
                          │
                          │ Secure MCP Tunnel
@@ -25,14 +25,23 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 ## Cycle de vie
 
-1. `Setup.cmd` lance le script d'installation et demande l'élévation UAC.
-2. Le script installe les dépendances, télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
-3. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser.
-4. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
-5. `Start.cmd` lance le script de démarrage avec élévation.
-6. Le script déchiffre la clé pour le processus `tunnel-client`, qui lance le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
-7. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
-8. Lorsqu'un outil est appelé, le serveur lance un processus `powershell.exe` enfant. La clé runtime ne doit pas être héritée par ce processus.
+1. `Setup.cmd` lance le script d'installation sous Windows PowerShell 5.1 et demande l'élévation UAC.
+2. Le script installe les dépendances et propose facultativement un moteur MCP : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable. Une version 7 choisie est installée en mode portable dans le dossier local du projet, après vérification SHA-256 et de la signature Microsoft du binaire ; une installation système existante n'est jamais remplacée.
+3. Le script télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
+4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. Le chemin absolu du moteur choisi est enregistré dans `config.json`.
+5. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
+6. `Start.cmd` lance le script de démarrage sous Windows PowerShell 5.1 avec élévation.
+7. Le script déchiffre la clé pour le processus `tunnel-client`, résout le moteur enregistré et définit `POWERSHELL_MCP_EXECUTABLE`. Le client lance ensuite le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
+8. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
+9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par `POWERSHELL_MCP_EXECUTABLE`. La clé runtime ne doit pas être héritée par ce processus.
+
+## Moteur PowerShell
+
+Windows PowerShell 5.1 reste le moteur historique et le moteur par défaut si l'utilisateur ignore la proposition de Setup. PowerShell 7.6.6 LTS et 7.7.0 stable ont également passé les tests d'intégration Windows et MCP de la CI.
+
+Le choix est enregistré dans `config.json` sous `powerShellExecutable`. Start vérifie que le chemin existe, puis le transmet au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Si le chemin configuré n'existe plus, le démarrage échoue explicitement : il ne bascule pas vers un autre moteur. Les anciennes configurations sans ce champ conservent explicitement Windows PowerShell 5.1.
+
+Les versions 7 installées par Setup sont extraites dans le dossier local du projet et ne modifient pas les installations MSI, Microsoft Update ou winget. Les versions non présentes dans la matrice CI ne sont pas sélectionnées automatiquement.
 
 ## Verrouillage local
 
