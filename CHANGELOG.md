@@ -13,7 +13,7 @@
 - Détecte le moteur PowerShell à chaque démarrage, préversions comprises, sans installer de runtime privé.
 
 Version : 1.1.13  
-Dernière mise à jour : 2026-12-05 23:53:06 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 23:58:22 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
