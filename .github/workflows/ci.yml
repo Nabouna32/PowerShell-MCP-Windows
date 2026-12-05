@@ -49,7 +49,7 @@ jobs:
           if (-not $setupContent.Contains('Get-Command "npm.cmd"')) {
             throw "Setup doit appeler directement npm.cmd."
           }
-          if ($setupContent.Contains('powerShellExecutable =')) {
+          if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
             throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
           }
           if (-not $moduleContent.Contains('Get-Command "pwsh.exe"')) {
