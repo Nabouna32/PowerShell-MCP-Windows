@@ -82,7 +82,9 @@ try {
     $releasedLock = Enter-PowerShellMcpRuntimeLock -Path $runtimeLockPath
     Exit-PowerShellMcpRuntimeLock -Lock $releasedLock
 
-    $processToStop = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -Command Start-Sleep -Seconds 30" -WindowStyle Hidden -PassThru
+    $powerShellExecutableName = if ($PSVersionTable.PSVersion.Major -ge 6) { "pwsh.exe" } else { "powershell.exe" }
+    $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
+    $processToStop = Start-Process -FilePath $powerShellExecutable -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 30") -WindowStyle Hidden -PassThru
     Stop-PowerShellMcpProcessTree -ProcessId $processToStop.Id
     Assert-True ($processToStop.WaitForExit(5000)) "Le processus de test n'a pas été arrêté avec son arbre."
     Assert-True $processToStop.HasExited "Le processus de test est toujours actif après la terminaison."

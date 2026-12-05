@@ -63,13 +63,19 @@ export async function executePowerShell({
   }
 
   const cwd = workingDirectory ? path.resolve(workingDirectory) : process.cwd();
-  const executable = path.join(
-    process.env.SystemRoot,
-    "System32",
-    "WindowsPowerShell",
-    "v1.0",
-    "powershell.exe"
-  );
+  const executableOverride = process.env.POWERSHELL_MCP_EXECUTABLE;
+  if (executableOverride !== undefined && executableOverride.trim().length === 0) {
+    throw new Error("POWERSHELL_MCP_EXECUTABLE est défini mais ne contient aucun chemin.");
+  }
+  const executable = executableOverride !== undefined
+    ? path.resolve(executableOverride)
+    : path.join(
+      process.env.SystemRoot,
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe"
+    );
   const startedAt = performance.now();
 
   return await new Promise((resolve, reject) => {

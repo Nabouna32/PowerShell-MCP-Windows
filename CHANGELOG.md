@@ -1,9 +1,19 @@
 # Journal des modifications
 
-Version : 1.1.6  
-Dernière mise à jour : 2026-12-05 21:42:05 (Europe/Paris)
+Version : 1.1.7  
+Dernière mise à jour : 2026-12-05 22:14:26 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
+
+## [Non publié]
+
+### Ajouté
+
+- Matrice CI de compatibilité PowerShell couvrant Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable.
+- Vérification SHA-256 des archives PowerShell 7 téléchargées depuis les releases officielles.
+- Exécution des tests d'intégration Windows et des tests Node.js/MCP sous les moteurs PowerShell 7 ciblés.
+- Sélection explicite du moteur PowerShell dans les tests via `POWERSHELL_MCP_EXECUTABLE`, sans modifier le moteur par défaut en production.
+
 
 ## [0.1.10] - 2026-12-05
 
