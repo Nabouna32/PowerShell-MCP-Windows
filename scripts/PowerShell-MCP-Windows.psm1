@@ -147,37 +147,146 @@ function Assert-MicrosoftPowerShellExecutable {
     return [IO.Path]::GetFullPath($Path)
 }
 
+function Get-PowerShellMcpVersionStatus {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$VersionOutput)
+
+    $normalizedOutput = $VersionOutput.Trim()
+    if ($normalizedOutput -notmatch "^PowerShell (?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?<prerelease>-[0-9A-Za-z.-]+)?$") {
+        return $null
+    }
+
+    $version = [version]::new([int]$Matches.major, [int]$Matches.minor, [int]$Matches.patch)
+    if ($version.Major -lt 7) {
+        return $null
+    }
+
+    return [pscustomobject]@{
+        Version = $normalizedOutput.Substring("PowerShell ".Length)
+        CoreVersion = $version
+        IsPrerelease = -not [string]::IsNullOrWhiteSpace($Matches.prerelease)
+    }
+}
+
+function Select-PowerShellMcpVersion {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object[]]$Candidates)
+
+    $orderedCandidates = @($Candidates | Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false }, @{ Expression = { $_.VersionStatus.Version }; Descending = $true })
+    return $orderedCandidates[0]
+}
+
+function Get-PowerShellMcpCandidatePaths {
+    [CmdletBinding()]
+    param()
+
+    $candidatePaths = @()
+    $pathCommands = @(Get-Command "pwsh.exe" -CommandType Application -All -ErrorAction SilentlyContinue)
+    foreach ($pathCommand in $pathCommands) {
+        $candidatePaths += [IO.Path]::GetFullPath($pathCommand.Source)
+    }
+
+    $installationRoots = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
+        $installationRoots += (Join-Path $env:ProgramFiles "PowerShell")
+    }
+    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
+        $installationRoots += (Join-Path ${env:ProgramFiles(x86)} "PowerShell")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\\PowerShell")
+    }
+
+    foreach ($root in $installationRoots) {
+        if (Test-Path -LiteralPath $root -PathType Container) {
+            $candidatePaths += (Join-Path $root "pwsh.exe")
+            $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
+            foreach ($directory in $versionDirectories) {
+                $candidatePaths += (Join-Path $directory.FullName "pwsh.exe")
+            }
+        }
+    }
+
+    $appPathKeys = @(
+        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
+        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe",
+        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe"
+    )
+    foreach ($key in $appPathKeys) {
+        if (Test-Path -LiteralPath $key) {
+            $registeredPath = (Get-Item -LiteralPath $key).GetValue("")
+            if (-not [string]::IsNullOrWhiteSpace($registeredPath)) {
+                $candidatePaths += [IO.Path]::GetFullPath([string]$registeredPath)
+            }
+        }
+    }
+
+    return @($candidatePaths | Select-Object -Unique)
+}
+
 function Resolve-PowerShellMcpExecutable {
     [CmdletBinding()]
     param([Parameter(Mandatory)][psobject]$Configuration)
 
     if ($null -eq $Configuration) {
-        throw "La configuration du moteur PowerShell est absente."
+        throw "La configuration du tunnel est absente."
     }
 
-    $engineProperty = $Configuration.PSObject.Properties["powerShellExecutable"]
-    if ($null -eq $engineProperty) {
-        if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
-            throw "SystemRoot est absent ; le moteur historique Windows PowerShell 5.1 ne peut pas être résolu."
+    $validCandidates = @()
+    foreach ($candidatePath in (Get-PowerShellMcpCandidatePaths)) {
+        if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
+            continue
         }
-        $executable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-        Write-Information -MessageData "Configuration historique : Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
-    }
-    else {
-        if ($engineProperty.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($engineProperty.Value)) {
-            throw "Le chemin du moteur PowerShell enregistré dans la configuration est invalide."
+
+        $signature = Get-AuthenticodeSignature -FilePath $candidatePath
+        if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
+            continue
         }
-        $executable = [string]$engineProperty.Value
+
+        $executable = Assert-MicrosoftPowerShellExecutable -Path $candidatePath
+        $versionOutput = (& $executable --version).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : impossible de lire sa version." -InformationAction Continue
+            continue
+        }
+
+        $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
+        if ($null -eq $versionStatus) {
+            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : version antérieure à 7.0.0 ou format non reconnu." -InformationAction Continue
+            continue
+        }
+
+        $validCandidates += [pscustomobject]@{
+            Source = $executable
+            VersionStatus = $versionStatus
+        }
     }
 
-    if (-not [IO.Path]::IsPathRooted($executable)) {
-        throw "Le chemin du moteur PowerShell doit être absolu."
+    if ($validCandidates.Count -gt 0) {
+        $selectedCandidate = Select-PowerShellMcpVersion -Candidates $validCandidates
+        if ($selectedCandidate.VersionStatus.IsPrerelease) {
+            Write-Information -MessageData "Préversion PowerShell $($selectedCandidate.VersionStatus.Version) sélectionnée. Elle peut contenir des régressions." -InformationAction Continue
+        }
+        else {
+            Write-Information -MessageData "PowerShell $($selectedCandidate.VersionStatus.Version) sélectionné." -InformationAction Continue
+        }
+        return [IO.Path]::GetFullPath($selectedCandidate.Source)
     }
-    $executableName = [IO.Path]::GetFileName($executable)
-    if ($executableName -notin @("powershell.exe", "pwsh.exe")) {
-        throw "Le moteur configuré doit être powershell.exe ou pwsh.exe."
+
+    if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+        throw "Aucune installation PowerShell 7 compatible n'a été détectée et SystemRoot est absent."
     }
-    return (Assert-MicrosoftPowerShellExecutable -Path $executable)
+
+    $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
+    $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+    if ($LASTEXITCODE -ne 0 -or $legacyVersion -ne "5.1.19041.5608" -and $legacyVersion -notmatch "^5\\.1\\.") {
+        throw "Aucun PowerShell 7 compatible n'a été détecté et Windows PowerShell 5.1 n'a pas pu être validé."
+    }
+
+    Write-Information -MessageData "Aucun PowerShell 7 compatible détecté. Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
+    return $legacyExecutable
 }
 
 function Get-McpCommandLine {
@@ -370,4 +479,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePaths, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
