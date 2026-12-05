@@ -28,7 +28,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 1. `Setup.cmd` lance le script d'installation et demande l'élévation UAC.
 2. Le script installe les dépendances, télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
 3. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser.
-4. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\\PowerShell-MCP-Windows\\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
+4. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
 5. `Start.cmd` lance le script de démarrage avec élévation.
 6. Le script déchiffre la clé pour le processus `tunnel-client`, qui lance le serveur MCP Node.js en stdio.
 7. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
