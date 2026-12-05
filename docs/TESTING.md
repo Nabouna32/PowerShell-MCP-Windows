@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
 Version : 1.1.1  
-Dernière mise à jour : 2026-12-05 23:58:22 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
