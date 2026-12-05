@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.0.6  
-Dernière mise à jour : 2026-12-05 23:01:13 (Europe/Paris)
+Version : 1.0.7  
+Dernière mise à jour : 2026-12-05 23:30:15 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -26,20 +26,20 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 ## Cycle de vie
 
 1. `Setup.cmd` lance le script d'installation sous Windows PowerShell 5.1 et demande l'élévation UAC.
-2. Le script installe les dépendances, détecte les installations `pwsh.exe` accessibles et vérifie leur signature Microsoft et leur version. Il privilégie la version PowerShell 7 compatible la plus récente déjà présente ; les choix d'installation LTS ou stable ne sont proposés que s'ils ne constituent pas une rétrogradation. Si aucune version 7 compatible n'est détectée, l'utilisateur peut installer 7.6.6 LTS, 7.7.0 stable ou conserver Windows PowerShell 5.1. Toute version PowerShell 7 signée par Microsoft à partir de 7.0.0 reste acceptée, même hors matrice CI.
+2. Le script installe les dépendances avec `npm.cmd` (jamais `npm.ps1`), détecte les installations PowerShell 7 dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre, puis vérifie leur signature Microsoft et leur version. Il ne télécharge pas PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste utilisé. Toute version PowerShell 7 signée par Microsoft à partir de 7.0.0 reste acceptée, même hors matrice CI.
 3. Le script télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
-4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. Le chemin absolu du moteur choisi est enregistré dans `config.json`.
+4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. `config.json` ne contient pas de chemin de moteur PowerShell.
 5. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
 6. `Start.cmd` lance le script de démarrage sous Windows PowerShell 5.1 avec élévation.
-7. Le script déchiffre la clé pour le processus `tunnel-client`, résout le moteur enregistré et définit `POWERSHELL_MCP_EXECUTABLE`. Le client lance ensuite le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
+7. Le script déchiffre la clé pour le processus `tunnel-client`, redétecte le moteur PowerShell compatible le plus récent et définit `POWERSHELL_MCP_EXECUTABLE`. Les préversions sont acceptées et comparées à leur version complète ; une stable est préférée à une préversion de même numéro. Le client lance ensuite le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
 8. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
 9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par `POWERSHELL_MCP_EXECUTABLE`. La clé runtime ne doit pas être héritée par ce processus.
 
 ## Moteur PowerShell
 
-Windows PowerShell 5.1 reste le moteur historique et le choix proposé si aucune installation PowerShell 7 compatible n'est détectée et que l'utilisateur ignore la recommandation d'installation. Le minimum technique PowerShell 7 est 7.0.0 ; les tests d'intégration Windows et MCP ont réussi sur cette version dans la CI de la PR #32. La CI teste 7.0.0, 7.6.6 LTS et 7.7.0 stable ; les autres versions signées par Microsoft et supérieures au minimum restent sélectionnables, mais leur fonctionnement n'est pas garanti par la matrice. Les préversions plus récentes sont acceptées avec avertissement et ne sont pas recommandées en production.
+Windows PowerShell 5.1 reste le moteur historique et est utilisé si aucune installation PowerShell 7 compatible n'est détectée. Toute version PowerShell 7 ou ultérieure signée par Microsoft et au moins égale à 7.0.0 est acceptée, préversion comprise. Les versions hors matrice CI ne sont pas garanties.
 
-Le choix est enregistré dans `config.json` sous `powerShellExecutable`. Start vérifie que le chemin existe, puis le transmet au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Si le chemin configuré n'existe plus, le démarrage échoue explicitement : il ne bascule pas vers un autre moteur. Les anciennes configurations sans ce champ conservent explicitement Windows PowerShell 5.1.
+Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
 
 Les versions 7 téléchargées par Setup sont extraites dans le dossier local du projet et ne modifient pas les installations MSI, Microsoft Update ou winget. Les installations existantes sont examinées depuis leur chemin d'origine ; parmi elles, la plus récente qui respecte le minimum et la signature Microsoft est présélectionnée. Setup n'installe pas une version épinglée plus ancienne lorsqu'une version supérieure est déjà détectée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
 
