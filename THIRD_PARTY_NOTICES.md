@@ -1,9 +1,9 @@
 # Notices des dépendances tierces
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
 
-Les dépendances sont verrouillées dans [package-lock.json](package-lock.json). Les licences ci-dessous proviennent des métadonnées du verrou npm à la version 0.1.7.
+Les dépendances directes et transitives listées ci-dessous sont celles du verrou npm actuel (`package-lock.json`, version du projet 0.1.8).
 
 | Paquet | Version | Licence |
 |---|---:|---|
