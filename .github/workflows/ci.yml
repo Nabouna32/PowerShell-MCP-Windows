@@ -68,6 +68,27 @@ jobs:
               }
             }
           }
+      - name: Analyser statiquement les scripts PowerShell
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $moduleVersion = "1.25.0"
+          $installedModule = Get-Module -ListAvailable -Name PSScriptAnalyzer | Where-Object { $_.Version -eq [version]$moduleVersion }
+          if (-not $installedModule) {
+            Install-Module -Name PSScriptAnalyzer -RequiredVersion $moduleVersion -Repository PSGallery -Scope CurrentUser -Force -AllowClobber
+          }
+          Import-Module -Name PSScriptAnalyzer -RequiredVersion $moduleVersion -Force
+          $scriptPaths = @(
+            "scripts/Setup-PowerShell-MCP.ps1",
+            "scripts/Start-PowerShell-MCP.ps1",
+            "scripts/PowerShell-MCP-Windows.psm1",
+            "test/windows-integration.ps1"
+          )
+          $diagnostics = Invoke-ScriptAnalyzer -Path $scriptPaths -Severity Error,Warning
+          if ($diagnostics) {
+            $diagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
+            throw "PSScriptAnalyzer a détecté des diagnostics à corriger."
+          }
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell
         run: .\test\windows-integration.ps1
