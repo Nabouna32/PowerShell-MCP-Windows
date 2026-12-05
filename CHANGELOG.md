@@ -1,9 +1,28 @@
 # Journal des modifications
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
 
 Ce journal recense les changements notables. Il ne remplace pas l'historique Git.
+
+## [0.1.8] - 2026-12-05
+
+### Corrigé
+- Propagation du code de sortie des commandes natives PowerShell vers la réponse MCP.
+- Attente de la fin de la demande d'arrêt de l'arbre de processus après timeout ou dépassement de sortie.
+- Décodage UTF-8 continu pour préserver les caractères coupés entre plusieurs blocs de sortie.
+- Attente du processus élevé et retransmission de son code de sortie dans les lanceurs d'installation et de démarrage.
+
+### Renforcé
+- Écriture atomique du secret DPAPI et de la configuration locale.
+- Nettoyage garanti des fichiers temporaires d'installation.
+- Tests de non-régression pour les codes de sortie natifs, l'Unicode et les processus enfants.
+
+### Sécurité et maintenance
+- Ajout de CodeQL pour l'analyse JavaScript/TypeScript.
+- Ajout de Dependency Review sur les demandes de fusion.
+- Configuration Dependabot hebdomadaire pour npm et GitHub Actions, incluant les mises à jour majeures.
+- Conservation de l'audit npm dans la CI.
 
 ## [0.1.7] - 2026-12-05
 

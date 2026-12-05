@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 10:15:27 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
 
 ## Objectif
 
@@ -42,10 +42,13 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 - Le tunnel ID n'est pas un secret, mais sa configuration reste locale.
 - Ne jamais demander à l'utilisateur de communiquer une clé dans le chat.
 
-## Qualité
+## Qualité et sécurité
 
 - Node.js ESM et API MCP officielle.
 - Tests automatisés via GitHub Actions sur Windows.
 - Messages d'erreur explicites ; aucun fallback silencieux.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
+- Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
+- CodeQL analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
+- Dependabot vérifie chaque semaine les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
 - Documenter les changements durables dans le même changement que le code.

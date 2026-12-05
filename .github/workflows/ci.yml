@@ -8,11 +8,13 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   verification:
     name: Vérifications Windows
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
@@ -75,3 +77,8 @@ jobs:
         run: npm test
       - name: Auditer les dépendances
         run: npm audit --audit-level=high
+      - name: Examiner les nouvelles dépendances
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

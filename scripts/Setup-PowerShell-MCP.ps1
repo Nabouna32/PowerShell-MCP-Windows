@@ -16,8 +16,8 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
-    Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -WorkingDirectory $repoRoot
-    exit 0
+    $elevatedProcess = Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -WorkingDirectory $repoRoot -Wait -PassThru
+    exit $elevatedProcess.ExitCode
 }
 
 Write-Host "=== Installation PowerShell MCP Windows ===" -ForegroundColor Cyan
@@ -62,18 +62,27 @@ if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
 
 $downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
 $extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
-Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
-Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
+$binaryTemporaryPath = Join-Path $binaryDirectory ("tunnel-client-" + [guid]::NewGuid().ToString("N") + ".tmp")
+try {
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
+    Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
 
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
-$binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
-if ($null -eq $binary) {
-    throw "tunnel-client.exe est absent de l'archive officielle."
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
+    $binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
+    if ($null -eq $binary) {
+        throw "tunnel-client.exe est absent de l'archive officielle."
+    }
+    Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
+    Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
 }
-$binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
-Copy-Item -LiteralPath $binary.FullName -Destination $binaryPath -Force
-Remove-Item -LiteralPath $downloadPath, $extractPath -Recurse -Force
+finally {
+    foreach ($temporaryPath in @($downloadPath, $extractPath, $binaryTemporaryPath)) {
+        if (Test-Path -LiteralPath $temporaryPath) {
+            Remove-Item -LiteralPath $temporaryPath -Recurse -Force
+        }
+    }
+}
 
 $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
 if ([string]::IsNullOrWhiteSpace($tunnelId)) {
@@ -84,45 +93,59 @@ if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
 }
 
 $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
-if ($secureKey.Length -eq 0) {
-    throw "La clé runtime OpenAI est vide."
-}
-
-Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
-
-$config = [ordered]@{
-    tunnelId = $tunnelId
-    profile = $profileName
-    updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
-}
-$config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
-
-$plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
-    $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
+    if ($secureKey.Length -eq 0) {
+        throw "La clé runtime OpenAI est vide."
+    }
+
+    Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
+
+    $config = [ordered]@{
+        tunnelId = $tunnelId
+        profile = $profileName
+        updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
+    }
+    $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+    try {
+        $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
+        Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
+            Remove-Item -LiteralPath $configTemporaryPath -Force
+        }
+    }
+
+    $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+    try {
+        $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
+    }
+    $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
+
+    $serverPath = Join-Path $repoRoot "src\server.mjs"
+    $nodePath = $nodeCommand.Source
+    $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
+
+    $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
+    $initExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force")
+    if ($initExitCode -ne 0) {
+        throw "La création du profil tunnel-client a échoué."
+    }
+
+    $doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
+    if ($doctorExitCode -ne 0) {
+        throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
+    }
+
+    Write-Host ""
+    Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
+    Write-Host "Profil : $profileName"
+    Write-Host "Tunnel : $tunnelId"
+    Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque."
 }
 finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
+    $secureKey.Dispose()
 }
-$env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
-
-$serverPath = Join-Path $repoRoot "src\server.mjs"
-$nodePath = $nodeCommand.Source
-$mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
-
-$initExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force")
-if ($initExitCode -ne 0) {
-    throw "La création du profil tunnel-client a échoué."
-}
-
-$doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
-if ($doctorExitCode -ne 0) {
-    throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
-}
-
-Write-Host ""
-Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
-$secureKey.Dispose()
-Write-Host "Profil : $profileName"
-Write-Host "Tunnel : $tunnelId"
-Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque."

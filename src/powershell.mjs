@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { StringDecoder } from "node:string_decoder";
 
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
@@ -17,7 +18,7 @@ function terminateProcessTree(pid) {
     killer.once("error", reject);
     killer.once("close", (exitCode) => {
       if (exitCode === 0) resolve();
-      else reject(new Error("taskkill.exe n'a pas pu arrêter l'arbre de processus PowerShell."));
+      else reject(new Error("taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus PowerShell."));
     });
   });
 }
@@ -67,27 +68,31 @@ export async function executePowerShell({
     let outputBytes = 0;
     let outputTruncated = false;
     let timedOut = false;
-    let terminating = false;
     let terminationError;
+    let terminationPromise;
+
+    const stdoutDecoder = new StringDecoder("utf8");
+    const stderrDecoder = new StringDecoder("utf8");
 
     const requestTermination = () => {
-      if (terminating) return;
-      terminating = true;
-      void terminateProcessTree(child.pid).catch((error) => {
-        terminationError = error.message;
-      });
+      if (!terminationPromise) {
+        terminationPromise = terminateProcessTree(child.pid).catch((error) => {
+          terminationError = error.message;
+        });
+      }
+      return terminationPromise;
     };
 
     const appendOutput = (target, chunk) => {
       const remaining = MAX_OUTPUT_BYTES - outputBytes;
       const accepted = chunk.subarray(0, Math.max(0, remaining));
       outputBytes += accepted.length;
-      if (target === "stdout") stdout += accepted.toString("utf8");
-      else stderr += accepted.toString("utf8");
+      if (target === "stdout") stdout += stdoutDecoder.write(accepted);
+      else stderr += stderrDecoder.write(accepted);
 
       if (accepted.length !== chunk.length) {
         outputTruncated = true;
-        requestTermination();
+        void requestTermination();
       }
     };
 
@@ -96,7 +101,7 @@ export async function executePowerShell({
 
     const timeout = setTimeout(() => {
       timedOut = true;
-      requestTermination();
+      void requestTermination();
     }, timeoutSeconds * 1000);
 
     child.once("error", (error) => {
@@ -104,8 +109,11 @@ export async function executePowerShell({
       reject(new Error("Impossible de démarrer PowerShell : " + error.message));
     });
 
-    child.once("close", (exitCode, signal) => {
+    child.once("close", async (exitCode, signal) => {
       clearTimeout(timeout);
+      if (terminationPromise) await terminationPromise;
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
       resolve({
         exitCode: exitCode ?? -1,
         signal,
@@ -124,10 +132,20 @@ export async function executePowerShell({
       }
     });
 
-    child.stdin.end(
-      "$ErrorActionPreference = 'Stop'\r\n" +
-      "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false\r\n" +
-      script
-    );
+    const wrappedScript = [
+      "$ErrorActionPreference = 'Stop'",
+      "$global:LASTEXITCODE = 0",
+      script,
+      "if ($global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }"
+    ].join("\r\n");
+
+    const scriptInput = [
+      "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false",
+      wrappedScript
+    ].join("\r\n");
+    child.stdin.end(Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(scriptInput, "utf8")
+    ]));
   });
 }

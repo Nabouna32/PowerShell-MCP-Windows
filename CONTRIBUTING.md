@@ -1,7 +1,7 @@
 # Contribuer
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
 
 Les contributions sont ouvertes. Toute proposition passe par une demande de fusion (Pull Request) et reste soumise à la revue et à la validation du mainteneur.
 
@@ -18,20 +18,20 @@ Les contributions sont ouvertes. Toute proposition passe par une demande de fusi
 - PowerShell 5.1 ou supérieur.
 - Dépendances verrouillées par `package-lock.json`.
 
-Installation des dépendances :
+Installation et vérifications :
 
 ```powershell
 npm ci
-```
-
-Vérifications disponibles :
-
-```powershell
 npm run check
 npm test
+npm audit --audit-level=high
 ```
 
-Les tests couvrent notamment l'exécution PowerShell locale, le protocole MCP stdio, la saisie masquée, DPAPI, la validation de configuration et les scénarios simulés du client de tunnel. Ils ne valident pas l'autorisation d'une vraie clé runtime OpenAI ni l'association réelle d'un tunnel à un espace de travail ChatGPT.
+## Dépendances
+
+Dependabot vérifie chaque semaine les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées. Une mise à jour majeure peut demander une adaptation du code et ne doit pas être fusionnée sans revue.
+
+Toute nouvelle dépendance doit être justifiée par un besoin réel. La CI exécute Dependency Review sur les PR, `npm audit` et les analyses CodeQL.
 
 ## Soumettre une demande de fusion
 

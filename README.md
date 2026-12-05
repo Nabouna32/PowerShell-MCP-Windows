@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.7  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 0.1.8  
+Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -16,7 +16,9 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 - Saisie masquée par astérisques de l'identifiant de tunnel et de la clé runtime.
 - Protection locale de la clé runtime par DPAPI CurrentUser.
 - Exécution de scripts PowerShell via l'outil MCP `powershell_execute`.
-- Délai maximal configurable et sortie bornée.
+- Délai maximal configurable et sortie bornée à 4 Mio.
+- Propagation du code de sortie des commandes natives Windows.
+- Arrêt confirmé de l'arbre de processus PowerShell en cas de timeout ou de sortie excessive.
 
 ## Architecture
 
@@ -39,14 +41,15 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 1. Cloner ce dépôt sur le PC, par exemple dans `C:\dev\projects\PowerShell-MCP-Windows`.
 2. Créer un nouveau tunnel dans Platform. **Ne pas réutiliser l'identifiant du tunnel de Nabouna-MCP** : les deux serveurs doivent pouvoir tomber et redémarrer indépendamment.
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
-4. Accepter l'élévation UAC.
+4. Accepter l'élévation UAC et attendre la fin du processus élevé : son code de sortie est retransmis au lanceur initial.
 5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances avec `npm ci` pour respecter strictement le verrou npm.
 6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release.
-7. L'archive est extraite avec `System.IO.Compression.ZipFile` et sa surcharge historique à deux arguments.
+7. L'archive est extraite avec `System.IO.Compression.ZipFile`. Les fichiers temporaires sont nettoyés même en cas d'échec et le binaire installé est remplacé seulement après vérification.
 8. Il demande l'identifiant du nouveau tunnel et la clé runtime avec un masquage par astérisques (`*`). Le retour arrière efface aussi le dernier astérisque ; aucune valeur n'est affichée en clair.
-9. La clé est conservée temporairement en `SecureString`, puis chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`) sans dépendre des cmdlets du module `Microsoft.PowerShell.Security`. Le fichier local contient uniquement les octets protégés encodés en Base64.
-10. Les chemins de Node.js et du serveur MCP sont convertis en séparateurs `/` avant de construire la commande stdio citée, afin que l'analyse de commande du client ne traite pas les antislashs Windows comme des caractères d'échappement.
-11. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`. Les codes de sortie sont vérifiés explicitement ; une erreur interrompt l'installation.
+9. La clé est conservée temporairement en `SecureString`, puis chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`). Le fichier temporaire protégé est remplacé atomiquement et le secret en mémoire est libéré à la fin du parcours.
+10. La configuration locale est écrite dans un fichier temporaire puis remplacée en une seule opération.
+11. Les chemins de Node.js et du serveur MCP sont convertis en séparateurs `/` avant de construire la commande stdio citée, afin que l'analyse de commande du client ne traite pas les antislashs Windows comme des caractères d'échappement.
+12. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`. Les codes de sortie sont vérifiés explicitement ; une erreur interrompt l'installation.
 
 Les scripts PowerShell sont enregistrés en UTF-8 avec BOM et les lanceurs activent la page de codes UTF-8 afin de préserver les accents dans Windows PowerShell et l'invite de commandes.
 
@@ -55,7 +58,7 @@ Les scripts PowerShell sont enregistrés en UTF-8 avec BOM et les lanceurs activ
 Double-cliquer sur `Start.cmd`.
 
 Le lanceur :
-- demande l'élévation UAC si nécessaire ;
+- demande l'élévation UAC si nécessaire et attend la fin du processus élevé ;
 - valide le tunnel ID et le profil dans la configuration locale ;
 - déchiffre la clé avec DPAPI dans le contexte du compte Windows courant ;
 - la fournit au processus via `CONTROL_PLANE_API_KEY` ;
@@ -75,7 +78,7 @@ Paramètres :
 
 Aucune liste blanche de commandes n'est appliquée. Les commandes s'exécutent avec les privilèges du processus MCP. Pour les tâches plus longues que le délai MCP, lancer un processus détaché avec `Start-Process -PassThru`, puis le suivre séparément.
 
-La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela ne limite pas les opérations exécutées. Les dépassements de délai ou de sortie déclenchent l'arrêt de l'arbre de processus PowerShell.
+La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela ne limite pas les opérations exécutées. Les dépassements de délai ou de sortie déclenchent l'arrêt de l'arbre de processus PowerShell. Le résultat attend la fin de la demande d'arrêt et expose une éventuelle erreur de terminaison. Les codes de sortie des commandes natives sont propagés à l'appel MCP.
 
 ## Sécurité opérationnelle
 
@@ -86,6 +89,16 @@ La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela
 - Ne jamais publier un endpoint HTTP public pour ce serveur.
 - Ne jamais committer la clé runtime, les profils locaux ou les fichiers DPAPI.
 - La clé runtime OpenAI est distincte de toute clé API de modèle. Pendant sa saisie initiale, seuls des astérisques sont affichés ; la valeur réelle ne l'est jamais.
+
+## Maintenance et sécurité automatisées
+
+Le dépôt utilise plusieurs contrôles complémentaires :
+
+- **Dependabot** vérifie chaque lundi les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées pour limiter le nombre de PR.
+- **CI** exécute les tests Windows et `npm audit --audit-level=high` ; la revue des dépendances s'exécute sur chaque PR.
+- **CodeQL** analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
+
+Une mise à jour Dependabot n'est jamais considérée comme validée avant la réussite de la CI sur son SHA exact. Les mises à jour majeures peuvent nécessiter une adaptation du code ; elles ne sont pas fusionnées automatiquement par cette configuration.
 
 ## Dépannage
 
@@ -103,6 +116,7 @@ Si le tunnel n'est pas visible dans ChatGPT, vérifier son association à l'espa
 npm ci
 npm run check
 npm test
+npm audit --audit-level=high
 ```
 
 La CI Windows vérifie notamment :
@@ -111,9 +125,10 @@ La CI Windows vérifie notamment :
 - l'intégrité SHA-256 et l'extraction d'une archive ZIP de test ;
 - les arguments réellement reçus par un faux processus `tunnel-client`, y compris les chemins avec espaces ;
 - les erreurs de `init`, `doctor`, `run` et l'absence de l'exécutable ;
-- la négociation MCP stdio, la découverte de l'outil et l'exécution PowerShell réelle.
+- la négociation MCP stdio, la découverte de l'outil et l'exécution PowerShell réelle ;
+- la propagation des codes de sortie natifs, la sortie Unicode et l'arrêt des processus enfants après timeout.
 
-Les identifiants et clés utilisés dans ces simulations sont fictifs. La CI ne peut pas vérifier l'autorisation d'une vraie clé auprès d'OpenAI ni l'association du tunnel au bon espace de travail. Elle vérifie en revanche le comportement local et la propagation des erreurs. Le serveur n'est pas déployé par GitHub Actions : il est lancé sur le PC propriétaire.
+Les identifiants et clés utilisés dans ces simulations sont fictifs. La CI ne peut pas vérifier l'autorisation d'une vraie clé runtime auprès d'OpenAI ni l'association du tunnel au bon espace de travail. Elle vérifie en revanche le comportement local et la propagation des erreurs. Le serveur n'est pas déployé par GitHub Actions : il est lancé sur le PC propriétaire.
 
 ## Contribuer et obtenir de l'aide
 
