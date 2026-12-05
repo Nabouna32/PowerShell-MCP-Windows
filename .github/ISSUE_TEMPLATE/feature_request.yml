@@ -1,0 +1,26 @@
+name: Proposer une amélioration
+description: Décrire un besoin et une proposition
+title: "[Amélioration] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin
+      description: Quel problème concret cherchez-vous à résoudre ?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+      description: Décrivez le comportement souhaité.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacts et risques
+      description: Précisez les effets possibles sur la sécurité, les privilèges et les données.
+    validations:
+      required: false

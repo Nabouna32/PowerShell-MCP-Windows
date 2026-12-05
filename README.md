@@ -1,11 +1,22 @@
 # PowerShell MCP Windows
 
 Version : 0.1.7  
-Dernière mise à jour : 2026-12-05 11:50:45 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
 Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client officiel `tunnel-client`. Aucun port entrant n'est ouvert sur le PC.
+
+> **Statut : pré-lancement — validation sur une installation réelle en cours.** La CI Windows couvre les tests automatisés et des simulations locales. L'autorisation d'une vraie clé runtime, l'association du tunnel à l'espace de travail ChatGPT et la connexion réelle depuis un PC doivent encore être vérifiées par l'utilisateur.
+
+## Fonctionnalités
+
+- Installation guidée avec `Setup.cmd`.
+- Démarrage du tunnel et du serveur MCP avec `Start.cmd`.
+- Saisie masquée par astérisques de l'identifiant de tunnel et de la clé runtime.
+- Protection locale de la clé runtime par DPAPI CurrentUser.
+- Exécution de scripts PowerShell via l'outil MCP `powershell_execute`.
+- Délai maximal configurable et sortie bornée.
 
 ## Architecture
 
@@ -30,7 +41,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC.
 5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances avec `npm ci` pour respecter strictement le verrou npm.
-6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release. Le calcul utilise directement l'API cryptographique .NET pour rester compatible avec Windows PowerShell et PowerShell 7.
+6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release.
 7. L'archive est extraite avec `System.IO.Compression.ZipFile` et sa surcharge historique à deux arguments.
 8. Il demande l'identifiant du nouveau tunnel et la clé runtime avec un masquage par astérisques (`*`). Le retour arrière efface aussi le dernier astérisque ; aucune valeur n'est affichée en clair.
 9. La clé est conservée temporairement en `SecureString`, puis chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`) sans dépendre des cmdlets du module `Microsoft.PowerShell.Security`. Le fichier local contient uniquement les octets protégés encodés en Base64.
@@ -68,7 +79,7 @@ La sortie est limitée à 4 Mio par appel afin de préserver le canal MCP ; cela
 
 ## Sécurité opérationnelle
 
-Ce serveur donne un contrôle administrateur complet de la machine. Toute personne autorisée à appeler son tunnel peut potentiellement lire, modifier ou supprimer les données accessibles au compte administrateur.
+**Ce serveur donne un contrôle administrateur complet de la machine lorsqu'il est lancé avec élévation.** Toute personne autorisée à appeler son tunnel peut potentiellement lire, modifier ou supprimer les données accessibles au compte administrateur.
 
 - Associer le tunnel uniquement à l'espace de travail ChatGPT voulu.
 - Accorder Tunnels Read + Use uniquement aux personnes qui doivent réellement administrer ce PC.
@@ -90,8 +101,8 @@ Si le tunnel n'est pas visible dans ChatGPT, vérifier son association à l'espa
 
 ```powershell
 npm ci
-npm test
 npm run check
+npm test
 ```
 
 La CI Windows vérifie notamment :
@@ -103,3 +114,21 @@ La CI Windows vérifie notamment :
 - la négociation MCP stdio, la découverte de l'outil et l'exécution PowerShell réelle.
 
 Les identifiants et clés utilisés dans ces simulations sont fictifs. La CI ne peut pas vérifier l'autorisation d'une vraie clé auprès d'OpenAI ni l'association du tunnel au bon espace de travail. Elle vérifie en revanche le comportement local et la propagation des erreurs. Le serveur n'est pas déployé par GitHub Actions : il est lancé sur le PC propriétaire.
+
+## Contribuer et obtenir de l'aide
+
+Les contributions sont ouvertes et les demandes de fusion sont soumises à la revue du mainteneur. Consultez :
+- [Contribuer](CONTRIBUTING.md)
+- [Signaler une vulnérabilité](SECURITY.md)
+- [Code de conduite](CODE_OF_CONDUCT.md)
+- [Obtenir de l'aide](SUPPORT.md)
+- [Journal des modifications](CHANGELOG.md)
+- [Licences des dépendances tierces](THIRD_PARTY_NOTICES.md)
+
+## Licence et indépendance
+
+Ce dépôt est distribué sous licence [MIT](LICENSE). Les dépendances tierces restent soumises à leurs propres licences.
+
+Ce projet est indépendant d'OpenAI. Il n'est ni développé, ni approuvé, ni maintenu par OpenAI. OpenAI et les noms de ses produits sont des marques de leurs propriétaires respectifs.
+
+Le champ `private: true` de `package.json` empêche la publication accidentelle du paquet sur npm ; il ne modifie pas la visibilité publique de ce dépôt GitHub.
