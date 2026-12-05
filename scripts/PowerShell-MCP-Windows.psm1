@@ -235,4 +235,33 @@ function Assert-FileSha256 {
     return $actual
 }
 
-Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+function Enter-PowerShellMcpRuntimeLock {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    $parentDirectory = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $parentDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $parentDirectory -Force | Out-Null
+    }
+
+    try {
+        return [IO.File]::Open(
+            $Path,
+            [IO.FileMode]::OpenOrCreate,
+            [IO.FileAccess]::ReadWrite,
+            [IO.FileShare]::None
+        )
+    }
+    catch [IO.IOException] {
+        throw "Le verrou exclusif '$Path' ne peut pas être acquis. Une autre installation ou instance de tunnel peut déjà être active. Détail : $($_.Exception.Message)"
+    }
+}
+
+function Exit-PowerShellMcpRuntimeLock {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][IO.FileStream]$Lock)
+
+    $Lock.Dispose()
+}
+
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
