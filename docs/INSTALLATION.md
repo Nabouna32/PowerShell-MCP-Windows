@@ -1,7 +1,7 @@
 # Installation et démarrage
 
 Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 16:13:12 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:14:00 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -54,7 +54,9 @@ Les données locales sont stockées dans :
 └── secrets\control-plane-api-key.dpapi
 ```
 
-Le fichier `runtime.lock` est un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que `Setup.cmd` ou `Start.cmd` est actif.\n\nLe fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
+Le fichier `runtime.lock` est un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que `Setup.cmd` ou `Start.cmd` est actif.
+
+Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
 
 ## Variable d'environnement facultative
 
@@ -73,7 +75,8 @@ Le lanceur affiche les diagnostics de `tunnel-client`. Pour demander un diagnost
 Si le tunnel n'est pas visible dans le client MCP :
 
 - vérifiez que le tunnel créé est bien celui configuré dans ce serveur ;
-- vérifiez que le tunnel est associé à l'espace de travail ChatGPT cible, et pas seulement à l'organisation Platform ;\n- vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime dispose de Tunnels Read + Use ;
+- vérifiez que le tunnel est associé à l'espace de travail ChatGPT cible, et pas seulement à l'organisation Platform ;
+- vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime dispose de Tunnels Read + Use ;
 - vérifiez que la fenêtre `Start.cmd` est toujours ouverte.
 
 Si le verrou exclusif ne peut pas être acquis, fermez toute fenêtre `Setup.cmd` ou `Start.cmd` encore active sous ce compte Windows, puis réessayez. Ne supprimez pas le fichier `runtime.lock` pendant qu'un processus peut encore le détenir.
