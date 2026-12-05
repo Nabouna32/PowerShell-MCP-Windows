@@ -31,7 +31,7 @@ if ([version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
 
 Push-Location $repoRoot
 try {
-    & $npmCommand.Source install --no-audit --no-fund
+    & $npmCommand.Source ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) {
         throw "L'installation des dépendances Node.js a échoué."
     }
