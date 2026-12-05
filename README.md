@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
 Version : 0.1.0  
-Dernière mise à jour : 2026-12-05 10:15:27 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 10:19:15 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -13,7 +13,7 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 - `tunnel-client` lance le serveur MCP en stdio comme processus enfant.
 - Le lanceur Windows démarre `tunnel-client` avec élévation UAC ; le serveur MCP et les commandes PowerShell héritent donc du jeton administrateur.
 - Le serveur principal Namesia/Nabouna conserve son propre tunnel et son propre processus.
-- Les secrets restent hors du dépôt. La clé runtime est protégée par DPAPI CurrentUser et chargée dans `CONTROL_PLANE_API_KEY` au démarrage.
+- Les secrets restent hors du dépôt. La clé runtime est protégée par DPAPI CurrentUser et chargée dans `CONTROL_PLANE_API_KEY` au démarrage ; le serveur MCP retire ensuite cette variable de son propre environnement avant de recevoir des appels, pour ne pas la transmettre aux commandes PowerShell.
 
 ## Prérequis
 
