@@ -2,6 +2,7 @@
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
@@ -31,26 +32,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "node_modules") -PathType 
     throw "Les dépendances Node.js sont absentes. Lancer Setup.cmd."
 }
 
-Add-Type -AssemblyName System.Security
-$encryptedKey = (Get-Content -LiteralPath $secretPath -Raw).Trim()
-$protectedBytes = [Convert]::FromBase64String($encryptedKey)
-$plainBytes = [Security.Cryptography.ProtectedData]::Unprotect(
-    $protectedBytes,
-    $null,
-    [Security.Cryptography.DataProtectionScope]::CurrentUser
-)
-try {
-    $env:CONTROL_PLANE_API_KEY = [Text.Encoding]::Unicode.GetString($plainBytes)
-}
-finally {
-    [Array]::Clear($protectedBytes, 0, $protectedBytes.Length)
-    [Array]::Clear($plainBytes, 0, $plainBytes.Length)
-}
+$env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
 if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
     throw "La clé runtime déchiffrée est vide."
 }
 
-$config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+$config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
 $env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
 
 Write-Host "=== PowerShell MCP Windows ===" -ForegroundColor Cyan
@@ -59,14 +46,14 @@ Write-Host "Exécution administrateur : activée"
 Write-Host "Garder cette fenêtre ouverte. Ctrl+C arrête le tunnel et le MCP."
 Write-Host ""
 
-& $binaryPath doctor --profile $profileName --explain
-if ($LASTEXITCODE -ne 0) {
+$doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
+if ($doctorExitCode -ne 0) {
     throw "Le diagnostic du tunnel a échoué. Le serveur MCP n'a pas été démarré."
 }
 
 Push-Location $repoRoot
 try {
-    & $binaryPath run --profile $profileName --log.level=info --log.format=struct-text
+    $runExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("run", "--profile", $profileName, "--log.level=info", "--log.format=struct-text")
     if ($LASTEXITCODE -ne 0) {
         throw "tunnel-client s'est arrêté avec le code $LASTEXITCODE."
     }
