@@ -1,7 +1,7 @@
 # Installation et démarrage
 
 Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 16:14:37 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:16:56 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
