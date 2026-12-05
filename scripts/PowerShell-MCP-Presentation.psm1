@@ -120,6 +120,7 @@ function Invoke-TunnelClientWithPresentation {
 
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
+    $started = $false
     $process.add_OutputDataReceived($outputHandler)
     $process.add_ErrorDataReceived($errorHandler)
     try {
@@ -142,6 +143,12 @@ function Invoke-TunnelClientWithPresentation {
         return [int]$process.ExitCode
     }
     finally {
+        if ($started -and -not $process.HasExited) {
+            Stop-PowerShellMcpProcessTree -ProcessId $process.Id -Confirm:$false -WhatIf:$false
+            if (-not $process.WaitForExit(5000)) {
+                throw "Le processus tunnel-client n\a pas terminé après la demande d'arrêt. }
+            }
+        }
         $process.remove_OutputDataReceived($outputHandler)
         $process.remove_ErrorDataReceived($errorHandler)
         $process.Dispose()
