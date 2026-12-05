@@ -46,6 +46,9 @@ jobs:
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
           $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
           $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
+          if (-not $setupContent.Contains("Invoke-PowerShellMcpHostSelection")) {
+            throw "Setup doit sélectionner le même moteur PowerShell récent que Start."
+          }
           if (-not $setupContent.Contains('Read-Host -Prompt "Identifiant du tunnel')) {
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
           }
