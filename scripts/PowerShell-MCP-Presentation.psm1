@@ -33,6 +33,20 @@
     return [int]$child.ExitCode
 }
 
+function Write-PowerShellMcpColoredText {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ConsoleColor]$ForegroundColor,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Text,
+        [switch]$NoNewline
+    )
+
+    $Host.UI.Write($ForegroundColor, $Host.UI.RawUI.BackgroundColor, $Text)
+    if (-not $NoNewline) {
+        $Host.UI.WriteLine()
+    }
+}
+
 function Write-PowerShellMcpLogLine {
     [CmdletBinding()]
     param(
@@ -82,14 +96,14 @@ function Write-PowerShellMcpLogLine {
         { $_ -in @("DEBUG", "TRACE") } { "DarkGray"; break }
         default { "Green" }
     }
-    Write-Host $timestamp -ForegroundColor Cyan -NoNewline
+    Write-PowerShellMcpColoredText -ForegroundColor Cyan -Text $timestamp -NoNewline
+    Write-PowerShellMcpColoredText -ForegroundColor Gray -Text "  " -NoNewline
+    Write-PowerShellMcpColoredText -ForegroundColor $levelColor -Text ($level.PadRight(5)) -NoNewline
     Write-Host "  " -NoNewline
-    Write-Host ($level.PadRight(5)) -ForegroundColor $levelColor -NoNewline
-    Write-Host "  " -NoNewline
-    Write-Host "[$component]" -ForegroundColor Magenta -NoNewline
-    Write-Host " $message" -ForegroundColor Gray -NoNewline
-    if ($details) { Write-Host "  $($details.Trim())" -ForegroundColor DarkGray -NoNewline }
-    Write-Host ""
+    Write-PowerShellMcpColoredText -ForegroundColor Magenta -Text "[$component]" -NoNewline
+    Write-PowerShellMcpColoredText -ForegroundColor Gray -Text " $message" -NoNewline
+    if ($details) { Write-PowerShellMcpColoredText -ForegroundColor DarkGray -Text "  $($details.Trim())" -NoNewline }
+    Write-PowerShellMcpColoredText -ForegroundColor Gray -Text ""
 }
 
 function Invoke-TunnelClientWithPresentation {
