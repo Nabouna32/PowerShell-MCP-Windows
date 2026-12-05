@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
 Version : 0.1.8  
-Dernière mise à jour : 2026-12-05 15:06:54 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 15:10:20 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
