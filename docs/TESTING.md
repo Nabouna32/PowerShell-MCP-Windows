@@ -62,9 +62,8 @@ Les environnements PowerShell vérifiés par la CI actuelle et les validations h
 | Moteur | Version | Rôle |
 |---|---:|---|
 | Windows PowerShell | 5.1 (fourni par Windows) | Référence de compatibilité historique |
-| PowerShell | 7.0.0 | Plancher technique validé ; version hors support Microsoft |
-| PowerShell | 7.6.6 LTS | Branche LTS recommandée |
-| PowerShell | 7.7.0 stable | Version stable recommandée |
+| PowerShell 7 | Version préinstallée sur le runner Windows | Vérification courante, version non épinglée |
+| PowerShell 7 | 7.0.0, 7.6.6 et 7.7.0 | Versions vérifiées dans les PR précédentes |
 
 La CI valide le moteur fourni par le runner au moment du run ; elle ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt.
 
