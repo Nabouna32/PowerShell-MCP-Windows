@@ -4,19 +4,39 @@ import { performance } from "node:perf_hooks";
 import { StringDecoder } from "node:string_decoder";
 
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+const TERMINATION_FAILURE_GRACE_MS = 1000;
+const TASKKILL_TIMEOUT_MS = 5000;
 
 function terminateProcessTree(pid) {
   if (!Number.isInteger(pid)) {
     return Promise.reject(new Error("Identifiant du processus PowerShell indisponible."));
   }
 
+  const executable = path.join(process.env.SystemRoot, "System32", "taskkill.exe");
   return new Promise((resolve, reject) => {
-    const killer = spawn("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+    const killer = spawn(executable, ["/PID", String(pid), "/T", "/F"], {
       windowsHide: true,
       stdio: "ignore"
     });
-    killer.once("error", reject);
+    let settled = false;
+    const timeout = setTimeout(() => {
+      killer.kill();
+      if (!settled) {
+        settled = true;
+        reject(new Error("taskkill.exe n'a pas répondu dans le délai de cinq secondes."));
+      }
+    }, TASKKILL_TIMEOUT_MS);
+
+    killer.once("error", (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(error);
+    });
     killer.once("close", (exitCode) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
       if (exitCode === 0) resolve();
       else reject(new Error("taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus PowerShell."));
     });
@@ -26,7 +46,8 @@ function terminateProcessTree(pid) {
 export async function executePowerShell({
   script,
   workingDirectory,
-  timeoutSeconds = 90
+  timeoutSeconds = 90,
+  terminateProcessTree: terminateTree = terminateProcessTree
 }) {
   if (process.platform !== "win32") {
     throw new Error("PowerShell MCP Windows ne peut être exécuté que sous Windows.");
@@ -70,15 +91,31 @@ export async function executePowerShell({
     let timedOut = false;
     let terminationError;
     let terminationPromise;
+    let terminationFailureTimer;
+    let settled = false;
 
     const stdoutDecoder = new StringDecoder("utf8");
     const stderrDecoder = new StringDecoder("utf8");
 
     const requestTermination = () => {
       if (!terminationPromise) {
-        terminationPromise = terminateProcessTree(child.pid).catch((error) => {
-          terminationError = error.message;
-        });
+        terminationPromise = Promise.resolve()
+          .then(() => terminateTree(child.pid))
+          .catch((error) => {
+            terminationError = error.message;
+            terminationFailureTimer = setTimeout(() => {
+              if (child.exitCode === null && !settled) {
+                settled = true;
+                clearTimeout(timeout);
+                reject(new Error(
+                  "Impossible de confirmer l'arrêt de l'arbre PowerShell ; le processus (PID " +
+                  child.pid +
+                  ") peut encore être actif. " +
+                  terminationError
+                ));
+              }
+            }, TERMINATION_FAILURE_GRACE_MS);
+          });
       }
       return terminationPromise;
     };
@@ -106,24 +143,32 @@ export async function executePowerShell({
 
     child.once("error", (error) => {
       clearTimeout(timeout);
-      reject(new Error("Impossible de démarrer PowerShell : " + error.message));
+      if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
+      if (!settled) {
+        settled = true;
+        reject(new Error("Impossible de démarrer PowerShell : " + error.message));
+      }
     });
 
     child.once("close", async (exitCode, signal) => {
       clearTimeout(timeout);
+      if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
       if (terminationPromise) await terminationPromise;
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
-      resolve({
-        exitCode: exitCode ?? -1,
-        signal,
-        stdout,
-        stderr,
-        durationMs: Math.round(performance.now() - startedAt),
-        timedOut,
-        outputTruncated,
-        terminationError
-      });
+      if (!settled) {
+        settled = true;
+        resolve({
+          exitCode: exitCode ?? -1,
+          signal,
+          stdout,
+          stderr,
+          durationMs: Math.round(performance.now() - startedAt),
+          timedOut,
+          outputTruncated,
+          terminationError
+        });
+      }
     });
 
     child.stdin.on("error", (error) => {
