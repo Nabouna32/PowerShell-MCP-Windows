@@ -65,14 +65,14 @@ try {
     $fakeNpmPath = Join-Path $temporaryRoot "npm.cmd"
     $lineBreak = [string][char]13 + [char]10
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 0" + $lineBreak), [Text.Encoding]::ASCII)
-    Install-NodeDependencies -NpmCommandPath $fakeNpmPath
+    Install-NodeDependency -NpmCommandPath $fakeNpmPath
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 23" + $lineBreak), [Text.Encoding]::ASCII)
     $npmFailureRejected = $false
-    try { Install-NodeDependencies -NpmCommandPath $fakeNpmPath }
+    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath }
     catch { $npmFailureRejected = $true }
     Assert-True $npmFailureRejected "Un échec de npm.cmd a été ignoré."
     $npmPowerShellRejected = $false
-    try { Install-NodeDependencies -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") }
+    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") }
     catch { $npmPowerShellRejected = $true }
     Assert-True $npmPowerShellRejected "Setup a accepté le lanceur npm.ps1 qui peut terminer son processus PowerShell."
     $identifierKeys = @(
