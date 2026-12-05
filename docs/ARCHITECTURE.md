@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
 Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 16:13:12 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:14:00 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -34,7 +34,13 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 7. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
 8. Lorsqu'un outil est appelé, le serveur lance un processus `powershell.exe` enfant. La clé runtime ne doit pas être héritée par ce processus.
 
-## Verrouillage local\n\nLe fichier `runtime.lock` est ouvert avec `FileShare.None` : un seul processus `Setup.cmd` ou `Start.cmd` du même profil Windows peut le détenir. Cela évite les installations concurrentes et les doubles démarrages accidentels. Le fichier reste vide et le système libère le verrou à la fermeture du processus.\n\nCe verrou est local au profil Windows ; il ne coordonne pas plusieurs comptes Windows ou plusieurs machines. Chaque installation indépendante doit donc utiliser son propre tunnel ID.\n\n## Frontières de sécurité
+## Verrouillage local
+
+Le fichier `runtime.lock` est ouvert avec `FileShare.None` : un seul processus `Setup.cmd` ou `Start.cmd` du même profil Windows peut le détenir. Cela évite les installations concurrentes et les doubles démarrages accidentels. Le fichier reste vide et le système libère le verrou à la fermeture du processus.
+
+Ce verrou est local au profil Windows ; il ne coordonne pas plusieurs comptes Windows ou plusieurs machines. Chaque installation indépendante doit donc utiliser son propre tunnel ID.
+
+## Frontières de sécurité
 
 ### Privilèges Windows
 
@@ -46,7 +52,9 @@ Il n'existe volontairement aucune liste blanche de commandes. Toute personne pou
 
 Le contrôle d'accès dépend de l'association du tunnel à l'organisation Platform et au workspace ChatGPT cible, ainsi que des permissions attribuées aux principaux. Créer ou modifier un tunnel nécessite Tunnels Read + Manage ; l'exécution avec la clé runtime nécessite Tunnels Read + Use. L'accès aux serveurs MCP personnalisés dans ChatGPT est un contrôle distinct. Une mauvaise association ou un partage trop large du tunnel élargit directement l'accès à la machine.
 
-Le client de tunnel a besoin d'un accès HTTPS sortant vers `api.openai.com:443` ; aucun port entrant n'est requis.\n\nNe publiez jamais ce serveur sur un endpoint HTTP public non authentifié et ne partagez pas son accès avec des utilisateurs non fiables.
+Le client de tunnel a besoin d'un accès HTTPS sortant vers `api.openai.com:443` ; aucun port entrant n'est requis.
+
+Ne publiez jamais ce serveur sur un endpoint HTTP public non authentifié et ne partagez pas son accès avec des utilisateurs non fiables.
 
 ### Protection des secrets
 
