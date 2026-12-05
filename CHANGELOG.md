@@ -1,6 +1,6 @@
 # Journal des modifications
 
-Version : 1.0.3  
+Version : 1.0.4  
 Dernière mise à jour : 2026-12-05 15:06:54 (Europe/Paris)
 
 Ce journal recense les changements notables. Il ne remplace pas l'historique Git.
