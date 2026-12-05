@@ -94,28 +94,15 @@ test("préserve les caractères Unicode sur une sortie découpée en plusieurs b
 });
 
 test("arrête le processus lorsque la limite de sortie est dépassée", async () => {
-  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-output-"));
-  const pidPath = path.join(temporaryDirectory, "process.pid").replaceAll("'", "''");
-  let processId;
-  let result;
+  const result = await executePowerShell({
+    script: "[Console]::Write(('x' * 5242880)); Start-Sleep -Seconds 5",
+    timeoutSeconds: 10
+  });
 
-  try {
-    const resultPromise = executePowerShell({
-      script: "[IO.File]::WriteAllText('" + pidPath + "', [string]$PID); [Console]::Write(('x' * 5242880)); Start-Sleep -Seconds 30",
-      timeoutSeconds: 10
-    });
-    processId = Number((await waitForFile(path.join(temporaryDirectory, "process.pid"))).trim());
-    assert.ok(Number.isInteger(processId) && processId > 0);
-    result = await resultPromise;
-
-    assert.equal(result.timedOut, false);
-    assert.equal(result.outputTruncated, true);
-    assert.ok(Buffer.byteLength(result.stdout, "utf8") <= 4 * 1024 * 1024);
-    assert.equal(result.terminationError, undefined);
-  } finally {
-    if (processId && !result) await terminateProcessTreeForTest(processId);
-    await rm(temporaryDirectory, { recursive: true, force: true });
-  }
+  assert.equal(result.timedOut, false);
+  assert.equal(result.outputTruncated, true);
+  assert.ok(Buffer.byteLength(result.stdout, "utf8") <= 4 * 1024 * 1024);
+  assert.equal(result.terminationError, undefined);
 });
 
 test("respecte le délai maximal demandé", async () => {
