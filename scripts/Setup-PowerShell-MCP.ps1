@@ -2,6 +2,7 @@
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
@@ -30,7 +31,7 @@ if ([version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
 
 Push-Location $repoRoot
 try {
-    & $npmCommand.Source install --no-audit --no-fund
+    & $npmCommand.Source ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) {
         throw "L'installation des dépendances Node.js a échoué."
     }
@@ -62,24 +63,7 @@ if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
 $downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
 $extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
 Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
-$sha256 = [Security.Cryptography.SHA256]::Create()
-try {
-    $downloadStream = [IO.File]::OpenRead($downloadPath)
-    try {
-        $hashBytes = $sha256.ComputeHash($downloadStream)
-        $actualHash = [BitConverter]::ToString($hashBytes).Replace("-", "").ToLowerInvariant()
-    }
-    finally {
-        $downloadStream.Dispose()
-    }
-}
-finally {
-    $sha256.Dispose()
-}
-$expectedHash = $asset.digest -replace "^sha256:", ""
-if ($actualHash -ne $expectedHash.ToLowerInvariant()) {
-    throw "La vérification SHA-256 de tunnel-client a échoué."
-}
+Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
@@ -93,61 +77,18 @@ Remove-Item -LiteralPath $downloadPath, $extractPath -Recurse -Force
 
 $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
 if ([string]::IsNullOrWhiteSpace($tunnelId)) {
-    $tunnelId = Read-Host "Identifiant du NOUVEAU tunnel OpenAI dédié à PowerShell MCP"
+    $tunnelId = Read-MaskedInput -Prompt "Identifiant du NOUVEAU tunnel OpenAI dédié à PowerShell MCP : "
 }
 if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
     throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
 }
 
-function Read-SecureKey {
-    $secureString = [Security.SecureString]::new()
-    Write-Host "Clé runtime OpenAI (saisie masquée, aucun caractère affiché) : " -NoNewline
-    while ($true) {
-        $keyInfo = [Console]::ReadKey($true)
-        if ($keyInfo.Key -eq [ConsoleKey]::Enter) {
-            break
-        }
-        if ($keyInfo.Key -eq [ConsoleKey]::Backspace) {
-            if ($secureString.Length -gt 0) {
-                $secureString.RemoveAt($secureString.Length - 1)
-            }
-            continue
-        }
-        if ($keyInfo.KeyChar -ne [char]0) {
-            $secureString.AppendChar($keyInfo.KeyChar)
-        }
-    }
-    Write-Host ""
-    $secureString.MakeReadOnly()
-    return $secureString
-}
-
-Write-Host "La clé runtime sera saisie sans aucun affichage et protégée par DPAPI CurrentUser."
-$secureKey = Read-SecureKey
+$secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
 if ($secureKey.Length -eq 0) {
     throw "La clé runtime OpenAI est vide."
 }
 
-Add-Type -AssemblyName System.Security
-$keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
-$keyBytes = [byte[]]::new($secureKey.Length * 2)
-try {
-    [Runtime.InteropServices.Marshal]::Copy($keyPointer, $keyBytes, 0, $keyBytes.Length)
-    $protectedBytes = [Security.Cryptography.ProtectedData]::Protect(
-        $keyBytes,
-        $null,
-        [Security.Cryptography.DataProtectionScope]::CurrentUser
-    )
-    $encryptedKey = [Convert]::ToBase64String($protectedBytes)
-    Set-Content -LiteralPath $secretPath -Value $encryptedKey -Encoding ASCII
-}
-finally {
-    [Array]::Clear($keyBytes, 0, $keyBytes.Length)
-    if ($null -ne $protectedBytes) {
-        [Array]::Clear($protectedBytes, 0, $protectedBytes.Length)
-    }
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)
-}
+Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
 
 $config = [ordered]@{
     tunnelId = $tunnelId
@@ -167,20 +108,21 @@ $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
 $serverPath = Join-Path $repoRoot "src\server.mjs"
 $nodePath = $nodeCommand.Source
-$mcpCommand = '"' + $nodePath.Replace("\", "/") + '" "' + $serverPath.Replace("\", "/") + '"'
+$mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
-& $binaryPath init --sample "sample_mcp_stdio_local" --profile $profileName --tunnel-id $tunnelId --mcp-command $mcpCommand --control-plane-api-key-ref "env:CONTROL_PLANE_API_KEY" --force
-if ($LASTEXITCODE -ne 0) {
+$initExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force")
+if ($initExitCode -ne 0) {
     throw "La création du profil tunnel-client a échoué."
 }
 
-& $binaryPath doctor --profile $profileName --explain
-if ($LASTEXITCODE -ne 0) {
+$doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
+if ($doctorExitCode -ne 0) {
     throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
 }
 
 Write-Host ""
 Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
+$secureKey.Dispose()
 Write-Host "Profil : $profileName"
 Write-Host "Tunnel : $tunnelId"
 Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque."

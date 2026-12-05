@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.6  
-Dernière mise à jour : 2026-12-05 10:55:04 (Europe/Paris)
+Version : 0.1.7  
+Dernière mise à jour : 2026-12-05 11:50:45 (Europe/Paris)
 
 Serveur MCP de maintenance Windows, indépendant de Nabouna-MCP. Il expose une capacité volontairement générale : exécuter un script PowerShell arbitraire avec les droits du processus qui héberge le serveur.
 
@@ -29,13 +29,13 @@ Le transport distant repose sur **OpenAI Secure MCP Tunnel** et le client offici
 2. Créer un nouveau tunnel dans Platform. **Ne pas réutiliser l'identifiant du tunnel de Nabouna-MCP** : les deux serveurs doivent pouvoir tomber et redémarrer indépendamment.
 3. Depuis le dossier du dépôt, lancer `Setup.cmd`.
 4. Accepter l'élévation UAC.
-5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances.
+5. Le programme vérifie Node.js et résout la commande `npm` telle qu'elle est exposée dans le `PATH` (par exemple `npm.exe` ou `npm.cmd`), puis installe les dépendances avec `npm ci` pour respecter strictement le verrou npm.
 6. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie son SHA-256 à partir des métadonnées de release. Le calcul utilise directement l'API cryptographique .NET pour rester compatible avec Windows PowerShell et PowerShell 7.
 7. L'archive est extraite avec `System.IO.Compression.ZipFile` et sa surcharge historique à deux arguments.
-8. Il demande l'identifiant du nouveau tunnel, puis saisit la clé runtime sans afficher aucun caractère (ni lettre, ni astérisque).
-9. La clé est chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`) sans dépendre des cmdlets du module `Microsoft.PowerShell.Security`. Le fichier local contient uniquement les octets protégés encodés en Base64.
+8. Il demande l'identifiant du nouveau tunnel et la clé runtime avec un masquage par astérisques (`*`). Le retour arrière efface aussi le dernier astérisque ; aucune valeur n'est affichée en clair.
+9. La clé est conservée temporairement en `SecureString`, puis chiffrée avec l'API DPAPI .NET (`ProtectedData`, portée `CurrentUser`) sans dépendre des cmdlets du module `Microsoft.PowerShell.Security`. Le fichier local contient uniquement les octets protégés encodés en Base64.
 10. Les chemins de Node.js et du serveur MCP sont convertis en séparateurs `/` avant de construire la commande stdio citée, afin que l'analyse de commande du client ne traite pas les antislashs Windows comme des caractères d'échappement.
-11. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`.
+11. Le profil `powershell-recovery` est créé puis contrôlé avec `tunnel-client doctor`. Les codes de sortie sont vérifiés explicitement ; une erreur interrompt l'installation.
 
 Les scripts PowerShell sont enregistrés en UTF-8 avec BOM et les lanceurs activent la page de codes UTF-8 afin de préserver les accents dans Windows PowerShell et l'invite de commandes.
 
@@ -45,6 +45,7 @@ Double-cliquer sur `Start.cmd`.
 
 Le lanceur :
 - demande l'élévation UAC si nécessaire ;
+- valide le tunnel ID et le profil dans la configuration locale ;
 - déchiffre la clé avec DPAPI dans le contexte du compte Windows courant ;
 - la fournit au processus via `CONTROL_PLANE_API_KEY` ;
 - vérifie le profil ;
@@ -73,7 +74,7 @@ Ce serveur donne un contrôle administrateur complet de la machine. Toute person
 - Accorder Tunnels Read + Use uniquement aux personnes qui doivent réellement administrer ce PC.
 - Ne jamais publier un endpoint HTTP public pour ce serveur.
 - Ne jamais committer la clé runtime, les profils locaux ou les fichiers DPAPI.
-- La clé runtime OpenAI est distincte de toute clé API de modèle. Pendant sa saisie initiale, aucun caractère n'est affiché.
+- La clé runtime OpenAI est distincte de toute clé API de modèle. Pendant sa saisie initiale, seuls des astérisques sont affichés ; la valeur réelle ne l'est jamais.
 
 ## Dépannage
 
@@ -88,9 +89,17 @@ Si le tunnel n'est pas visible dans ChatGPT, vérifier son association à l'espa
 ## Développement
 
 ```powershell
-npm install
+npm ci
 npm test
 npm run check
 ```
 
-La CI exécute les contrôles sur un runner Windows. Le serveur n'est pas déployé par GitHub Actions : il est lancé sur le PC propriétaire.
+La CI Windows vérifie notamment :
+- le masquage des deux saisies, le collage simulé et le retour arrière ;
+- le chiffrement/déchiffrement DPAPI réel sur le runner et le rejet d'un fichier corrompu ;
+- l'intégrité SHA-256 et l'extraction d'une archive ZIP de test ;
+- les arguments réellement reçus par un faux processus `tunnel-client`, y compris les chemins avec espaces ;
+- les erreurs de `init`, `doctor`, `run` et l'absence de l'exécutable ;
+- la négociation MCP stdio, la découverte de l'outil et l'exécution PowerShell réelle.
+
+Les identifiants et clés utilisés dans ces simulations sont fictifs. La CI ne peut pas vérifier l'autorisation d'une vraie clé auprès d'OpenAI ni l'association du tunnel au bon espace de travail. Elle vérifie en revanche le comportement local et la propagation des erreurs. Le serveur n'est pas déployé par GitHub Actions : il est lancé sur le PC propriétaire.
