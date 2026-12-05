@@ -1,13 +1,13 @@
 # Tests et intégration continue
 
-Version : 1.0.8  
-Dernière mise à jour : 2026-12-05 22:54:17 (Europe/Paris)
+Version : 1.0.9  
+Dernière mise à jour : 2026-12-05 23:01:13 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
 ## Vérifications locales pour les contributeurs
 
-Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du candidat minimum 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum peuvent être sélectionnées, mais ne sont pas couvertes par la matrice.
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du candidat minimum 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum restent acceptées avec avertissement si elles ne sont pas couvertes par la matrice. Un test unitaire vérifie que la version stable la plus récente est préférée à une LTS plus ancienne et à une préversion de même version.
 
 Depuis la racine du dépôt :
 
@@ -47,7 +47,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 |---|---|
 | Analyse PowerShell | Analyse syntaxique des quatre scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
-| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration et choix du moteur MCP, compatibilité des anciennes configurations, rejet d'un exécutable absent ou non signé, verrou exclusif et libération, arrêt de l'arbre tunnel-client, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
+| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, configuration et choix du moteur MCP, priorité à la version compatible la plus récente, compatibilité des anciennes configurations, rejet d'un exécutable absent ou non signé, verrou exclusif et libération, arrêt de l'arbre tunnel-client, empreinte SHA-256, archive ZIP, arguments du client de tunnel et propagation de ses codes d'erreur. |
 | Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
