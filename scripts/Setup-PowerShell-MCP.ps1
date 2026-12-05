@@ -121,6 +121,15 @@ function Get-PowerShellMcpVersionStatus {
     }
 }
 
+function Select-PowerShellMcpVersion {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object[]]$Candidates)
+
+    return $Candidates |
+        Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false } |
+        Select-Object -First 1
+}
+
 function Select-PowerShellExecutable {
     [CmdletBinding()]
     param(
@@ -178,9 +187,7 @@ function Select-PowerShellExecutable {
         }
     }
 
-    $existingPowerShell = $validCandidates |
-        Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false } |
-        Select-Object -First 1
+    $existingPowerShell = Select-PowerShellMcpVersion -Candidates $validCandidates
 
     if ($null -ne $existingPowerShell) {
         $existingVersionStatus = $existingPowerShell.VersionStatus
