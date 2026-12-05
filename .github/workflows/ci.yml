@@ -84,7 +84,7 @@ jobs:
             "scripts/PowerShell-MCP-Windows.psm1",
             "test/windows-integration.ps1"
           )
-          $diagnostics = Invoke-ScriptAnalyzer -Path $scriptPaths -Severity Error,Warning
+          $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
           if ($diagnostics) {
             $diagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
             throw "PSScriptAnalyzer a détecté des diagnostics à corriger."
