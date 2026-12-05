@@ -135,15 +135,8 @@ export async function executePowerShell({
     const wrappedScript = [
       "$ErrorActionPreference = 'Stop'",
       "$global:LASTEXITCODE = 0",
-      "try {",
-      "  & {",
       script,
-      "  }",
-      "  if ($null -ne $global:LASTEXITCODE -and $global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }",
-      "} catch {",
-      "  [Console]::Error.WriteLine($_.ToString())",
-      "  exit 1",
-      "}"
+      "if ($global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }"
     ].join("\r\n");
 
     child.stdin.end(
