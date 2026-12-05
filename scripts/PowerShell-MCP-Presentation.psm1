@@ -5,7 +5,7 @@ function Invoke-PowerShellMcpHostSelection {
         [string[]]$ScriptArguments = @()
     )
 
-    $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+    $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) 6>$null
     $currentExecutable = [IO.Path]::GetFullPath((Get-Process -Id $PID).Path)
     $selectedExecutable = [IO.Path]::GetFullPath($selectedExecutable)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -29,7 +29,6 @@ function Invoke-PowerShellMcpHostSelection {
         $startParameters.Verb = "RunAs"
     }
 
-    Write-Host ("Relancement avec " + $selectedExecutable) -ForegroundColor Cyan
     $child = Start-Process @startParameters
     return [int]$child.ExitCode
 }
