@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
 Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 16:14:00 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -30,7 +30,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 3. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser.
 4. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
 5. `Start.cmd` lance le script de démarrage avec élévation.
-6. Le script déchiffre la clé pour le processus `tunnel-client`, qui lance le serveur MCP Node.js en stdio.
+6. Le script déchiffre la clé pour le processus `tunnel-client`, qui lance le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
 7. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
 8. Lorsqu'un outil est appelé, le serveur lance un processus `powershell.exe` enfant. La clé runtime ne doit pas être héritée par ce processus.
 
