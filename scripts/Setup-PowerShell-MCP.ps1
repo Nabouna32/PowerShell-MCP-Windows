@@ -157,8 +157,8 @@ finally {
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
     if ($WaitAtEnd) {
-        Write-Host ""
-        Write-Host "Installation terminee. Appuyez sur une touche pour fermer cette fenetre..."
+        Write-Information -MessageData "" -InformationAction Continue
+        Write-Information -MessageData "Installation terminee. Appuyez sur une touche pour fermer cette fenetre..." -InformationAction Continue
         [void][Console]::ReadKey($true)
     }
 }
