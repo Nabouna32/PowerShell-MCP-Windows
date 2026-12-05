@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.0.5  
-Dernière mise à jour : 2026-12-05 15:15:28 (Europe/Paris)
+Version : 1.0.6  
+Dernière mise à jour : 2026-12-05 15:21:35 (Europe/Paris)
 
 Ce journal recense les changements notables. Il ne remplace pas l'historique Git.
 
@@ -19,7 +19,8 @@ Ce journal recense les changements notables. Il ne remplace pas l'historique Git
 - Tests de non-régression pour les codes de sortie natifs, l'Unicode et les processus enfants.
 
 ### Sécurité et maintenance
-- Ajout de PSScriptAnalyzer 1.25.0 (version épinglée) à la CI Windows ; les diagnostics Error et Warning bloquent la validation, à l'exception de 12 occurrences console existantes autorisées individuellement par fichier et numéro de ligne. Les fichiers PowerShell sont vérifiés en UTF-8 avec BOM.
+- Suppression de toutes les utilisations de `Write-Host` dans les lanceurs ; les messages interactifs passent par le flux Information PowerShell.
+- PSScriptAnalyzer 1.25.0 (version épinglée) bloque désormais tous les diagnostics Error et Warning sans exception. Les fichiers PowerShell sont vérifiés en UTF-8 avec BOM.
 - Ajout de CodeQL pour l'analyse JavaScript/TypeScript.
 - Ajout de Dependency Review sur les demandes de fusion.
 - Passage de Dependabot à une vérification quotidienne à 03:00 (Europe/Paris) pour npm et GitHub Actions, incluant les mises à jour majeures.

@@ -20,7 +20,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit $elevatedProcess.ExitCode
 }
 
-Write-Host "=== Installation PowerShell MCP Windows ===" -ForegroundColor Cyan
+Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
 $nodeCommand = Get-Command "node.exe" -ErrorAction Stop
 $npmCommand = Get-Command "npm" -ErrorAction Stop
@@ -140,11 +140,11 @@ try {
         throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
     }
 
-    Write-Host ""
-    Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
-    Write-Host "Profil : $profileName"
-    Write-Host "Tunnel : $tunnelId"
-    Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque."
+    Write-Information -MessageData "" -InformationAction Continue
+    Write-Information -MessageData "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -InformationAction Continue
+    Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
+    Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
+    Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque." -InformationAction Continue
 }
 finally {
     $secureKey.Dispose()
