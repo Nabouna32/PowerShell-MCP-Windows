@@ -26,14 +26,15 @@ test("propage le code de sortie d'une commande native Windows", async () => {
   assert.equal(result.timedOut, false);
 });
 
-test("préserve les caractères Unicode dans la sortie", async () => {
+test("préserve les caractères Unicode sur une sortie découpée en plusieurs blocs", async () => {
+  const expected = "漢".repeat(40000);
   const result = await executePowerShell({
-    script: "[Console]::Write('accent-é-漢字-🙂')",
+    script: "[Console]::Write(('漢' * 40000))",
     timeoutSeconds: 10
   });
 
   assert.equal(result.exitCode, 0);
-  assert.match(result.stdout, /accent-é-漢字-🙂/);
+  assert.equal(result.stdout, expected);
 });
 
 test("respecte le délai maximal demandé", async () => {

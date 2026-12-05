@@ -104,6 +104,7 @@ export async function executePowerShell({
       void requestTermination();
     }, timeoutSeconds * 1000);
 
+    child.once("exit", () => clearTimeout(timeout));
     child.once("error", (error) => {
       clearTimeout(timeout);
       reject(new Error("Impossible de démarrer PowerShell : " + error.message));
