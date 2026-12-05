@@ -182,7 +182,7 @@ function Stop-PowerShellMcpProcessTree {
     }
 
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
-    $startInfo.FileName = Join-Path $env:SystemRoot "System32\\taskkill.exe"
+    $startInfo.FileName = Join-Path $env:SystemRoot "System32\taskkill.exe"
     $startInfo.Arguments = "/PID $ProcessId /T /F"
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
