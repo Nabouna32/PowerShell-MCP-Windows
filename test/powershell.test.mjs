@@ -170,7 +170,7 @@ test("arrête les processus descendants imbriqués après un timeout", async () 
   ].join("\r\n");
   const encodedGrandchildScript = Buffer.from(grandchildScript, "utf16le").toString("base64");
   const childScript = [
-    "$grandchild = Start-Process -FilePath $powerShellExecutableLiteral -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedGrandchildScript + "') -PassThru -WindowStyle Hidden",
+    "$grandchild = Start-Process -FilePath " + powerShellExecutableLiteral + " -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedGrandchildScript + "') -PassThru -WindowStyle Hidden",
     "[IO.File]::WriteAllText('" + childPidPath + "', [string]$PID)",
     "Start-Sleep -Seconds 30"
   ].join("\r\n");
@@ -182,7 +182,7 @@ test("arrête les processus descendants imbriqués après un timeout", async () 
     const resultPromise = executePowerShell({
       script: [
         "[IO.File]::WriteAllText('" + parentPidPath + "', [string]$PID)",
-        "Start-Process -FilePath $powerShellExecutableLiteral -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedChildScript + "') -WindowStyle Hidden | Out-Null",
+        "Start-Process -FilePath " + powerShellExecutableLiteral + " -ArgumentList @('-NoProfile', '-EncodedCommand', '" + encodedChildScript + "') -WindowStyle Hidden | Out-Null",
         "Start-Sleep -Seconds 30"
       ].join("\r\n"),
       timeoutSeconds: 3
