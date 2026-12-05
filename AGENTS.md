@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 14:36:40 (Europe/Paris)
+Version : 1.0.2  
+Dernière mise à jour : 2026-12-05 14:49:38 (Europe/Paris)
 
 ## Objectif
 
@@ -50,5 +50,7 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
 - CodeQL analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine.
-- Dependabot vérifie chaque semaine les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
+- Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et GitHub Actions, y compris les mises à jour majeures ; la CI doit valider chaque mise à jour avant intégration.
+- Les mises à jour Dependabot ne sont pas fusionnées automatiquement.
+- La protection de `main` doit imposer une PR et les contrôles requis « Vérifications Windows » et « Analyse JavaScript et TypeScript » avant fusion. Les règles de protection sont configurées dans les paramètres GitHub du dépôt.
 - Documenter les changements durables dans le même changement que le code.
