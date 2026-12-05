@@ -1,7 +1,7 @@
 # Installation et démarrage
 
 Version : 1.0.1  
-Dernière mise à jour : 2026-12-05 16:14:00 (Europe/Paris)
+Dernière mise à jour : 2026-12-05 16:14:37 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -16,11 +16,22 @@ Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../R
 
 Le tunnel doit être distinct de celui de Nabouna-MCP ou de tout autre serveur. Cette séparation permet de redémarrer ou d'arrêter chaque serveur indépendamment.
 
-Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) et le [guide des permissions OpenAI](https://github.com/openai/tunnel-client/blob/master/docs/permissions.md). Les permissions Platform et l'autorisation du workspace ChatGPT sont deux contrôles distincts : le tunnel doit être associé au workspace qui doit le proposer.
+Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), le [guide des permissions OpenAI](https://github.com/openai/tunnel-client/blob/master/docs/permissions.md) et le [dépôt du client officiel](https://github.com/openai/tunnel-client). Les permissions Platform et l'autorisation du workspace ChatGPT sont deux contrôles distincts : le tunnel doit être associé au workspace qui doit le proposer.
+
+## Réseau nécessaire
+
+- Pendant l'installation : accès HTTPS sortant à GitHub (API et releases) et au registre npm.
+- Pendant l'exécution : accès HTTPS sortant à `api.openai.com:443`.
+- Aucun port entrant ne doit être ouvert sur le PC.
 
 ## Installation initiale
 
-1. Clonez le dépôt dans un dossier local, par exemple `C:\dev\projects\PowerShell-MCP-Windows`.
+1. Clonez le dépôt dans un dossier local :
+
+```powershell
+git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
+Set-Location PowerShell-MCP-Windows
+```
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel : [Paramètres des tunnels](https://platform.openai.com/settings/organization/tunnels). Associez-le aussi à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
