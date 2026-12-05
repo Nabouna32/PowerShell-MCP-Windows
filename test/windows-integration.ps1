@@ -66,10 +66,38 @@ try {
     Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
     $encryptedContent = [IO.File]::ReadAllText($secretPath)
     Assert-True (-not $encryptedContent.Contains($runtimeText)) "Le fichier DPAPI contient la clé en clair."
-    Assert-True ((Unprotect-LocalSecret -Path $secretPath) -ceq $runtimeText) "L'aller-retour DPAPI a échoué."
+    Assert-True ((Unprotect-LocalSecret -Path $secretPath) -ceq $runtimeText) "Le test DPAPI aller-retour a échoué."
+    [IO.File]::WriteAllText($secretPath, "invalid-base64")
+    $corruptSecretRejected = $false
+    try { Unprotect-LocalSecret -Path $secretPath | Out-Null }
+    catch { $corruptSecretRejected = $true }
+    Assert-True $corruptSecretRejected "Un fichier DPAPI corrompu a été accepté."
+
+    # Hash verification and ZIP extraction use the same .NET APIs as the installer.
+    $archiveSource = Join-Path $temporaryRoot "archive-source"
+    [void](New-Item -ItemType Directory -Path $archiveSource)
+    $fixturePath = Join-Path $archiveSource "fixture.txt"
+    [IO.File]::WriteAllText($fixturePath, "archive-integrity-fixture")
+    $fixtureDigest = Get-FileSha256 -Path $fixturePath
+    Assert-True ((Assert-FileSha256 -Path $fixturePath -ExpectedDigest ("sha256:" + $fixtureDigest)) -eq $fixtureDigest) "La vérification SHA-256 valide a échoué."
+    $badDigestRejected = $false
+    try { Assert-FileSha256 -Path $fixturePath -ExpectedDigest ("sha256:" + ("0" * 64)) | Out-Null }
+    catch { $badDigestRejected = $true }
+    Assert-True $badDigestRejected "Une archive avec une empreinte incorrecte a été acceptée."
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archivePath = Join-Path $temporaryRoot "fixture.zip"
+    $extractPath = Join-Path $temporaryRoot "extracted"
+    [IO.Compression.ZipFile]::CreateFromDirectory($archiveSource, $archivePath)
+    [IO.Compression.ZipFile]::ExtractToDirectory($archivePath, $extractPath)
+    Assert-True ([IO.File]::ReadAllText((Join-Path $extractPath "fixture.txt")) -eq "archive-integrity-fixture") "L'extraction ZIP de test a altéré le contenu."
 
     # Configuration parsing rejects missing and malformed values.
     $configPath = Join-Path $temporaryRoot "config.json"
+    $missingConfigurationRejected = $false
+    try { Read-TunnelConfiguration -Path $configPath | Out-Null }
+    catch { $missingConfigurationRejected = $true }
+    Assert-True $missingConfigurationRejected "Une configuration absente a été acceptée."
     '{"tunnelId":"tunnel_test_123","profile":"powershell-recovery"}' | Set-Content -LiteralPath $configPath -Encoding UTF8
     $configuration = Read-TunnelConfiguration -Path $configPath
     Assert-True ($configuration.tunnelId -eq "tunnel_test_123") "L'identifiant configuré n'a pas été conservé."
@@ -112,12 +140,19 @@ try {
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
 
     # Startup errors must remain visible as non-zero exit codes.
+    $env:FAKE_TUNNEL_EXIT_CODE = "17"
+    $initFailure = Invoke-TunnelClient -CommandPath $nodePath -Arguments @($fakeClientPath, "init", "--force")
+    Assert-True ($initFailure -eq 17) "Le code d'erreur de init a été masqué."
     $env:FAKE_TUNNEL_EXIT_CODE = "23"
     $doctorFailure = Invoke-TunnelClient -CommandPath $nodePath -Arguments @($fakeClientPath, "doctor", "--profile", "powershell-recovery")
     Assert-True ($doctorFailure -eq 23) "Le code d'erreur de doctor a été masqué."
     $env:FAKE_TUNNEL_EXIT_CODE = "31"
     $runFailure = Invoke-TunnelClient -CommandPath $nodePath -Arguments @($fakeClientPath, "run", "--profile", "powershell-recovery")
     Assert-True ($runFailure -eq 31) "Le code d'erreur de run a été masqué."
+    $missingClientRejected = $false
+    try { Invoke-TunnelClient -CommandPath (Join-Path $temporaryRoot "missing-tunnel-client.exe") -Arguments @("doctor") | Out-Null }
+    catch { $missingClientRejected = $true }
+    Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Write-Host "Tests d'intégration Windows : saisie masquée, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
