@@ -1,24 +1,23 @@
 # Contribuer
 
-Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 14:58:59 (Europe/Paris)
+Version : 1.0.3  
+Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
 
 Les contributions sont ouvertes. Toute proposition passe par une demande de fusion (Pull Request) et reste soumise à la revue et à la validation du mainteneur.
 
 ## Avant de commencer
 
-1. Consultez le [README](README.md), les règles du dépôt dans [AGENTS.md](AGENTS.md) et la [politique de sécurité](SECURITY.md).
+1. Consultez le [README](README.md), le [guide d'installation](docs/INSTALLATION.md) et la [politique de sécurité](SECURITY.md).
 2. Pour un changement important, ouvrez d'abord une issue afin de discuter du besoin et de l'approche.
 3. Vérifiez qu'aucune demande de fusion équivalente n'est déjà ouverte.
 
-## Environnement
+## Environnement et vérifications
 
 - Windows 10 ou 11.
 - Node.js 22 ou supérieur.
 - PowerShell 5.1 ou supérieur.
-- Dépendances verrouillées par `package-lock.json`.
 
-Installation et vérifications :
+Depuis la racine du dépôt :
 
 ```powershell
 npm ci
@@ -27,13 +26,13 @@ npm test
 npm audit --audit-level=high
 ```
 
+La CI Windows exécute également les simulations PowerShell et la revue des nouvelles dépendances. Le détail des contrôles et de leur périmètre est décrit dans [Tests et intégration continue](docs/TESTING.md).
+
 ## Dépendances
 
-Dependabot vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub. Les mises à jour majeures, mineures et correctives sont regroupées. Une mise à jour majeure peut demander une adaptation du code et ne doit pas être fusionnée sans revue.
+Toute nouvelle dépendance doit répondre à un besoin réel et être justifiée dans la demande de fusion. Les mises à jour automatisées sont examinées comme les autres changements : une PR Dependabot n'est pas une autorisation de fusion automatique.
 
-La limite est d'une PR ouverte par écosystème ; npm et GitHub Actions sont suivis séparément. Cela peut donc représenter jusqu'à deux PR Dependabot ouvertes simultanément.
-
-Toute nouvelle dépendance doit être justifiée par un besoin réel. La CI exécute Dependency Review sur les PR, `npm audit` et les analyses CodeQL.
+La configuration effective se trouve dans [`.github/dependabot.yml`](.github/dependabot.yml). Les contrôles et leur calendrier sont résumés dans [Maintenance](docs/MAINTENANCE.md).
 
 ## Soumettre une demande de fusion
 
@@ -44,7 +43,7 @@ Toute nouvelle dépendance doit être justifiée par un besoin réel. La CI exé
 - Décrivez les risques de sécurité et les effets sur les privilèges Windows.
 - Ouvrez une PR vers `main` en utilisant le modèle fourni.
 
-La CI Windows doit réussir sur le commit exact de la PR. Le mainteneur effectue la revue et décide de l'intégration. Une PR ouverte ne signifie pas qu'un changement est accepté.
+La CI Windows et l'analyse CodeQL doivent réussir sur le commit exact de la PR. Le mainteneur effectue la revue et décide de l'intégration. Une PR ouverte ne signifie pas qu'un changement est accepté.
 
 ## Règles de contribution
 
