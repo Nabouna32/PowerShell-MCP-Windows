@@ -50,6 +50,7 @@ Les données locales sont stockées dans :
 %LOCALAPPDATA%\PowerShell-MCP-Windows\
 ├── bin\tunnel-client.exe
 ├── config.json
+├── runtime.lock
 └── secrets\control-plane-api-key.dpapi
 ```
 
@@ -73,8 +74,9 @@ Si le tunnel n'est pas visible dans le client MCP :
 
 - vérifiez que le tunnel créé est bien celui configuré dans ce serveur ;
 - vérifiez que le tunnel est associé à l'espace de travail ChatGPT cible, et pas seulement à l'organisation Platform ;\n- vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime dispose de Tunnels Read + Use ;
-- vérifiez les droits Tunnels Read + Use de la clé runtime ;
 - vérifiez que la fenêtre `Start.cmd` est toujours ouverte.
+
+Si le verrou exclusif ne peut pas être acquis, fermez toute fenêtre `Setup.cmd` ou `Start.cmd` encore active sous ce compte Windows, puis réessayez. Ne supprimez pas le fichier `runtime.lock` pendant qu'un processus peut encore le détenir.
 
 Si la clé DPAPI ne peut plus être déchiffrée, relancez `Setup.cmd` pour enregistrer une nouvelle clé runtime autorisée et recréer la configuration ; ne tentez pas de modifier le fichier chiffré manuellement.
 
