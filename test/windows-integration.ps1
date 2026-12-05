@@ -90,7 +90,7 @@ try {
     $env:FAKE_TUNNEL_EXIT_CODE = "0"
 
     $mcpCommand = Get-McpCommandLine -NodePath "C:\Program Files\Node\node.exe" -ServerPath "C:\Users\Test User\PowerShell MCP\src\server.mjs"
-    Assert-True ($mcpCommand -eq '"/C:/Program Files/Node/node.exe" "/C:/Users/Test User/PowerShell MCP/src/server.mjs"') "La commande stdio ne normalise pas correctement les chemins avec espaces."
+    Assert-True ($mcpCommand -eq '"C:/Program Files/Node/node.exe" "C:/Users/Test User/PowerShell MCP/src/server.mjs"') "La commande stdio ne normalise pas correctement les chemins avec espaces."
     $initArguments = @(
         $fakeClientPath, "init", "--sample", "sample_mcp_stdio_local",
         "--profile", "powershell-recovery", "--tunnel-id", $env:CONTROL_PLANE_TUNNEL_ID,
@@ -106,7 +106,7 @@ try {
     $records = @(Get-Content -LiteralPath $logPath | ForEach-Object { ConvertFrom-Json $_ })
     Assert-True ($records.Count -eq 3) "Le faux client n'a pas reçu les trois commandes attendues."
     Assert-True ($records[0].args[0] -eq "init") "Le premier argument réellement reçu n'est pas init."
-    Assert-True ($records[0].args[($records[0].args.IndexOf("--mcp-command") + 1)] -eq $mcpCommand) "La commande MCP a été altérée entre PowerShell et le processus enfant."
+    Assert-True ($records[0].args[([Array]::IndexOf($records[0].args, "--mcp-command") + 1)] -eq $mcpCommand) "La commande MCP a été altérée entre PowerShell et le processus enfant."
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
