@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Aide et dépannage
+    url: https://github.com/Nabouna32/PowerShell-MCP-Windows/blob/main/SUPPORT.md
+    about: Consultez les instructions d'aide avant de signaler un problème.
+  - name: Signaler une vulnérabilité
+    url: https://github.com/Nabouna32/PowerShell-MCP-Windows/security
+    about: Ne publiez pas de détails de sécurité dans une issue publique.
