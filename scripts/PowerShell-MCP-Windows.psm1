@@ -165,6 +165,7 @@ function Get-PowerShellMcpVersionStatus {
         Version = $normalizedOutput.Substring("PowerShell ".Length)
         CoreVersion = $version
         IsPrerelease = -not [string]::IsNullOrWhiteSpace($Matches.prerelease)
+        IsTested = $normalizedOutput -in @("PowerShell 7.0.0", "PowerShell 7.6.6", "PowerShell 7.7.0")
     }
 }
 
@@ -226,14 +227,24 @@ function Get-PowerShellMcpCandidatePaths {
 
 function Resolve-PowerShellMcpExecutable {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][psobject]$Configuration)
+    param(
+        [Parameter(Mandatory)][psobject]$Configuration,
+        [string[]]$CandidatePaths
+    )
 
     if ($null -eq $Configuration) {
         throw "La configuration du tunnel est absente."
     }
 
     $validCandidates = @()
-    foreach ($candidatePath in (Get-PowerShellMcpCandidatePaths)) {
+    if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
+        $detectedCandidatePaths = $CandidatePaths
+    }
+    else {
+        $detectedCandidatePaths = Get-PowerShellMcpCandidatePaths
+    }
+
+    foreach ($candidatePath in $detectedCandidatePaths) {
         if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
             continue
         }
@@ -281,7 +292,7 @@ function Resolve-PowerShellMcpExecutable {
     $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
     $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
-    if ($LASTEXITCODE -ne 0 -or $legacyVersion -ne "5.1.19041.5608" -and $legacyVersion -notmatch "^5\\.1\\.") {
+    if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\\.1\\.") {
         throw "Aucun PowerShell 7 compatible n'a été détecté et Windows PowerShell 5.1 n'a pas pu être validé."
     }
 
