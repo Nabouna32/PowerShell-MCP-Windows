@@ -1,4 +1,4 @@
-function Invoke-PowerShellMcpHostSelection {
+﻿function Invoke-PowerShellMcpHostSelection {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ScriptPath,
