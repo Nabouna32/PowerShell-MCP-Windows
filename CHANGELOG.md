@@ -1,13 +1,19 @@
 # Journal des modifications
 
+## 0.1.14 — 2026-12-05
+
+- Fait exécuter Setup et Start avec la version PowerShell compatible la plus récente déjà installée ; Windows PowerShell 5.1 ne sert que d'amorçage ou de moteur de compatibilité.
+- Ajoute des journaux colorés avec heure locale, niveaux, composants et durées, tout en réservant stdout au protocole MCP.
+- Ajoute des contrôles CI sur le nouveau module de présentation et l'expurgation des secrets dans les journaux.
+
 ## 0.1.13 — 2026-12-05
 
 - Corrige l'arrêt prématuré de Setup en utilisant `npm.cmd` plutôt que `npm.ps1`.
 - Permet de relancer Setup pour reconfigurer le tunnel et remplacer la clé runtime.
 - Détecte le moteur PowerShell à chaque démarrage, préversions comprises, sans installer de runtime privé.
 
-Version : 1.1.12  
-Dernière mise à jour : 2026-12-05 23:33:21 (Europe/Paris)
+Version : 1.1.13  
+Dernière mise à jour : 2026-12-05 23:53:06 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
