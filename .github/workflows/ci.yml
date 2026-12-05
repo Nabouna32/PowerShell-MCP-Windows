@@ -85,9 +85,16 @@ jobs:
             "test/windows-integration.ps1"
           )
           $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
-          if ($diagnostics) {
-            $diagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
-            throw "PSScriptAnalyzer a détecté des diagnostics à corriger."
+          # Write-Host est volontaire dans les lanceurs interactifs : les messages doivent rester visibles dans la console sans polluer le flux de sortie PowerShell.
+          $intentionalDiagnostics = @($diagnostics | Where-Object { $_.RuleName -eq "PSAvoidUsingWriteHost" })
+          $blockingDiagnostics = @($diagnostics | Where-Object { $_.RuleName -ne "PSAvoidUsingWriteHost" })
+          if ($intentionalDiagnostics.Count -gt 0) {
+            Write-Output "Diagnostics PSAvoidUsingWriteHost non bloquants : usage console interactif documenté."
+            $intentionalDiagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
+          }
+          if ($blockingDiagnostics.Count -gt 0) {
+            $blockingDiagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
+            throw "PSScriptAnalyzer a détecté des diagnostics non justifiés à corriger."
           }
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell
