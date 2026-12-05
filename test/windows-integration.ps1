@@ -47,9 +47,12 @@ try {
     # The runtime key uses the same visible mask but is returned as a SecureString.
     $runtimeText = "runtime-secret"
     $runtimeKeys = @()
-    foreach ($character in $runtimeText.ToCharArray()) {
+    foreach ($character in $runtimeText.Substring(0, $runtimeText.Length - 1).ToCharArray()) {
         $runtimeKeys += (New-KeyInfo ([ConsoleKey]::A) $character)
     }
+    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::X) 'x')
+    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::Backspace))
+    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::T) $runtimeText[$runtimeText.Length - 1])
     $runtimeKeys += (New-KeyInfo ([ConsoleKey]::Enter))
     $runtimeState = [pscustomobject]@{ Keys = $runtimeKeys; Index = 0 }
     $runtimeOutput = [Text.StringBuilder]::new()
@@ -59,6 +62,7 @@ try {
     Assert-True ($secureKey -is [Security.SecureString]) "La clé runtime n'est pas conservée en SecureString."
     Assert-True ((Convert-SecureStringToPlainText $secureKey) -ceq $runtimeText) "La saisie runtime a altéré la clé."
     Assert-True ($runtimeOutput.ToString().Contains("*")) "La clé runtime n'a pas affiché d'astérisques."
+    Assert-True ($runtimeOutput.ToString().Contains("`b `b")) "Le retour arrière de la clé runtime n'a pas effacé le masque visuel."
     Assert-True (-not $runtimeOutput.ToString().Contains($runtimeText)) "La clé runtime a été affichée en clair."
 
     # DPAPI is exercised for real on the Windows runner.
