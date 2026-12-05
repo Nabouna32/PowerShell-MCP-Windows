@@ -19,6 +19,8 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit $elevatedProcess.ExitCode
 }
 
+$runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
+try {
 if (-not (Test-Path -LiteralPath $binaryPath -PathType Leaf)) {
     throw "tunnel-client est absent. Lancer Setup.cmd une première fois."
 }
@@ -60,4 +62,8 @@ try {
 }
 finally {
     Pop-Location
+}
+}
+finally {
+    Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
 }
