@@ -19,7 +19,7 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 - Vérification automatisée sous Node.js 22 et 24.
 - Annulation des exécutions CI/CodeQL obsolètes pour une même branche.
 - Épinglage des actions GitHub par SHA de commit complet et désactivation de la persistance du jeton checkout.
-- Vérification syntaxique JavaScript récursive, sans liste de fichiers à maintenir manuellement.
+- Vérification syntaxique récursive des fichiers `.js` et `.mjs`, sans liste de fichiers à maintenir manuellement.
 - Documentation des commandes locales PSScriptAnalyzer pour les contributeurs PowerShell.
 
 ## [0.1.8] - 2026-12-05
