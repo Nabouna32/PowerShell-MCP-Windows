@@ -241,6 +241,11 @@ try {
     Assert-True ($actualMcpCommand -ceq $mcpCommand) ("Commande MCP altérée. Attendu: " + $mcpCommand + " ; reçu: " + $actualMcpCommand + " ; arguments: " + (ConvertTo-Json -InputObject $records[0].args -Compress))
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
+    $env:FAKE_TUNNEL_EMIT_LOGS = "1"
+    $presentedExitCode = Invoke-TunnelClientWithPresentation -CommandPath $nodePath -Arguments @($fakeClientPath, "run", "--profile", "powershell-recovery") -Component "TUNNEL"
+    Assert-True ($presentedExitCode -eq 0) "Le lanceur avec formatage a altéré le code de sortie."
+    Remove-Item Env:FAKE_TUNNEL_EMIT_LOGS -ErrorAction Stop
+
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
 
     $env:FAKE_TUNNEL_EXIT_CODE = "17"
@@ -257,10 +262,14 @@ try {
     catch { $missingClientRejected = $true }
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
-    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
+    $formattedLog = Write-PowerShellMcpLogLine -Line '{"timestamp":"2026-12-05T12:34:56Z","level":"WARN","component":"TEST","message":"Avertissement token=secret-value","duration":"12 ms"}' -DefaultComponent "TEST"
+    Assert-True ($formattedLog.Component -eq "TEST" -and $formattedLog.Level -eq "WARN" -and $formattedLog.Message.Contains("Avertissement")) "Le formateur n'a pas rendu les champs du journal."
+    Assert-True (-not $formattedLog.Message.Contains("secret-value")) "Le formateur a laissé apparaître une valeur sensible."
+
+    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:FAKE_TUNNEL_EMIT_LOGS, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, terminaison d'arbre, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
 }
 finally {
-    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
+    Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:FAKE_TUNNEL_EMIT_LOGS, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue
 }

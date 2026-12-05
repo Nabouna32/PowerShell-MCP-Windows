@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.13  
-Dernière mise à jour : 2026-12-05 23:29:43 (Europe/Paris)
+Version : 0.1.14  
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -15,18 +15,18 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Fonctionnalités
 
 - Installation et démarrage guidés avec `Setup.cmd` et `Start.cmd`.
-- Détection du moteur MCP à chaque démarrage : la version PowerShell 7 signée par Microsoft la plus récente est utilisée, préversion comprise ; Windows PowerShell 5.1 reste utilisé si aucun PowerShell 7 compatible n'est détecté.
+- L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
-- Outil MCP `powershell_execute` pour exécuter des scripts PowerShell.
+- Journaux colorés avec heure locale, niveau, composant et durée des appels MCP ; les diagnostics restent séparés du flux stdio.
 - Délai d'exécution configurable et sortie limitée à 4 Mio par appel.
 - Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
 
 ## Prérequis
 
 - Windows 10 ou 11.
-- Windows PowerShell 5.1 pour l'installation et le démarrage ; PowerShell 7 est facultatif. Toute version PowerShell 7 ou ultérieure signée par Microsoft, préversion comprise, est acceptée. Le moteur le plus récent est redétecté à chaque démarrage ; si aucun PowerShell 7 compatible n'est présent, Windows PowerShell 5.1 est utilisé.
+- Windows PowerShell 5.1 est le moteur de compatibilité fourni par Windows. Si PowerShell 7 est installé, Setup et Start sélectionnent automatiquement la version signée Microsoft la plus récente compatible ; aucune version PowerShell n'est téléchargée.
 - Node.js 22 ou supérieur et npm dans le `PATH`.
 - Un tunnel OpenAI dédié et une clé runtime autorisée à l'utiliser.
 - Un compte Windows autorisé à effectuer l'élévation UAC.
@@ -41,7 +41,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
    ```
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
-4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. Setup installe les dépendances avec `npm.cmd`, détecte le moteur PowerShell le plus récent pour information, puis demande l'identifiant du tunnel et la clé runtime masquée. Il peut être relancé pour reconfigurer le tunnel ou remplacer la clé. Le moteur est redétecté à chaque démarrage.
+4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. Setup démarre avec le moteur PowerShell le plus récent détecté, installe les dépendances avec `npm.cmd`, puis demande l'identifiant du tunnel et la clé runtime masquée. Il peut être relancé pour reconfigurer le tunnel ou remplacer la clé. Le moteur est redétecté à chaque démarrage.
 5. Une fois l'installation terminée, lancer `Start.cmd` et garder la fenêtre ouverte.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).

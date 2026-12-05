@@ -1,15 +1,15 @@
 # Installation et démarrage
 
-Version : 1.0.8  
-Dernière mise à jour : 2026-12-05 23:30:15 (Europe/Paris)
+Version : 1.0.9  
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
 ## Prérequis
 
 - Windows 10 ou 11, x64 ou ARM64.
-- Windows PowerShell 5.1, inclus dans Windows 10/11, pour Setup, l'élévation UAC et Start.
-- PowerShell 7 est facultatif. Toute version PowerShell 7 ou ultérieure signée par Microsoft et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
+- Windows PowerShell 5.1, inclus dans Windows 10/11, comme moteur de compatibilité si aucun PowerShell 7 compatible n'est installé.
+- PowerShell 7 est automatiquement préféré lorsqu'il est disponible. Toute version PowerShell 7 ou ultérieure signée par Microsoft et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
 - Node.js 22 ou supérieur ; `node.exe` et `npm` doivent être accessibles dans le `PATH`.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
@@ -38,7 +38,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
 5. Acceptez l'élévation UAC. L'installation s'exécute dans la fenêtre PowerShell élevée ; cette fenêtre reste ouverte à la fin et attend une touche. Le lanceur transmet ensuite son code de sortie.
 6. Le programme vérifie Node.js, puis installe les dépendances verrouillées en appelant directement `npm.cmd ci`. Il n'exécute jamais le wrapper `npm.ps1`, qui peut terminer le processus PowerShell appelant.
-7. Setup vérifie les installations PowerShell 7 accessibles dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre. Il vérifie la signature Microsoft et la version, puis affiche le moteur qui sera retenu au prochain démarrage. Il ne télécharge et n'installe aucune version PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste le moteur utilisé.
+7. Le lanceur d'amorçage détecte les installations PowerShell 7 accessibles dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre. Il vérifie la signature Microsoft et la version, puis relance immédiatement Setup avec le moteur compatible le plus récent. La fenêtre de travail et l'affichage utilisent donc ce même moteur. Il ne télécharge et n'installe aucune version PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste le moteur utilisé.
 8. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
 9. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
 10. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant. Le fichier `config.json` contient uniquement le tunnel, le profil et la date de mise à jour ; il ne fige pas le moteur PowerShell.
@@ -49,11 +49,10 @@ En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la
 
 ## Moteur PowerShell utilisé
 
-- Setup et Start continuent d'utiliser Windows PowerShell 5.1 uniquement pour l'amorçage, l'élévation UAC et la gestion du tunnel.
-- À chaque démarrage, Start redétecte les installations PowerShell 7 accessibles, vérifie leur signature Microsoft et leur version, puis transmet au serveur Node.js le chemin de la plus récente. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 est utilisé.
+- Setup et Start commencent par un très court amorçage compatible Windows PowerShell 5.1, puis se relancent automatiquement avec le moteur PowerShell compatible le plus récent. L'élévation UAC est effectuée avec ce moteur sélectionné.
+- Les commandes exécutées par `powershell_execute` utilisent le même moteur détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 est utilisé.
 - La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions 7.0.0, 7.6.6 et 7.7.0 ont été testées historiquement ; la matrice actuelle ne les épingle plus individuellement.
 - Le champ `powerShellExecutable` des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage ; une mise à jour, une installation ou une désinstallation de PowerShell est donc prise en compte sans relancer Setup.
-- Le choix PowerShell 7 est facultatif et aucune version PowerShell n'est téléchargée par Setup. Si plusieurs installations sont détectées, la version compatible la plus récente est utilisée, préversion comprise. Une stable est préférée à une préversion portant le même numéro de version.
 ## Démarrage
 
 1. Double-cliquez sur `Start.cmd`.
@@ -87,7 +86,7 @@ La clé runtime est toujours demandée dans l'invite masquée. Ne la placez pas 
 
 ## Vérification et dépannage
 
-Le lanceur affiche les diagnostics de `tunnel-client`. Pour demander un diagnostic détaillé :
+Le lanceur affiche les diagnostics de `tunnel-client` sous forme structurée et colorée : heure locale, niveau, composant, message et durée lorsqu'elle est disponible. Pour demander un diagnostic détaillé :
 
 ```powershell
 & "$env:LOCALAPPDATA\PowerShell-MCP-Windows\bin\tunnel-client.exe" doctor --profile powershell-recovery --explain

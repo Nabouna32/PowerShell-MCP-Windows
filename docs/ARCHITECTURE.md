@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.0.7  
-Dernière mise à jour : 2026-12-05 23:30:15 (Europe/Paris)
+Version : 1.0.8  
+Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -25,23 +25,27 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 ## Cycle de vie
 
-1. `Setup.cmd` lance le script d'installation sous Windows PowerShell 5.1 et demande l'élévation UAC.
+1. `Setup.cmd` lance un amorçage compatible Windows PowerShell 5.1 ; le script détecte le moteur le plus récent, puis relance Setup avec ce moteur et demande l'élévation UAC.
 2. Le script installe les dépendances avec `npm.cmd` (jamais `npm.ps1`), détecte les installations PowerShell 7 dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre, puis vérifie leur signature Microsoft et leur version. Il ne télécharge pas PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste utilisé. Toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0 reste acceptée, préversion comprise et même hors matrice CI.
 3. Le script télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
 4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. `config.json` ne contient pas de chemin de moteur PowerShell.
 5. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
-6. `Start.cmd` lance le script de démarrage sous Windows PowerShell 5.1 avec élévation.
+6. `Start.cmd` utilise le même amorçage court, puis relance Start avec le moteur PowerShell compatible le plus récent avant l'élévation UAC.
 7. Le script déchiffre la clé pour le processus `tunnel-client`, redétecte le moteur PowerShell compatible le plus récent et définit `POWERSHELL_MCP_EXECUTABLE`. Les préversions sont acceptées et comparées à leur version complète ; une stable est préférée à une préversion de même numéro. Le client lance ensuite le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
 8. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
 9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par `POWERSHELL_MCP_EXECUTABLE`. La clé runtime ne doit pas être héritée par ce processus.
 
 ## Moteur PowerShell
 
-Windows PowerShell 5.1 reste le moteur historique et est utilisé si aucune installation PowerShell 7 compatible n'est détectée. Toute version PowerShell 7 ou ultérieure signée par Microsoft et au moins égale à 7.0.0 est acceptée, préversion comprise. Les versions hors matrice CI ne sont pas garanties.
+Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 compatible n'est détectée. Si PowerShell 7 est présent, Setup et Start s'exécutent avec la version signée Microsoft la plus récente compatible. Toute version PowerShell 7 ou ultérieure signée par Microsoft et au moins égale à 7.0.0 est acceptée, préversion comprise. Les versions hors matrice CI ne sont pas garanties.
 
 Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
 
-Les versions 7 téléchargées par Setup sont extraites dans le dossier local du projet et ne modifient pas les installations MSI, Microsoft Update ou winget. Les installations existantes sont examinées depuis leur chemin d'origine ; parmi elles, la plus récente qui respecte le minimum et la signature Microsoft est présélectionnée. Setup n'installe pas une version épinglée plus ancienne lorsqu'une version supérieure est déjà détectée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
+Setup ne télécharge ni n'installe PowerShell. Les installations existantes sont examinées depuis leur chemin d'origine ; la plus récente qui respecte le minimum et la signature Microsoft est sélectionnée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
+
+## Présentation et journaux
+
+Les sorties du client tunnel sont capturées séparément, puis rendues avec l'heure locale `HH:mm:ss`, un niveau coloré (INFO, WARN, ERROR, DEBUG), un composant et les détails utiles. Le serveur Node.js émet ses événements structurés sur `stderr`. Le flux `stdout` reste exclusivement réservé au protocole MCP stdio. Les messages sont expurgés des valeurs de secrets reconnues avant affichage.
 
 ## Verrouillage local
 
