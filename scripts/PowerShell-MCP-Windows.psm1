@@ -1,4 +1,4 @@
-function Read-MaskedInput {
+﻿function Read-MaskedInput {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Prompt,

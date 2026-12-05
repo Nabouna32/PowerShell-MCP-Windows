@@ -61,11 +61,9 @@ jobs:
               $parseErrors | Format-List
               throw "Erreur de syntaxe PowerShell dans $scriptPath"
             }
-            if ($scriptPath -like "scripts/*.ps1") {
-              $scriptBytes = [IO.File]::ReadAllBytes((Join-Path $PWD $scriptPath))
-              if ($scriptBytes.Length -lt 3 -or $scriptBytes[0] -ne 0xEF -or $scriptBytes[1] -ne 0xBB -or $scriptBytes[2] -ne 0xBF) {
-                throw "Le script $scriptPath doit être encodé en UTF-8 avec BOM."
-              }
+            $scriptBytes = [IO.File]::ReadAllBytes((Join-Path $PWD $scriptPath))
+            if ($scriptBytes.Length -lt 3 -or $scriptBytes[0] -ne 0xEF -or $scriptBytes[1] -ne 0xBB -or $scriptBytes[2] -ne 0xBF) {
+              throw "Le fichier PowerShell $scriptPath doit être encodé en UTF-8 avec BOM."
             }
           }
       - name: Analyser statiquement les scripts PowerShell
@@ -85,11 +83,21 @@ jobs:
             "test/windows-integration.ps1"
           )
           $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
-          # Write-Host est volontaire dans les lanceurs interactifs : les messages doivent rester visibles dans la console sans polluer le flux de sortie PowerShell.
-          $intentionalDiagnostics = @($diagnostics | Where-Object { $_.RuleName -eq "PSAvoidUsingWriteHost" })
-          $blockingDiagnostics = @($diagnostics | Where-Object { $_.RuleName -ne "PSAvoidUsingWriteHost" })
+          # Seules les utilisations console nécessaires et déjà auditées sont tolérées à leurs lignes précises.
+          # Toute nouvelle occurrence de PSAvoidUsingWriteHost devient bloquante et doit être examinée.
+          $intentionalRuleLocations = @{
+            "Setup-PowerShell-MCP.ps1" = @(23, 143, 144, 145, 146, 147)
+            "Start-PowerShell-MCP.ps1" = @(43, 44, 45, 46, 47)
+            "PowerShell-MCP-Windows.psm1" = @(7)
+          }
+          $intentionalDiagnostics = @($diagnostics | Where-Object {
+            $_.RuleName -eq "PSAvoidUsingWriteHost" -and
+            $intentionalRuleLocations.ContainsKey($_.ScriptName) -and
+            $_.Line -in $intentionalRuleLocations[$_.ScriptName]
+          })
+          $blockingDiagnostics = @($diagnostics | Where-Object { $intentionalDiagnostics -notcontains $_ })
           if ($intentionalDiagnostics.Count -gt 0) {
-            Write-Output "Diagnostics PSAvoidUsingWriteHost non bloquants : usage console interactif documenté."
+            Write-Output "Diagnostics console explicitement autorisés (fichier et ligne vérifiés) :"
             $intentionalDiagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
           }
           if ($blockingDiagnostics.Count -gt 0) {

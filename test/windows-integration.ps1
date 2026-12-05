@@ -6,7 +6,7 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
-function New-KeyInfo {
+function ConvertTo-KeyInfo {
     param([ConsoleKey]$Key, [char]$Character = [char]0)
     return [pscustomobject]@{ Key = $Key; KeyChar = $Character }
 }
@@ -22,17 +22,17 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [g
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
 try {
     $identifierKeys = @(
-        (New-KeyInfo ([ConsoleKey]::T) 't'),
-        (New-KeyInfo ([ConsoleKey]::U) 'u'),
-        (New-KeyInfo ([ConsoleKey]::N) 'n'),
-        (New-KeyInfo ([ConsoleKey]::N) 'n'),
-        (New-KeyInfo ([ConsoleKey]::E) 'e'),
-        (New-KeyInfo ([ConsoleKey]::L) 'l'),
-        (New-KeyInfo ([ConsoleKey]::OemMinus) '_'),
-        (New-KeyInfo ([ConsoleKey]::D1) '1'),
-        (New-KeyInfo ([ConsoleKey]::Backspace)),
-        (New-KeyInfo ([ConsoleKey]::D2) '2'),
-        (New-KeyInfo ([ConsoleKey]::Enter))
+        (ConvertTo-KeyInfo ([ConsoleKey]::T) 't'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::U) 'u'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::N) 'n'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::N) 'n'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::E) 'e'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::L) 'l'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::OemMinus) '_'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::D1) '1'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::Backspace)),
+        (ConvertTo-KeyInfo ([ConsoleKey]::D2) '2'),
+        (ConvertTo-KeyInfo ([ConsoleKey]::Enter))
     )
     $identifierState = [pscustomobject]@{ Keys = $identifierKeys; Index = 0 }
     $identifierOutput = [Text.StringBuilder]::new()
@@ -46,12 +46,12 @@ try {
     $runtimeText = "runtime-secret"
     $runtimeKeys = @()
     foreach ($character in $runtimeText.Substring(0, $runtimeText.Length - 1).ToCharArray()) {
-        $runtimeKeys += (New-KeyInfo ([ConsoleKey]::A) $character)
+        $runtimeKeys += (ConvertTo-KeyInfo ([ConsoleKey]::A) $character)
     }
-    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::X) 'x')
-    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::Backspace))
-    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::T) $runtimeText[$runtimeText.Length - 1])
-    $runtimeKeys += (New-KeyInfo ([ConsoleKey]::Enter))
+    $runtimeKeys += (ConvertTo-KeyInfo ([ConsoleKey]::X) 'x')
+    $runtimeKeys += (ConvertTo-KeyInfo ([ConsoleKey]::Backspace))
+    $runtimeKeys += (ConvertTo-KeyInfo ([ConsoleKey]::T) $runtimeText[$runtimeText.Length - 1])
+    $runtimeKeys += (ConvertTo-KeyInfo ([ConsoleKey]::Enter))
     $runtimeState = [pscustomobject]@{ Keys = $runtimeKeys; Index = 0 }
     $runtimeOutput = [Text.StringBuilder]::new()
     $runtimeReader = { $item = $runtimeState.Keys[$runtimeState.Index]; $runtimeState.Index++; return $item }
@@ -134,7 +134,7 @@ try {
     Assert-True ($records[0].args[0] -eq "init") "Le premier argument réellement reçu n'est pas init."
     $mcpArgumentIndex = [Array]::IndexOf([string[]]$records[0].args, "--mcp-command")
     $actualMcpCommand = [string]$records[0].args[$mcpArgumentIndex + 1]
-    Assert-True ($actualMcpCommand -ceq $mcpCommand) ("Commande MCP altérée. Attendu: " + $mcpCommand + " ; reçu: " + $actualMcpCommand + " ; arguments: " + (ConvertTo-Json -Compress $records[0].args))
+    Assert-True ($actualMcpCommand -ceq $mcpCommand) ("Commande MCP altérée. Attendu: " + $mcpCommand + " ; reçu: " + $actualMcpCommand + " ; arguments: " + (ConvertTo-Json -InputObject $records[0].args -Compress))
     Assert-True ($records[0].args -notcontains $env:CONTROL_PLANE_API_KEY) "La clé runtime a été transmise dans les arguments."
     Assert-True ($records[0].hasRuntimeKey) "La variable runtime de test n'a pas été héritée par le client."
     Assert-True ($records[0].tunnelId -eq "tunnel_test_123") "L'identifiant de tunnel n'a pas été transmis dans l'environnement."
@@ -154,7 +154,7 @@ try {
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
-    Write-Host "Tests d'intégration Windows : saisie masquée, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
+    Write-Output "Tests d'intégration Windows : saisie masquée, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
 }
 finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue

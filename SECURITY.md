@@ -1,7 +1,7 @@
 # Sécurité
 
-Version : 1.0.3  
-Dernière mise à jour : 2026-12-05 15:10:20 (Europe/Paris)
+Version : 1.0.4  
+Dernière mise à jour : 2026-12-05 15:15:28 (Europe/Paris)
 
 ## Périmètre
 
@@ -23,7 +23,7 @@ Le signalement privé dépend des fonctionnalités activées sur le dépôt et p
 - **Dependabot** vérifie chaque jour à 03:00 (Europe/Paris) les dépendances npm et les actions GitHub, y compris les mises à jour majeures.
 - **Dependency Review** examine les nouvelles dépendances introduites par une PR et bloque les vulnérabilités de sévérité élevée ou critique.
 - **npm audit** est exécuté par la CI avec un seuil élevé.
-- **PSScriptAnalyzer 1.25.0** analyse les scripts PowerShell ciblés dans le job Windows ; les diagnostics Error et Warning bloquent la CI, sauf l'avertissement PSAvoidUsingWriteHost explicitement documenté pour les sorties console interactives.
+- **PSScriptAnalyzer 1.25.0** analyse les scripts PowerShell ciblés dans le job Windows ; les diagnostics Error et Warning bloquent la CI, sauf 13 occurrences console existantes autorisées individuellement par fichier et numéro de ligne. Toute nouvelle occurrence devient bloquante.
 
 Ces contrôles réduisent le risque mais ne constituent pas une garantie d'absence de vulnérabilité. Ils ne remplacent ni une revue humaine ni un audit d'intrusion. Les scripts PowerShell sont analysés syntaxiquement, par PSScriptAnalyzer et par les tests Windows ; ils ne sont pas couverts par CodeQL.
 
