@@ -60,7 +60,7 @@ function Write-PowerShellMcpLogLine {
         if ($event.msg) { $message = [string]$event.msg }
         elseif ($event.message) { $message = [string]$event.message }
         elseif ($event.event) { $message = [string]$event.event }
-        foreach ($field in @("status", "duration", "operation", "request_id", "channel", "method")) {
+        foreach ($field in @("status", "duration", "operation", "request_id", "channel", "method", "exitCode")) {
             $property = $event.PSObject.Properties[$field]
             if ($null -ne $property -and $property.Value) {
                 $details += " $field=$($property.Value)"
@@ -124,7 +124,8 @@ function Invoke-TunnelClientWithPresentation {
     $process.add_OutputDataReceived($outputHandler)
     $process.add_ErrorDataReceived($errorHandler)
     try {
-        if (-not $process.Start()) { throw "Le processus tunnel-client n'a pas pu démarrer." }
+        if (-not $process.Start()) { throw "Le processus tunnel-client n’a pas pu démarrer." }
+        $started = $true
         $process.BeginOutputReadLine()
         $process.BeginErrorReadLine()
         while (-not $process.WaitForExit(100)) {
@@ -146,7 +147,7 @@ function Invoke-TunnelClientWithPresentation {
         if ($started -and -not $process.HasExited) {
             Stop-PowerShellMcpProcessTree -ProcessId $process.Id -Confirm:$false -WhatIf:$false
             if (-not $process.WaitForExit(5000)) {
-                throw "Le processus tunnel-client n\a pas terminé après la demande d'arrêt. }
+                throw "Le processus tunnel-client n’a pas terminé après la demande d’arrêt."
             }
         }
         $process.remove_OutputDataReceived($outputHandler)
