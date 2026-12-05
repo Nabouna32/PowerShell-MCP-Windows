@@ -139,9 +139,13 @@ export async function executePowerShell({
       "if ($global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }"
     ].join("\r\n");
 
-    child.stdin.end(
-      "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false\r\n" +
+    const scriptInput = [
+      "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false",
       wrappedScript
-    );
+    ].join("\r\n");
+    child.stdin.end(Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(scriptInput, "utf8")
+    ]));
   });
 }
