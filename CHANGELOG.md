@@ -1,7 +1,7 @@
 # Journal des modifications
 
-Version : 1.0.9  
-Dernière mise à jour : 2026-12-05 15:43:34 (Europe/Paris)
+Version : 1.1.0  
+Dernière mise à jour : 2026-12-05 15:51:15 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
@@ -18,6 +18,7 @@ Ce journal recense les changements notables pour les utilisateurs et les mainten
 - Test de non-régression d'un échec de terminaison et vérification du nettoyage des processus de test.
 - Vérification automatisée sous Node.js 22 et 24.
 - Annulation des exécutions CI/CodeQL obsolètes pour une même branche.
+- Épinglage des actions GitHub par SHA de commit complet et désactivation de la persistance du jeton checkout.
 
 ## [0.1.8] - 2026-12-05
 

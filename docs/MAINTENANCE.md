@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 15:51:15 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -34,6 +34,14 @@ Le calendrier effectif est défini uniquement dans [`.github/dependabot.yml`](..
 5. Fusionner uniquement lorsque les contrôles requis et la revue sont terminés.
 
 Une mise à jour automatique n'est pas une validation automatique du code.
+
+## Épinglage des actions
+
+Les actions GitHub des workflows sont référencées par SHA de commit complet, accompagné d'un commentaire indiquant leur version lisible. Cela évite qu'une étiquette de version déplacée modifie silencieusement le code exécuté.
+
+Dependabot surveille toujours l'écosystème GitHub Actions et propose les mises à jour de SHA. Chaque changement reste soumis à la revue et aux contrôles CI.
+
+Les étapes checkout utilisent `persist-credentials: false` : le jeton de lecture utilisé pour récupérer le dépôt n'est pas conservé dans la configuration Git locale, accessible ensuite aux scripts exécutés par le workflow.
 
 ## Protection de main
 

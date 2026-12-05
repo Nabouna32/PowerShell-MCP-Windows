@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.0.9  
-Dernière mise à jour : 2026-12-05 15:43:34 (Europe/Paris)
+Version : 1.1.0  
+Dernière mise à jour : 2026-12-05 15:51:15 (Europe/Paris)
 
 ## Objectif
 
@@ -52,6 +52,8 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 - Messages d'erreur explicites ; aucun fallback silencieux. Si la terminaison d'un processus échoue, l'appel doit échouer explicitement et signaler que le processus peut rester actif, jamais attendre indéfiniment.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
+- Épingler toutes les actions GitHub par SHA de commit complet, avec un commentaire de version ; Dependabot assure le suivi des mises à jour.
+- Les étapes checkout doivent utiliser `persist-credentials: false` sauf besoin documenté et validé.
 - CodeQL analyse le code JavaScript/TypeScript ; il ne remplace pas PSScriptAnalyzer pour PowerShell.
 - Les définitions et calendriers des contrôles automatisés sont maintenus dans `.github/workflows/` et `.github/dependabot.yml`. Ne pas recopier leurs paramètres détaillés dans le README.
 - Les mises à jour Dependabot ne sont pas fusionnées automatiquement.
