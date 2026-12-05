@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.1.1  
-Dernière mise à jour : 2026-12-05 16:07:15 (Europe/Paris)
+Version : 1.1.4  
+Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
 
 ## Objectif
 
@@ -28,12 +28,15 @@ PowerShell-MCP-Windows est un serveur MCP de maintenance Windows indépendant de
 - Ne pas introduire Cloudflare Tunnel dans ce projet.
 - Le serveur MCP doit pouvoir être lancé avec élévation Windows afin que les commandes PowerShell s'exécutent avec le jeton administrateur du processus parent.
 - Le tunnel est un transport privé sortant ; ne pas ouvrir de port entrant sur Windows.
+- `Setup.cmd` et `Start.cmd` doivent partager un verrou exclusif local dans `%LOCALAPPDATA%` pour empêcher les installations ou démarrages simultanés sous le même profil Windows.
+- `Invoke-TunnelClient` doit arrêter explicitement l'arbre de processus si le lanceur est interrompu avant la fin normale du client.
+- Chaque compte Windows ou machine indépendant doit utiliser son propre tunnel ID ; le verrou local n'est pas distribué.
 
 ## Accès PowerShell
 
 L'exécution PowerShell arbitraire avec les droits du processus est une fonctionnalité explicite du produit. Ne pas ajouter de liste blanche de commandes ni de bridage fonctionnel artificiel.
 
-Cette capacité est extrêmement sensible : le tunnel doit rester associé uniquement à l'organisation et à l'espace de travail ChatGPT autorisés par le propriétaire. Ne jamais exposer le MCP sur un endpoint public non authentifié.
+Cette capacité est extrêmement sensible : le tunnel doit rester associé uniquement à l'organisation Platform et à l'espace de travail ChatGPT autorisés par le propriétaire. La création nécessite Tunnels Read + Manage ; la clé runtime doit disposer uniquement de Tunnels Read + Use. Ne jamais exposer le MCP sur un endpoint public non authentifié.
 
 ## Secrets
 

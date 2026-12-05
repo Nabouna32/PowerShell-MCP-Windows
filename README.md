@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.9  
-Dernière mise à jour : 2026-12-05 15:44:58 (Europe/Paris)
+Version : 0.1.10  
+Dernière mise à jour : 2026-12-05 16:16:56 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -17,6 +17,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 - Installation et démarrage guidés avec `Setup.cmd` et `Start.cmd`.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
+- Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
 - Outil MCP `powershell_execute` pour exécuter des scripts PowerShell.
 - Délai d'exécution configurable et sortie limitée à 4 Mio par appel.
 - Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
@@ -31,10 +32,16 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 ## Démarrage rapide
 
-1. Cloner le dépôt sur le PC Windows.
+1. Cloner le dépôt sur le PC Windows :
+
+   ```powershell
+   git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
+   Set-Location PowerShell-MCP-Windows
+   ```
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
-3. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
-4. Une fois l'installation terminée, lancer `Start.cmd` et garder la fenêtre ouverte.
+3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
+4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
+5. Une fois l'installation terminée, lancer `Start.cmd` et garder la fenêtre ouverte.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).
 
@@ -55,6 +62,8 @@ Aucune liste blanche de commandes n'est appliquée : cette capacité est volonta
 ## Documentation
 
 - [Installation, configuration et dépannage](docs/INSTALLATION.md)
+- [Guide officiel OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+- [Permissions des tunnels OpenAI](https://github.com/openai/tunnel-client/blob/master/docs/permissions.md)
 - [Architecture et limites de confiance](docs/ARCHITECTURE.md)
 - [Tests et intégration continue](docs/TESTING.md)
 - [Maintenance des workflows et dépendances](docs/MAINTENANCE.md)

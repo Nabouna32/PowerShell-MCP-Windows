@@ -1,9 +1,22 @@
 # Journal des modifications
 
-Version : 1.1.1  
-Dernière mise à jour : 2026-12-05 16:07:15 (Europe/Paris)
+Version : 1.1.4  
+Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
+
+## [0.1.10] - 2026-12-05
+
+### Ajouté
+
+- Verrou exclusif local partagé entre Setup.cmd et Start.cmd pour empêcher les installations concurrentes et les doubles démarrages sous le même profil Windows.
+- Vérification automatisée du refus d'une deuxième acquisition et de la libération du verrou.
+- Arrêt de l'arbre `tunnel-client` si le lanceur est interrompu avant la fin normale du processus.
+
+### Renforcé
+
+- Documentation des permissions Platform et de l'association obligatoire au workspace ChatGPT cible.
+- Ajout du client runtime OpenAI tunnel-client aux notices tierces (Apache-2.0).
 
 ## [0.1.9] - 2026-12-05
 

@@ -173,6 +173,51 @@ function ConvertTo-WindowsCommandLineArgument {
     return $builder.ToString()
 }
 
+function Stop-PowerShellMcpProcessTree {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([Parameter(Mandatory)][int]$ProcessId)
+
+    if ($PSCmdlet.ShouldProcess("l'arbre de processus $ProcessId", "Arrêter")) {
+        if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+            throw "La variable Windows SystemRoot est absente ; l'arbre de processus ne peut pas être arrêté."
+        }
+
+        $startInfo = [Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = Join-Path $env:SystemRoot "System32\taskkill.exe"
+        $startInfo.Arguments = "/PID $ProcessId /T /F"
+        $startInfo.UseShellExecute = $false
+        $startInfo.CreateNoWindow = $true
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+
+        $killer = [Diagnostics.Process]::new()
+        $killer.StartInfo = $startInfo
+        try {
+            if (-not $killer.Start()) {
+                throw "taskkill.exe n'a pas pu démarrer."
+            }
+            $standardOutputTask = $killer.StandardOutput.ReadToEndAsync()
+            $standardErrorTask = $killer.StandardError.ReadToEndAsync()
+            if (-not $killer.WaitForExit(5000)) {
+                $killer.Kill()
+                if (-not $killer.WaitForExit(1000)) {
+                    throw "taskkill.exe n'a pas pu être arrêté après son délai maximal."
+                }
+                throw "taskkill.exe n'a pas répondu dans le délai de cinq secondes."
+            }
+            $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+            $standardError = $standardErrorTask.GetAwaiter().GetResult()
+            if ($killer.ExitCode -ne 0) {
+                $detail = ($standardError + " " + $standardOutput).Trim()
+                throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId. Code : $($killer.ExitCode). Détail : $detail"
+            }
+        }
+        finally {
+            $killer.Dispose()
+        }
+    }
+}
+
 function Invoke-TunnelClient {
     [CmdletBinding()]
     param(
@@ -188,15 +233,27 @@ function Invoke-TunnelClient {
 
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
+    $started = $false
     try {
         if (-not $process.Start()) {
             throw "Le processus tunnel-client n'a pas pu démarrer."
         }
+        $started = $true
         $process.WaitForExit()
         return $process.ExitCode
     }
     finally {
-        $process.Dispose()
+        try {
+            if ($started -and -not $process.WaitForExit(0)) {
+                Stop-PowerShellMcpProcessTree -ProcessId $process.Id
+                if (-not $process.WaitForExit(5000)) {
+                    throw "Le processus tunnel-client n'a pas terminé après la demande d'arrêt."
+                }
+            }
+        }
+        finally {
+            $process.Dispose()
+        }
     }
 }
 
@@ -235,4 +292,33 @@ function Assert-FileSha256 {
     return $actual
 }
 
-Export-ModuleMember -Function Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+function Enter-PowerShellMcpRuntimeLock {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    $parentDirectory = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $parentDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $parentDirectory -Force | Out-Null
+    }
+
+    try {
+        return [IO.File]::Open(
+            $Path,
+            [IO.FileMode]::OpenOrCreate,
+            [IO.FileAccess]::ReadWrite,
+            [IO.FileShare]::None
+        )
+    }
+    catch [IO.IOException] {
+        throw "Le verrou exclusif '$Path' ne peut pas être acquis. Une autre installation ou instance de tunnel peut déjà être active. Détail : $($_.Exception.Message)"
+    }
+}
+
+function Exit-PowerShellMcpRuntimeLock {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][IO.FileStream]$Lock)
+
+    $Lock.Dispose()
+}
+
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
