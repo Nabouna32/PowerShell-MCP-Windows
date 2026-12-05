@@ -85,11 +85,13 @@ function Write-PowerShellMcpLogLine {
         if ($Line -match "\b(ERROR|FATAL)\b") { $level = "ERROR" }
         elseif ($Line -match "\b(WARN|WARNING)\b") { $level = "WARN" }
         elseif ($Line -match "\b(DEBUG|TRACE)\b") { $level = "DEBUG" }
-        $message = $Line -replace '^\[?(?<time>\d{2}:\d{2}:\d{2})[^]]*\]?\s*', ''
-        if ($Matches.time) { $timestamp = $Matches.time }
+        $timeMatch = [regex]::Match($Line, '^\[?(?<time>\d{2}:\d{2}:\d{2})[^]]*\]?\s*')
+        if ($timeMatch.Success) { $timestamp = $timeMatch.Groups["time"].Value }
+        $message = $Line -replace '^\[?\d{2}:\d{2}:\d{2}[^]]*\]?\s*', ''
     }
 
     $message = $message -replace '(?i)((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*)["'']?[^\s,"'']+', '$1[masqué]'
+    $details = $details -replace '(?i)((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*)["'']?[^\s,"'']+', '$1[masqué]'
     $levelColor = switch ($level) {
         { $_ -in @("ERROR", "FATAL") } { "Red"; break }
         { $_ -in @("WARN", "WARNING") } { "Yellow"; break }
@@ -158,15 +160,19 @@ function Invoke-TunnelClientWithPresentation {
         return [int]$process.ExitCode
     }
     finally {
-        if ($started -and -not $process.HasExited) {
-            Stop-PowerShellMcpProcessTree -ProcessId $process.Id -Confirm:$false -WhatIf:$false
-            if (-not $process.WaitForExit(5000)) {
-                throw "Le processus tunnel-client n’a pas terminé après la demande d’arrêt."
+        try {
+            if ($started -and -not $process.HasExited) {
+                Stop-PowerShellMcpProcessTree -ProcessId $process.Id -Confirm:$false -WhatIf:$false
+                if (-not $process.WaitForExit(5000)) {
+                    throw "Le processus tunnel-client n’a pas terminé après la demande d’arrêt."
+                }
             }
         }
-        $process.remove_OutputDataReceived($outputHandler)
-        $process.remove_ErrorDataReceived($errorHandler)
-        $process.Dispose()
+        finally {
+            $process.remove_OutputDataReceived($outputHandler)
+            $process.remove_ErrorDataReceived($errorHandler)
+            $process.Dispose()
+        }
     }
 }
 
