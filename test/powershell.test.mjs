@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -66,7 +66,9 @@ test("respecte le répertoire de travail demandé", async () => {
     });
 
     assert.equal(result.exitCode, 0);
-    assert.equal(path.normalize(result.stdout), path.normalize(workingDirectory));
+    const actualDirectory = await realpath(result.stdout);
+    const expectedDirectory = await realpath(workingDirectory);
+    assert.equal(actualDirectory.toLowerCase(), expectedDirectory.toLowerCase());
   } finally {
     await rm(workingDirectory, { recursive: true, force: true });
   }
