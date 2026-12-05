@@ -4,6 +4,7 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -Force
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
@@ -37,151 +38,148 @@ if ($LoadFunctionsOnly) {
     return
 }
 
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = [Security.Principal.WindowsPrincipal]::new($identity)
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    $arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" -WaitAtEnd' -f $PSCommandPath
-    $elevatedProcess = Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -WorkingDirectory $repoRoot -Wait -PassThru
-    exit $elevatedProcess.ExitCode
+$hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath -ScriptArguments @("-WaitAtEnd")
+if ($null -ne $hostExitCode) {
+    exit $hostExitCode
 }
 
 New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
-Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
+    Write-Host "=== Installation PowerShell MCP Windows ===" -ForegroundColor Cyan
 
-$nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction Stop
-$npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction Stop
-$nodeVersion = (& $nodeCommand.Source --version).Trim()
-if ($LASTEXITCODE -ne 0 -or [version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
-    throw "Node.js 22 ou supérieur est requis. Version détectée : $nodeVersion"
-}
-
-Push-Location $repoRoot
-try {
-    Install-NodeDependency -NpmCommandPath $npmCommand.Source
-}
-finally {
-    Pop-Location
-}
-
-New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
-$architecture = $env:PROCESSOR_ARCHITEW6432
-if ([string]::IsNullOrWhiteSpace($architecture)) {
-    $architecture = $env:PROCESSOR_ARCHITECTURE
-}
-$assetArchitecture = switch ($architecture.ToUpperInvariant()) {
-    "AMD64" { "amd64" }
-    "ARM64" { "arm64" }
-    default { throw "Architecture Windows non prise en charge : $architecture" }
-}
-
-$powerShellExecutable = Select-PowerShellExecutable
-
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$release = Invoke-RestMethod -Uri "https://api.github.com/repos/openai/tunnel-client/releases/latest" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
-$assetName = "tunnel-client-$($release.tag_name)-windows-$assetArchitecture.zip"
-$asset = @($release.assets | Where-Object { $_.name -eq $assetName })[0]
-if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
-    throw "L'archive officielle $assetName ou son empreinte SHA-256 est introuvable."
-}
-
-$downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
-$extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
-$binaryTemporaryPath = Join-Path $binaryDirectory ("tunnel-client-" + [guid]::NewGuid().ToString("N") + ".tmp")
-try {
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
-    Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
-
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
-    $binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
-    if ($null -eq $binary) {
-        throw "tunnel-client.exe est absent de l'archive officielle."
-    }
-    Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
-    Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
-}
-finally {
-    foreach ($temporaryPath in @($downloadPath, $extractPath, $binaryTemporaryPath)) {
-        if (Test-Path -LiteralPath $temporaryPath) {
-            Remove-Item -LiteralPath $temporaryPath -Recurse -Force
-        }
-    }
-}
-
-$tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
-if ([string]::IsNullOrWhiteSpace($tunnelId)) {
-    $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
-}
-if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
-    throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
-}
-
-$secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
-try {
-    if ($secureKey.Length -eq 0) {
-        throw "La clé runtime OpenAI est vide."
+    $nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction Stop
+    $npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction Stop
+    $nodeVersion = (& $nodeCommand.Source --version).Trim()
+    if ($LASTEXITCODE -ne 0 -or [version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
+        throw "Node.js 22 ou supérieur est requis. Version détectée : $nodeVersion"
     }
 
-    Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
-
-    $config = [ordered]@{
-        tunnelId = $tunnelId
-        profile = $profileName
-        updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
-    }
-    $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+    Push-Location $repoRoot
     try {
-        $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
-        Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+        Install-NodeDependency -NpmCommandPath $npmCommand.Source
     }
     finally {
-        if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
-            Remove-Item -LiteralPath $configTemporaryPath -Force
+        Pop-Location
+    }
+
+    New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
+    $architecture = $env:PROCESSOR_ARCHITEW6432
+    if ([string]::IsNullOrWhiteSpace($architecture)) {
+        $architecture = $env:PROCESSOR_ARCHITECTURE
+    }
+    $assetArchitecture = switch ($architecture.ToUpperInvariant()) {
+        "AMD64" { "amd64" }
+        "ARM64" { "arm64" }
+        default { throw "Architecture Windows non prise en charge : $architecture" }
+    }
+
+    $powerShellExecutable = Select-PowerShellExecutable
+
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/openai/tunnel-client/releases/latest" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
+    $assetName = "tunnel-client-$($release.tag_name)-windows-$assetArchitecture.zip"
+    $asset = @($release.assets | Where-Object { $_.name -eq $assetName })[0]
+    if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
+        throw "L'archive officielle $assetName ou son empreinte SHA-256 est introuvable."
+    }
+
+    $downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
+    $extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
+    $binaryTemporaryPath = Join-Path $binaryDirectory ("tunnel-client-" + [guid]::NewGuid().ToString("N") + ".tmp")
+    try {
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
+        Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
+
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
+        $binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
+        if ($null -eq $binary) {
+            throw "tunnel-client.exe est absent de l'archive officielle."
+        }
+        Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
+        Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
+    }
+    finally {
+        foreach ($temporaryPath in @($downloadPath, $extractPath, $binaryTemporaryPath)) {
+            if (Test-Path -LiteralPath $temporaryPath) {
+                Remove-Item -LiteralPath $temporaryPath -Recurse -Force
+            }
         }
     }
 
-    $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+    $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
+    if ([string]::IsNullOrWhiteSpace($tunnelId)) {
+        $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
+    }
+    if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
+        throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
+    }
+
+    $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
     try {
-        $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
+        if ($secureKey.Length -eq 0) {
+            throw "La clé runtime OpenAI est vide."
+        }
+
+        Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
+
+        $config = [ordered]@{
+            tunnelId = $tunnelId
+            profile = $profileName
+            updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
+        }
+        $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+        try {
+            $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
+            Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+        }
+        finally {
+            if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
+                Remove-Item -LiteralPath $configTemporaryPath -Force
+            }
+        }
+
+        $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+        try {
+            $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
+        }
+        finally {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
+        }
+        $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
+
+        $serverPath = Join-Path $repoRoot "src\server.mjs"
+        $nodePath = $nodeCommand.Source
+        $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
+
+        $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
+        $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY") -Component "INSTALLATION"
+        if ($initExitCode -ne 0) {
+            throw "La création du profil tunnel-client a échoué."
+        }
+
+        $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
+        if ($doctorExitCode -ne 0) {
+            throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
+        }
+
+        Write-Host ""
+        Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
+        Write-Host "Profil : $profileName"
+        Write-Host "Tunnel : $tunnelId"
+        Write-Host "Moteur PowerShell détecté : $powerShellExecutable"
+        Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser." -ForegroundColor DarkGray
     }
     finally {
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
+        $secureKey.Dispose()
     }
-    $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
-
-    $serverPath = Join-Path $repoRoot "src\server.mjs"
-    $nodePath = $nodeCommand.Source
-    $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
-
-    $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
-    $initExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force")
-    if ($initExitCode -ne 0) {
-        throw "La création du profil tunnel-client a échoué."
-    }
-
-    $doctorExitCode = Invoke-TunnelClient -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain")
-    if ($doctorExitCode -ne 0) {
-        throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
-    }
-
-    Write-Information -MessageData "" -InformationAction Continue
-    Write-Information -MessageData "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -InformationAction Continue
-    Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
-    Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
-    Write-Information -MessageData "Moteur MCP détecté pour le prochain démarrage : $powerShellExecutable" -InformationAction Continue
-    Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser, jamais écrite en clair sur disque." -InformationAction Continue
-}
-finally {
-    $secureKey.Dispose()
-}
 }
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
     if ($WaitAtEnd) {
-        Write-Information -MessageData "" -InformationAction Continue
-        Write-Information -MessageData "Fin du programme. Appuyez sur une touche pour fermer cette fenetre..." -InformationAction Continue
+        Write-Host ""
+        Write-Host "Fin du programme. Appuyez sur une touche pour fermer cette fenêtre..." -ForegroundColor DarkGray
         [void][Console]::ReadKey($true)
     }
 }
