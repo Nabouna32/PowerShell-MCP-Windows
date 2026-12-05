@@ -152,7 +152,7 @@ function Get-PowerShellMcpVersionStatus {
     param([Parameter(Mandatory)][string]$VersionOutput)
 
     $normalizedOutput = $VersionOutput.Trim()
-    if ($normalizedOutput -notmatch "^PowerShell (?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?<prerelease>-[0-9A-Za-z.-]+)?$") {
+    if ($normalizedOutput -notmatch "^PowerShell (?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?<prerelease>-[0-9A-Za-z.-]+)?$") {
         return $null
     }
 
@@ -173,7 +173,7 @@ function Select-PowerShellMcpVersion {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object[]]$Candidates)
 
-    $orderedCandidates = @($Candidates | Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false }, @{ Expression = { [regex]::Replace($_.VersionStatus.Version, "\\d+", { param($match) $match.Value.PadLeft(10, "0") }) }; Descending = $true })
+    $orderedCandidates = @($Candidates | Sort-Object -Property @{ Expression = { $_.VersionStatus.CoreVersion }; Descending = $true }, @{ Expression = { $_.VersionStatus.IsPrerelease }; Descending = $false }, @{ Expression = { [regex]::Replace($_.VersionStatus.Version, "\d+", { param($match) $match.Value.PadLeft(10, "0") }) }; Descending = $true })
     return $orderedCandidates[0]
 }
 
@@ -293,7 +293,7 @@ function Resolve-PowerShellMcpExecutable {
     $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
     $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
-    if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\\.1\\.") {
+    if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\.1\.") {
         throw "Aucun PowerShell 7 compatible n'a été détecté et Windows PowerShell 5.1 n'a pas pu être validé."
     }
 
