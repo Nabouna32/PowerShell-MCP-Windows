@@ -186,6 +186,8 @@ function Stop-PowerShellMcpProcessTree {
     $startInfo.Arguments = "/PID $ProcessId /T /F"
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
 
     $killer = [Diagnostics.Process]::new()
     $killer.StartInfo = $startInfo
@@ -193,6 +195,8 @@ function Stop-PowerShellMcpProcessTree {
         if (-not $killer.Start()) {
             throw "taskkill.exe n'a pas pu démarrer."
         }
+        $standardOutputTask = $killer.StandardOutput.ReadToEndAsync()
+        $standardErrorTask = $killer.StandardError.ReadToEndAsync()
         if (-not $killer.WaitForExit(5000)) {
             $killer.Kill()
             if (-not $killer.WaitForExit(1000)) {
@@ -200,8 +204,11 @@ function Stop-PowerShellMcpProcessTree {
             }
             throw "taskkill.exe n'a pas répondu dans le délai de cinq secondes."
         }
+        $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+        $standardError = $standardErrorTask.GetAwaiter().GetResult()
         if ($killer.ExitCode -ne 0) {
-            throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId."
+            $detail = ($standardError + " " + $standardOutput).Trim()
+            throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId. Code : $($killer.ExitCode). Détail : $detail"
         }
     }
     finally {
