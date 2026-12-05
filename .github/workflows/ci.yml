@@ -39,6 +39,7 @@ jobs:
             "scripts/Setup-PowerShell-MCP.ps1",
             "scripts/Start-PowerShell-MCP.ps1",
             "scripts/PowerShell-MCP-Windows.psm1",
+            "scripts/PowerShell-MCP-Presentation.psm1",
             "test/windows-integration.ps1"
           )
           $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
@@ -95,6 +96,7 @@ jobs:
             "scripts/Setup-PowerShell-MCP.ps1",
             "scripts/Start-PowerShell-MCP.ps1",
             "scripts/PowerShell-MCP-Windows.psm1",
+            "scripts/PowerShell-MCP-Presentation.psm1",
             "test/windows-integration.ps1"
           )
           $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
