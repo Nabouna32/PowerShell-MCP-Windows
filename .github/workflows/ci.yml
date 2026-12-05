@@ -30,6 +30,16 @@ jobs:
             "scripts/Setup-PowerShell-MCP.ps1",
             "scripts/Start-PowerShell-MCP.ps1"
           )
+          $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
+          if (-not $setupContent.Contains('[Console]::ReadKey($true)')) {
+            throw "La saisie de la clé doit être totalement silencieuse."
+          }
+          if ($setupContent.Contains('Read-Host "Clé runtime OpenAI')) {
+            throw "La saisie de la clé ne doit pas afficher les caractères masqués."
+          }
+          if (-not $setupContent.Contains('$nodePath.Replace("\", "/")')) {
+            throw "La commande stdio doit normaliser les chemins Windows avant analyse."
+          }
           foreach ($scriptPath in $scriptPaths) {
             $tokens = $null
             $parseErrors = $null
