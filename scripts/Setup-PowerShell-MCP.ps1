@@ -46,7 +46,7 @@ if ($null -ne $hostExitCode) {
 New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
-    Write-Host "=== Installation PowerShell MCP Windows ===" -ForegroundColor Cyan
+    Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
     $nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction Stop
     $npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction Stop
@@ -164,12 +164,12 @@ try {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }
 
-        Write-Host ""
-        Write-Host "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -ForegroundColor Green
-        Write-Host "Profil : $profileName"
-        Write-Host "Tunnel : $tunnelId"
-        Write-Host "Moteur PowerShell détecté : $powerShellExecutable"
-        Write-Host "Clé runtime : enregistrée chiffrée DPAPI CurrentUser." -ForegroundColor DarkGray
+        Write-Information -MessageData "" -InformationAction Continue
+        Write-Information -MessageData "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -InformationAction Continue
+        Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
+        Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
+        Write-Information -MessageData "Moteur PowerShell détecté : $powerShellExecutable" -InformationAction Continue
+        Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser." -InformationAction Continue
     }
     finally {
         $secureKey.Dispose()
@@ -178,8 +178,8 @@ try {
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
     if ($WaitAtEnd) {
-        Write-Host ""
-        Write-Host "Fin du programme. Appuyez sur une touche pour fermer cette fenêtre..." -ForegroundColor DarkGray
+        Write-Information -MessageData "" -InformationAction Continue
+        Write-Information -MessageData "Fin du programme. Appuyez sur une touche pour fermer cette fenêtre..." -InformationAction Continue
         [void][Console]::ReadKey($true)
     }
 }
