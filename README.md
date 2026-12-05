@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.11  
-Dernière mise à jour : 2026-12-05 22:22:47 (Europe/Paris)
+Version : 0.1.12  
+Dernière mise à jour : 2026-12-05 22:54:17 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -15,7 +15,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Fonctionnalités
 
 - Installation et démarrage guidés avec `Setup.cmd` et `Start.cmd`.
-- Choix facultatif du moteur MCP : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable.
+- Choix facultatif du moteur MCP : Windows PowerShell 5.1 ou toute version PowerShell signée par Microsoft à partir de 7.0.0 ; 7.6.6 LTS et 7.7.0 stable sont les versions recommandées et testées.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
@@ -26,7 +26,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Prérequis
 
 - Windows 10 ou 11.
-- Windows PowerShell 5.1 pour l'installation et le démarrage ; PowerShell 7.6.6 LTS ou 7.7.0 stable est recommandé mais facultatif pour le moteur MCP.
+- Windows PowerShell 5.1 pour l'installation et le démarrage ; PowerShell 7.6.6 LTS ou 7.7.0 stable est recommandé mais facultatif. Toute version PowerShell 7 signée par Microsoft à partir de 7.0.0 peut être choisie, même hors matrice CI ; les versions non testées et les préversions ne sont pas garanties.
 - Node.js 22 ou supérieur et npm dans le `PATH`.
 - Un tunnel OpenAI dédié et une clé runtime autorisée à l'utiliser.
 - Un compte Windows autorisé à effectuer l'élévation UAC.
@@ -41,7 +41,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
    ```
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
-4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. Choisir éventuellement PowerShell 7.6.6 LTS ou 7.7.0 stable, ou conserver Windows PowerShell 5.1. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
+4. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. Choisir éventuellement une installation PowerShell 7 compatible déjà présente, installer 7.6.6 LTS ou 7.7.0 stable, ou conserver Windows PowerShell 5.1. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
 5. Une fois l'installation terminée, lancer `Start.cmd` et garder la fenêtre ouverte.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).

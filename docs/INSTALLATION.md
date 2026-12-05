@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.0.4  
-Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
+Version : 1.0.6  
+Dernière mise à jour : 2026-12-05 22:54:17 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -9,7 +9,7 @@ Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../R
 
 - Windows 10 ou 11, x64 ou ARM64.
 - Windows PowerShell 5.1, inclus dans Windows 10/11, pour Setup, l'élévation UAC et Start.
-- PowerShell 7.6.6 LTS ou 7.7.0 stable est facultatif et recommandé pour le moteur MCP ; Setup propose de l'utiliser ou de conserver Windows PowerShell 5.1.
+- PowerShell 7 est facultatif. Le minimum technique validé par la CI est 7.0.0 ; Setup accepte toute version PowerShell 7 signée par Microsoft à partir de ce minimum, y compris une préversion plus récente. Les versions hors matrice CI sont proposées avec un avertissement et ne sont pas garanties. PowerShell 7.6.6 LTS ou 7.7.0 stable reste recommandé.
 - Node.js 22 ou supérieur ; `node.exe` et `npm` doivent être accessibles dans le `PATH`.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
@@ -38,7 +38,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
 5. Acceptez l'élévation UAC. L'installation s'exécute dans la fenêtre PowerShell élevée ; cette fenêtre reste ouverte à la fin et attend une touche. Le lanceur transmet ensuite son code de sortie.
 6. Le programme vérifie Node.js, puis installe les dépendances verrouillées avec `npm ci`.
-7. Setup présente le choix du moteur MCP : utiliser une version PowerShell 7 déjà installée et vérifiée, installer PowerShell 7.6.6 LTS, installer PowerShell 7.7.0 stable, ou ignorer et conserver Windows PowerShell 5.1. Sur une première installation, Entrée conserve 5.1 ; lors d'une réinstallation, Entrée préserve le moteur PowerShell 7 précédemment choisi s'il est toujours présent et vérifié.
+7. Setup présente le choix du moteur MCP : utiliser toute version PowerShell 7 déjà installée, signée par Microsoft et au moins égale à 7.0.0 ; installer PowerShell 7.6.6 LTS ; installer PowerShell 7.7.0 stable ; ou ignorer et conserver Windows PowerShell 5.1. Une version hors matrice CI, y compris une préversion plus récente, peut être choisie après affichage d'un avertissement. Une préversion n'est pas recommandée en production. Sur une première installation, Entrée conserve 5.1 ; lors d'une réinstallation, Entrée préserve le moteur PowerShell 7 précédemment choisi s'il est toujours présent et vérifié.
 8. Si une version 7 est choisie, Setup télécharge l'archive officielle correspondante, vérifie son empreinte SHA-256 et la signature Microsoft du binaire, puis l'extrait dans `%LOCALAPPDATA%\PowerShell-MCP-Windows\powershell\<version>\`. Cette installation portable est propre au projet : elle ne remplace ni ne modifie une installation MSI, Microsoft Update, winget ou une autre installation système.
 9. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
 10. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
@@ -51,10 +51,10 @@ En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la
 ## Moteur PowerShell utilisé
 
 - Setup et Start continuent d'utiliser Windows PowerShell 5.1 uniquement pour l'amorçage, l'élévation UAC et la gestion du tunnel.
-- Le serveur MCP Node.js lance le moteur enregistré dans `config.json` : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable.
-- La CI a exécuté les tests d'intégration Windows et MCP sur ces trois versions sur des runners x64. Les archives officielles x64 et ARM64 sont prises en charge par Setup, mais l'architecture ARM64 n'est pas encore couverte par la matrice CI. Cela ne garantit pas automatiquement les versions qui ne figurent pas dans la matrice.
+- Le serveur MCP Node.js lance le chemin exact enregistré dans `config.json` : Windows PowerShell 5.1 ou toute version PowerShell 7 sélectionnée, signée par Microsoft et au moins égale à 7.0.0.
+- La CI teste Windows PowerShell 5.1 et PowerShell 7.0.0 (plancher technique validé), 7.6.6 LTS et 7.7.0 stable sur des runners x64. Les versions 7 hors matrice restent sélectionnables si elles sont signées par Microsoft et respectent le minimum ; elles ne sont simplement pas garanties par nos tests. Les archives officielles x64 et ARM64 sont prises en charge par Setup, mais ARM64 n'est pas encore couvert par la matrice CI.
 - Si une configuration historique ne contient pas encore le champ `powerShellExecutable`, Start sélectionne explicitement Windows PowerShell 5.1. Si un moteur choisi a été déplacé ou supprimé, le démarrage échoue avec une erreur ; aucun autre moteur n'est sélectionné silencieusement.
-- Le choix PowerShell 7 est facultatif. Le choix « ignorer » conserve le moteur 5.1 et ne télécharge aucune archive PowerShell 7.
+- Le choix PowerShell 7 est facultatif. Le choix « ignorer » conserve le moteur 5.1 et ne télécharge aucune archive PowerShell 7. Une installation PowerShell 7 existante est utilisée directement après sélection ; elle n'est pas téléchargée une seconde fois.
 
 ## Démarrage
 

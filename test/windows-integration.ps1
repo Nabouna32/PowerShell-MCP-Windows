@@ -1,9 +1,27 @@
 ﻿$ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
+. (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
 
 function Assert-True {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw $Message }
+}
+
+$versionCompatibilityCases = @(
+    @{ Output = "PowerShell 7.0.0"; Expected = $true; Tested = $true }
+    @{ Output = "PowerShell 7.6.5"; Expected = $true; Tested = $false }
+    @{ Output = "PowerShell 7.7.0-preview.5"; Expected = $true; Tested = $false }
+    @{ Output = "PowerShell 8.0.0-beta.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 6.2.0"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 7.0.0-preview.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell version inconnue"; Expected = $false; Tested = $false }
+)
+foreach ($versionCase in $versionCompatibilityCases) {
+    $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionCase.Output
+    Assert-True (($null -ne $versionStatus) -eq $versionCase.Expected) "La détection du minimum technique est incorrecte pour $($versionCase.Output)."
+    if ($versionCase.Expected) {
+        Assert-True ($versionStatus.IsTested -eq $versionCase.Tested) "La détection de présence dans la matrice CI est incorrecte pour $($versionCase.Output)."
+    }
 }
 
 function ConvertTo-KeyInfo {
@@ -85,7 +103,6 @@ try {
     $powerShellExecutableName = if ($PSVersionTable.PSVersion.Major -ge 6) { "pwsh.exe" } else { "powershell.exe" }
     $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
     if ($PSVersionTable.PSVersion.Major -ge 6) {
-        . (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
         $selectedExistingEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "1" }
         Assert-True ($selectedExistingEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Setup n'a pas conservé le moteur PowerShell 7 existant sélectionné."
         $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "4" }

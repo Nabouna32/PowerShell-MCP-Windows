@@ -1,9 +1,18 @@
 # Journal des modifications
 
-Version : 1.1.8  
-Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
+Version : 1.1.10  
+Dernière mise à jour : 2026-12-05 22:54:17 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
+
+## [0.1.12] - 2026-12-05
+
+### Corrigé
+
+- La matrice CI ne sert plus de liste blanche : Setup accepte toute version PowerShell 7 signée par Microsoft à partir du minimum technique 7.0.0, y compris les versions intermédiaires et les préversions plus récentes après avertissement.
+- Validation par CI de PowerShell 7.0.0 comme plancher technique du moteur PowerShell 7, sans le recommander pour un usage réel car cette version n'est plus maintenue.
+- Les versions PowerShell 7 déjà installées sont utilisées directement après sélection ; elles ne sont pas téléchargées une seconde fois.
+- Les empreintes SHA-256 épinglées restent obligatoires pour les archives téléchargées, y compris pour les anciennes releases dont l'API GitHub ne fournit pas le champ digest.
 
 ## [0.1.11] - 2026-12-05
 

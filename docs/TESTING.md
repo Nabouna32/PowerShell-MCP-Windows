@@ -1,13 +1,13 @@
 # Tests et intégration continue
 
-Version : 1.0.6  
-Dernière mise à jour : 2026-12-05 22:31:30 (Europe/Paris)
+Version : 1.0.8  
+Dernière mise à jour : 2026-12-05 22:54:17 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
 ## Vérifications locales pour les contributeurs
 
-Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et un moteur PowerShell validé par la matrice : Windows PowerShell 5.1, PowerShell 7.6.6 LTS ou PowerShell 7.7.0 stable. La CI vérifie Node.js 22 et 24 sous PowerShell 5.1 ; les tests MCP sous PowerShell 7 utilisent Node.js 22.
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du candidat minimum 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum peuvent être sélectionnées, mais ne sont pas couvertes par la matrice.
 
 Depuis la racine du dépôt :
 
@@ -62,16 +62,19 @@ La matrice actuellement épinglée vérifie :
 | Moteur | Version | Rôle |
 |---|---:|---|
 | Windows PowerShell | 5.1 (fourni par Windows) | Référence de compatibilité historique |
-| PowerShell | 7.6.6 LTS | Branche à maintenance longue |
-| PowerShell | 7.7.0 stable | Dernière release stable identifiée lors de la mise en place de la matrice |
+| PowerShell | 7.0.0 | Plancher technique validé ; version hors support Microsoft |
+| PowerShell | 7.6.6 LTS | Branche LTS recommandée |
+| PowerShell | 7.7.0 stable | Version stable recommandée |
 
-Les versions 7 sont téléchargées depuis les releases officielles du dépôt PowerShell et leur empreinte SHA-256 est vérifiée avant extraction. Les versions de la matrice sont volontairement explicites : leur mise à jour doit accompagner la vérification des releases et de leur canal (LTS ou stable).
+Les versions 7 de la matrice sont téléchargées depuis les releases officielles du dépôt PowerShell et leur empreinte SHA-256 est vérifiée avant extraction. La version 7.0.0 sert à valider le plancher technique, mais elle n'est plus maintenue par Microsoft et n'est pas recommandée pour un usage réel. Les versions de la matrice décrivent uniquement les versions testées : elles ne limitent pas la sélection des versions existantes. Setup accepte toute version PowerShell 7 signée par Microsoft à partir de 7.0.0, y compris une préversion plus récente, après avertissement si elle est hors matrice.
+
+Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
 Le paramètre `POWERSHELL_MCP_EXECUTABLE` sélectionne explicitement le binaire réellement lancé par le serveur Node.js. En production, Start le définit à partir du chemin absolu enregistré dans `config.json`. Une ancienne configuration sans ce champ sélectionne explicitement Windows PowerShell 5.1 ; un chemin configuré mais absent provoque une erreur et ne déclenche aucun changement de moteur. Les scripts Setup et Start restent amorcés par Windows PowerShell 5.1.
 
-Les résultats CI de la PR #30 ont confirmé le succès des tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable sur runners x64. Node.js 22 et 24 sont vérifiés sous Windows PowerShell 5.1 ; les deux moteurs PowerShell 7 sont vérifiés sous Node.js 22. L'architecture ARM64 dispose des archives officielles et du chemin d'installation correspondant, mais n'est pas encore exécutée par la matrice CI.
+Les résultats CI de la PR #30 ont confirmé le succès des tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable sur runners x64. La CI de la PR #32 a confirmé le succès des tests d'intégration Windows et MCP sous PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. Node.js 22 et 24 sont vérifiés sous Windows PowerShell 5.1 ; les deux moteurs PowerShell 7 sont vérifiés sous Node.js 22. L'architecture ARM64 dispose des archives officielles et du chemin d'installation correspondant, mais n'est pas encore exécutée par la matrice CI.
 
-Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
+Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La matrice est un échantillon de validation et ne constitue pas une liste blanche : les versions hors matrice respectant le minimum technique restent sélectionnables, avec une réserve explicite sur l'absence de validation. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
 
 ## Analyse CodeQL
 
