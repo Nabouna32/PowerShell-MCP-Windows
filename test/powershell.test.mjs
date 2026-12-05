@@ -139,17 +139,24 @@ test("signale un échec d'arrêt au lieu d'attendre indéfiniment", async () => 
 
 test("arrête aussi les processus enfants après un timeout", async () => {
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-child-"));
-  const pidPath = path.join(temporaryDirectory, "child.pid").replaceAll("'", "''");
+  const childPidPath = path.join(temporaryDirectory, "child.pid").replaceAll("'", "''");
+  const parentPidPath = path.join(temporaryDirectory, "parent.pid").replaceAll("'", "''");
+  let parentPid;
+  let result;
 
   try {
-    const result = await executePowerShell({
+    const resultPromise = executePowerShell({
       script: [
+        "[IO.File]::WriteAllText('" + parentPidPath + "', [string]$PID)",
         "$child = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList '-NoProfile -Command \"Start-Sleep -Seconds 30\"' -PassThru -WindowStyle Hidden",
-        "[IO.File]::WriteAllText('" + pidPath + "', [string]$child.Id)",
+        "[IO.File]::WriteAllText('" + childPidPath + "', [string]$child.Id)",
         "Start-Sleep -Seconds 30"
       ].join("\r\n"),
       timeoutSeconds: 2
     });
+    parentPid = Number((await waitForFile(path.join(temporaryDirectory, "parent.pid"))).trim());
+    assert.ok(Number.isInteger(parentPid) && parentPid > 0);
+    result = await resultPromise;
 
     assert.equal(result.timedOut, true);
     const childPid = Number((await readFile(path.join(temporaryDirectory, "child.pid"), "utf8")).trim());
@@ -162,6 +169,7 @@ test("arrête aussi les processus enfants après un timeout", async () => {
     assert.equal(probe.exitCode, 0);
     assert.match(probe.stdout, /child-stopped/);
   } finally {
+    if (parentPid && !result) await terminateProcessTreeForTest(parentPid);
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
 });
