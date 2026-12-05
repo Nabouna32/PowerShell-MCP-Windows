@@ -26,7 +26,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 ## Cycle de vie
 
 1. `Setup.cmd` lance le script d'installation sous Windows PowerShell 5.1 et demande l'élévation UAC.
-2. Le script installe les dépendances avec `npm.cmd` (jamais `npm.ps1`), détecte les installations PowerShell 7 dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre, puis vérifie leur signature Microsoft et leur version. Il ne télécharge pas PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste utilisé. Toute version PowerShell 7 signée par Microsoft à partir de 7.0.0 reste acceptée, même hors matrice CI.
+2. Le script installe les dépendances avec `npm.cmd` (jamais `npm.ps1`), détecte les installations PowerShell 7 dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre, puis vérifie leur signature Microsoft et leur version. Il ne télécharge pas PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste utilisé. Toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0 reste acceptée, préversion comprise et même hors matrice CI.
 3. Le script télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
 4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. `config.json` ne contient pas de chemin de moteur PowerShell.
 5. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
