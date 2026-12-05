@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.0.2  
-Dernière mise à jour : 2026-12-05 21:29:31 (Europe/Paris)
+Version : 1.0.3  
+Dernière mise à jour : 2026-12-05 21:42:05 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -35,13 +35,13 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel : [Paramètres des tunnels](https://platform.openai.com/settings/organization/tunnels). Associez-le aussi à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
 4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
-5. Acceptez l'élévation UAC. Le lanceur attend la fin du processus élevé et transmet son code de sortie.
+5. Acceptez l'élévation UAC. L'installation s'exécute dans la fenêtre PowerShell élevée ; cette fenêtre reste ouverte à la fin et attend une touche. Le lanceur transmet ensuite son code de sortie.
 6. Le programme vérifie Node.js, puis installe les dépendances verrouillées avec `npm ci`.
 7. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
 8. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
 9. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant.
 10. Le programme crée le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
-11. À la fin, `Setup.cmd` affiche le résultat et attend que vous appuyiez sur une touche avant de fermer la fenêtre. Le code de sortie du programme d'installation est conservé, y compris en cas d'erreur.
+11. À la fin, la fenêtre PowerShell qui a réellement exécuté l'installation affiche le résultat et attend une touche avant de se fermer. Cela évite de perdre les diagnostics dans la fenêtre élevée ouverte par l'UAC. Le code de sortie du programme d'installation est conservé.
 
 En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la cause indiquée avant de relancer `Setup.cmd`.
 
