@@ -10,6 +10,7 @@ Décrire le besoin auquel cette PR répond.
 
 - [ ] Tests ajoutés ou adaptés si nécessaire.
 - [ ] CI Windows réussie sur le SHA de cette PR.
+- [ ] Analyse CodeQL réussie sur le SHA de cette PR.
 - [ ] Documentation mise à jour.
 - [ ] Aucun secret, jeton ou fichier local ajouté.
 
