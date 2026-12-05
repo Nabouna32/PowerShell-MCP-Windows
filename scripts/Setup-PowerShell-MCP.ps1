@@ -63,24 +63,7 @@ if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
 $downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
 $extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
 Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
-$sha256 = [Security.Cryptography.SHA256]::Create()
-try {
-    $downloadStream = [IO.File]::OpenRead($downloadPath)
-    try {
-        $hashBytes = $sha256.ComputeHash($downloadStream)
-        $actualHash = [BitConverter]::ToString($hashBytes).Replace("-", "").ToLowerInvariant()
-    }
-    finally {
-        $downloadStream.Dispose()
-    }
-}
-finally {
-    $sha256.Dispose()
-}
-$expectedHash = $asset.digest -replace "^sha256:", ""
-if ($actualHash -ne $expectedHash.ToLowerInvariant()) {
-    throw "La vérification SHA-256 de tunnel-client a échoué."
-}
+Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
