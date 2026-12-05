@@ -20,6 +20,9 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit $elevatedProcess.ExitCode
 }
 
+New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+$runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
+try {
 Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
 $nodeCommand = Get-Command "node.exe" -ErrorAction Stop
@@ -148,4 +151,8 @@ try {
 }
 finally {
     $secureKey.Dispose()
+}
+}
+finally {
+    Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
 }
