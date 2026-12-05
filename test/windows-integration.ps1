@@ -82,6 +82,12 @@ try {
     $releasedLock = Enter-PowerShellMcpRuntimeLock -Path $runtimeLockPath
     Exit-PowerShellMcpRuntimeLock -Lock $releasedLock
 
+    $processToStop = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -Command Start-Sleep -Seconds 30" -WindowStyle Hidden -PassThru
+    Stop-PowerShellMcpProcessTree -ProcessId $processToStop.Id
+    Assert-True ($processToStop.WaitForExit(5000)) "Le processus de test n'a pas été arrêté avec son arbre."
+    Assert-True $processToStop.HasExited "Le processus de test est toujours actif après la terminaison."
+    $processToStop.Dispose()
+
     $secretPath = Join-Path $temporaryRoot "runtime.dpapi"
     Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
     $encryptedContent = [IO.File]::ReadAllText($secretPath)
@@ -173,7 +179,7 @@ try {
     Assert-True $missingClientRejected "Un exécutable tunnel absent n'a pas produit d'erreur."
 
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
-    Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
+    Write-Output "Tests d'intégration Windows : saisie masquée, verrou exclusif, terminaison d'arbre, DPAPI, configuration, arguments réels et erreurs tunnel-client validés."
 }
 finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
