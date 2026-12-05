@@ -11,9 +11,9 @@ $versionCompatibilityCases = @(
     @{ Output = "PowerShell 7.0.0"; Expected = $true; Tested = $true }
     @{ Output = "PowerShell 7.6.5"; Expected = $true; Tested = $false }
     @{ Output = "PowerShell 7.7.0-preview.5"; Expected = $true; Tested = $false }
-    @{ Output = "PowerShell 8.0.0-beta.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 8.0.0-beta.1"; Expected = $true; Tested = $false }
     @{ Output = "PowerShell 6.2.0"; Expected = $false; Tested = $false }
-    @{ Output = "PowerShell 7.0.0-preview.1"; Expected = $false; Tested = $false }
+    @{ Output = "PowerShell 7.0.0-preview.1"; Expected = $true; Tested = $false }
     @{ Output = "PowerShell version inconnue"; Expected = $false; Tested = $false }
 )
 foreach ($versionCase in $versionCompatibilityCases) {
@@ -37,9 +37,15 @@ $runtimeCandidates = @(
         Source = "C:\PowerShell\7.7.0\pwsh.exe"
         VersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput "PowerShell 7.7.0"
     }
+    [pscustomobject]@{
+        Source = "C:\PowerShell\7.8.0-preview.1\pwsh.exe"
+        VersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput "PowerShell 7.8.0-preview.1"
+    }
 )
 $selectedRuntime = Select-PowerShellMcpVersion -Candidates $runtimeCandidates
-Assert-True ($selectedRuntime.Source -eq "C:\PowerShell\7.7.0\pwsh.exe") "Setup n'a pas privilégié la version stable la plus récente face à une LTS plus ancienne et une préversion de même version."
+Assert-True ($selectedRuntime.Source -eq "C:\PowerShell\7.8.0-preview.1\pwsh.exe") "Une préversion plus récente a été écartée au profit d'une stable plus ancienne."
+$stableRuntime = Select-PowerShellMcpVersion -Candidates @($runtimeCandidates | Where-Object { $_.VersionStatus.CoreVersion -eq [version]"7.7.0" })
+Assert-True ($stableRuntime.Source -eq "C:\PowerShell\7.7.0\pwsh.exe") "Une stable n'a pas été préférée à une préversion de même version."
 
 function ConvertTo-KeyInfo {
     param([ConsoleKey]$Key, [char]$Character = [char]0)
@@ -56,6 +62,19 @@ function Convert-SecureStringToPlainText {
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
 try {
+    $fakeNpmPath = Join-Path $temporaryRoot "npm.cmd"
+    $lineBreak = [string][char]13 + [char]10
+    [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 0" + $lineBreak), [Text.Encoding]::ASCII)
+    Install-NodeDependency -NpmCommandPath $fakeNpmPath
+    [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 23" + $lineBreak), [Text.Encoding]::ASCII)
+    $npmFailureRejected = $false
+    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath }
+    catch { $npmFailureRejected = $true }
+    Assert-True $npmFailureRejected "Un échec de npm.cmd a été ignoré."
+    $npmPowerShellRejected = $false
+    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") }
+    catch { $npmPowerShellRejected = $true }
+    Assert-True $npmPowerShellRejected "Setup a accepté le lanceur npm.ps1 qui peut terminer son processus PowerShell."
     $identifierKeys = @(
         (ConvertTo-KeyInfo ([ConsoleKey]::T) 't'),
         (ConvertTo-KeyInfo ([ConsoleKey]::U) 'u'),
@@ -120,15 +139,13 @@ try {
     $powerShellExecutableName = if ($PSVersionTable.PSVersion.Major -ge 6) { "pwsh.exe" } else { "powershell.exe" }
     $powerShellExecutable = Join-Path $PSHOME $powerShellExecutableName
     if ($PSVersionTable.PSVersion.Major -ge 6) {
-        $selectedExistingEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { "1" }
-        $selectedVersionOutput = (& $selectedExistingEngine --version).Trim()
-        $selectedVersionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $selectedVersionOutput
-        Assert-True ($null -ne $selectedVersionStatus) "Setup n'a pas sélectionné une installation PowerShell 7 compatible."
-        Assert-True ($selectedVersionStatus.CoreVersion -ge $PSVersionTable.PSVersion) "Setup n'a pas privilégié la version PowerShell 7 compatible la plus récente détectée."
-        $legacyChoice = if ($selectedVersionStatus.CoreVersion -lt [version]"7.6.6") { "4" } elseif ($selectedVersionStatus.CoreVersion -lt [version]"7.7.0" -or ($selectedVersionStatus.CoreVersion -eq [version]"7.7.0" -and $selectedVersionStatus.IsPrerelease)) { "3" } else { "2" }
-        $selectedLegacyEngine = Select-PowerShellExecutable -PowerShellDirectory $temporaryRoot -AssetArchitecture "x64" -CurrentExecutable $powerShellExecutable -PromptReader { $legacyChoice }
-        $expectedLegacyEngineFromSetup = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-        Assert-True ($selectedLegacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngineFromSetup)) "Setup ne permet pas de conserver explicitement Windows PowerShell 5.1."
+        $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) -CandidatePaths @($powerShellExecutable)
+        Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur PowerShell 7 détecté n'a pas été sélectionné."
+    }
+    else {
+        $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) -CandidatePaths @()
+        $expectedLegacyEngine = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngine)) "Windows PowerShell 5.1 n'est pas utilisé lorsqu'aucun moteur 7 n'est détecté."
     }
     $processToStop = Start-Process -FilePath $powerShellExecutable -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 30") -WindowStyle Hidden -PassThru
     Stop-PowerShellMcpProcessTree -ProcessId $processToStop.Id
@@ -174,52 +191,20 @@ try {
     $configuration = Read-TunnelConfiguration -Path $configPath
     Assert-True ($configuration.tunnelId -eq "tunnel_test_123") "L'identifiant configuré n'a pas été conservé."
     Assert-True ($configuration.profile -eq "powershell-recovery") "Le profil configuré n'a pas été conservé."
-    $configWithEngine = [ordered]@{
+    $legacyConfiguration = [pscustomobject]@{ tunnelId = "tunnel_test_123"; profile = "powershell-recovery" }
+    $candidatePaths = if ($PSVersionTable.PSVersion.Major -ge 6) { @($powerShellExecutable) } else { @() }
+    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration $legacyConfiguration -CandidatePaths $candidatePaths
+    $env:POWERSHELL_MCP_EXECUTABLE = $selectedEngine
+    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur dynamique n'a pas été résolu depuis les installations détectées."
+    Assert-True ($env:POWERSHELL_MCP_EXECUTABLE -eq $selectedEngine) "Le moteur détecté n'a pas été transmis au serveur MCP."
+
+    $obsoleteConfiguration = [pscustomobject]@{
         tunnelId = "tunnel_test_123"
         profile = "powershell-recovery"
-        powerShellExecutable = $powerShellExecutable
+        powerShellExecutable = (Join-Path $temporaryRoot "missing-pwsh.exe")
     }
-    $configWithEngine | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
-    $configurationWithEngine = Read-TunnelConfiguration -Path $configPath
-    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration $configurationWithEngine
-    $env:POWERSHELL_MCP_EXECUTABLE = $selectedEngine
-    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur explicitement configuré n'a pas été sélectionné."
-    Assert-True ($env:POWERSHELL_MCP_EXECUTABLE -eq $selectedEngine) "Le chemin du moteur n'a pas été transmis au serveur MCP."
-    $missingEngineRejected = $false
-    try {
-        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = (Join-Path $temporaryRoot "missing-pwsh.exe") }) | Out-Null
-    }
-    catch {
-        $missingEngineRejected = $true
-    }
-    Assert-True $missingEngineRejected "Un moteur configuré mais absent a été remplacé silencieusement."
-    $nonPowerShellEngineRejected = $false
-    try {
-        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = (Join-Path $env:SystemRoot "System32\where.exe") }) | Out-Null
-    }
-    catch {
-        $nonPowerShellEngineRejected = $true
-    }
-    Assert-True $nonPowerShellEngineRejected "Un exécutable qui n'est pas PowerShell a été accepté comme moteur MCP."
-    $untrustedEngineDirectory = Join-Path $temporaryRoot "untrusted"
-    New-Item -ItemType Directory -Path $untrustedEngineDirectory | Out-Null
-    $untrustedEnginePath = Join-Path $untrustedEngineDirectory "pwsh.exe"
-    [IO.File]::WriteAllText($untrustedEnginePath, "not a signed PowerShell executable")
-    $unsignedEngineRejected = $false
-    try {
-        Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = $untrustedEnginePath }) | Out-Null
-    }
-    catch {
-        $unsignedEngineRejected = $true
-    }
-    Assert-True $unsignedEngineRejected "Un exécutable non signé a été accepté comme moteur PowerShell."
-    $legacyConfiguration = [pscustomobject]@{ tunnelId = "tunnel_test_123"; profile = "powershell-recovery" }
-    $legacyEngine = Resolve-PowerShellMcpExecutable -Configuration $legacyConfiguration
-    $expectedLegacyEngine = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-    Assert-True ($legacyEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngine)) "Une ancienne configuration n'utilise pas explicitement Windows PowerShell 5.1."
-    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{ powerShellExecutable = $powerShellExecutable })
-    $env:POWERSHELL_MCP_EXECUTABLE = $selectedEngine
-    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "Le moteur du test n'a pas été rétabli après le test de compatibilité historique."
+    $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration $obsoleteConfiguration -CandidatePaths $candidatePaths
+    Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($powerShellExecutable)) "L'ancien chemin figé a empêché la détection dynamique."
     '{"tunnelId":"invalid","profile":"wrong"}' | Set-Content -LiteralPath $configPath -Encoding UTF8
     $invalidConfigurationRejected = $false
     try { Read-TunnelConfiguration -Path $configPath | Out-Null }

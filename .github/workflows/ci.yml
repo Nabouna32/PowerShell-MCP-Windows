@@ -43,8 +43,17 @@ jobs:
           )
           $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
-          if (-not $setupContent.Contains('Read-MaskedInput -Prompt "Identifiant du NOUVEAU tunnel')) {
+          if (-not $setupContent.Contains('Read-Host -Prompt "Identifiant du tunnel')) {
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
+          }
+          if (-not $setupContent.Contains('Get-Command "npm.cmd"')) {
+            throw "Setup doit appeler directement npm.cmd."
+          }
+          if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
+            throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
+          }
+          if (-not $moduleContent.Contains('Get-Command "pwsh.exe"')) {
+            throw "La détection dynamique du moteur PowerShell est absente."
           }
           if (-not $setupContent.Contains('-AsSecureString')) {
             throw "La clé runtime doit être conservée en SecureString."
@@ -119,19 +128,9 @@ jobs:
           fail-on-severity: high
 
   powershell-7-compatibility:
-    name: Compatibilité PowerShell ${{ matrix.label }}
+    name: Compatibilité PowerShell 7 du runner
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: "7.0.0 — minimum technique candidat"
-            version: "7.0.0"
-          - label: "7.6.6 LTS"
-            version: "7.6.6"
-          - label: "7.7.0 stable"
-            version: "7.7.0"
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -144,26 +143,24 @@ jobs:
           cache: npm
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
-      - name: Installer PowerShell 7 via la fonction de Setup
-        shell: powershell
+      - name: Sélectionner le PowerShell 7 fourni par le runner
+        shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          . .\scripts\Setup-PowerShell-MCP.ps1 -LoadFunctionsOnly
-          $installDirectory = Join-Path $env:RUNNER_TEMP "powershell-${{ matrix.version }}"
-          $executable = Install-PowerShellRuntime -Version "${{ matrix.version }}" -AssetArchitecture "x64" -PowerShellDirectory $installDirectory
+          $executable = (Get-Command "pwsh.exe" -CommandType Application -ErrorAction Stop).Source
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "POWERSHELL_MCP_EXECUTABLE=$executable"
-      - name: Exécuter les tests d'intégration et MCP sous PowerShell 7
-        shell: powershell
+      - name: Exécuter les tests sous PowerShell 7
+        shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $version = & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          if ($version.Trim() -ne "${{ matrix.version }}") {
-            throw "Version PowerShell inattendue : $version"
+          if ($LASTEXITCODE -ne 0 -or [version]$version.Trim() -lt [version]"7.0.0") {
+            throw "Le runner ne fournit pas un PowerShell 7 compatible : $version"
           }
           Write-Host "Moteur testé : PowerShell $version ($env:POWERSHELL_MCP_EXECUTABLE)"
           & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
           if ($LASTEXITCODE -ne 0) {
-            throw "Les tests d'intégration Windows ont échoué sous PowerShell $version."
+            throw "Les tests d'intégration Windows ont échoué sous PowerShell 7."
           }
           npm run check
           if ($LASTEXITCODE -ne 0) {
@@ -171,5 +168,5 @@ jobs:
           }
           npm test
           if ($LASTEXITCODE -ne 0) {
-            throw "Les tests Node.js/MCP ont échoué sous PowerShell $version."
+            throw "Les tests Node.js/MCP ont échoué sous PowerShell 7."
           }

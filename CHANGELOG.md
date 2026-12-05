@@ -1,7 +1,13 @@
 # Journal des modifications
 
-Version : 1.1.11  
-Dernière mise à jour : 2026-12-05 23:01:13 (Europe/Paris)
+## 0.1.13 — 2026-12-05
+
+- Corrige l'arrêt prématuré de Setup en utilisant `npm.cmd` plutôt que `npm.ps1`.
+- Permet de relancer Setup pour reconfigurer le tunnel et remplacer la clé runtime.
+- Détecte le moteur PowerShell à chaque démarrage, préversions comprises, sans installer de runtime privé.
+
+Version : 1.1.12  
+Dernière mise à jour : 2026-12-05 23:33:21 (Europe/Paris)
 
 Ce journal recense les changements notables pour les utilisateurs et les mainteneurs. Il ne remplace pas l'historique Git.
 
