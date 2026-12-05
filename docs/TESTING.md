@@ -7,7 +7,7 @@ Ce document décrit ce que les contrôles automatisés vérifient réellement et
 
 ## Vérifications locales pour les contributeurs
 
-Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du minimum technique validé 7.0.0. La CI teste PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable. Les autres versions 7 signées par Microsoft et supérieures au minimum restent acceptées avec avertissement si elles ne sont pas couvertes par la matrice. Les tests vérifient que la version la plus récente est retenue même s'il s'agit d'une préversion, et qu'une stable est préférée à une préversion de même numéro.
+Environnement attendu : Windows 10/11, Node.js 22 ou supérieur et Windows PowerShell 5.1 ou PowerShell 7 à partir du minimum technique 7.0.0. La CI vérifie aussi le PowerShell 7 préinstallé sur le runner Windows. Toute version PowerShell 7 ou ultérieure signée par Microsoft et au moins égale à 7.0.0 est acceptée, préversion comprise. Les tests vérifient que la version la plus récente est retenue même s'il s'agit d'une préversion, et qu'une stable est préférée à une préversion de même numéro.
 
 Depuis la racine du dépôt :
 
@@ -57,7 +57,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 
 La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job historique « Vérifications Windows » conserve l'exécution complète sous Windows PowerShell 5.1. Un job complémentaire exécute les tests d'intégration Windows et MCP sous le PowerShell 7 déjà fourni par le runner GitHub Actions. Le job principal conserve les mêmes tests sous Windows PowerShell 5.1.
 
-La matrice actuellement épinglée vérifie :
+Les environnements PowerShell vérifiés par la CI actuelle et les validations historiques sont :
 
 | Moteur | Version | Rôle |
 |---|---:|---|
@@ -72,7 +72,7 @@ Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'i
 
 Le paramètre `POWERSHELL_MCP_EXECUTABLE` sélectionne explicitement le binaire réellement lancé par le serveur Node.js. En production, Start le définit à partir de la détection dynamique du moteur le plus récent. Les anciens champs `powerShellExecutable` sont ignorés. Les scripts Setup et Start restent amorcés par Windows PowerShell 5.1.
 
-Les résultats CI de la PR #30 ont confirmé le succès des tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.6.6 LTS et PowerShell 7.7.0 stable sur runners x64. La CI de la PR #32 a confirmé le succès des tests d'intégration Windows et MCP sous PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. Node.js 22 et 24 sont vérifiés sous Windows PowerShell 5.1 ; les deux moteurs PowerShell 7 sont vérifiés sous Node.js 22. L'architecture ARM64 dispose des archives officielles et du chemin d'installation correspondant, mais n'est pas encore exécutée par la matrice CI.
+Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle vérifie Node.js 22 et 24 sous Windows PowerShell 5.1 et exécute aussi les tests sous le PowerShell 7 fourni par le runner. L'architecture ARM64 n'est pas encore couverte par la CI.
 
 Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La matrice est un échantillon de validation et ne constitue pas une liste blanche : les versions hors matrice respectant le minimum technique restent sélectionnables, avec une réserve explicite sur l'absence de validation. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
 
