@@ -51,12 +51,11 @@ Les données locales sont stockées dans :
 
 Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
 
-## Variables d'environnement facultatives
+## Variable d'environnement facultative
 
 - `CONTROL_PLANE_TUNNEL_ID` : permet de fournir l'identifiant du tunnel à l'installation sans le saisir à l'invite.
-- `CONTROL_PLANE_API_KEY` : la clé runtime est normalement demandée de manière masquée ; ne la placez pas dans une commande, un fichier versionné ou une capture.
 
-La clé runtime n'est pas une clé API de modèle. Ne la communiquez jamais dans le chat, une issue ou une demande de fusion.
+La clé runtime est toujours demandée dans l'invite masquée. Ne la placez pas dans une variable d'environnement persistante, une commande, un fichier versionné ou une capture. Elle n'est pas une clé API de modèle et ne doit jamais être communiquée dans le chat, une issue ou une demande de fusion.
 
 ## Vérification et dépannage
 
