@@ -1,11 +1,11 @@
 # Obtenir de l'aide
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 14:20:19 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 16:00:43 (Europe/Paris)
 
 ## Avant de demander de l'aide
 
-1. Consultez les sections Installation, Démarrage et Dépannage du [README](README.md).
+1. Consultez le [démarrage rapide du README](README.md#démarrage-rapide), puis le [guide d'installation, de configuration et de dépannage](docs/INSTALLATION.md).
 2. Vérifiez que vous utilisez Windows 10/11 et Node.js 22 ou supérieur.
 3. Reproduisez le problème avec la version courante du dépôt si possible.
 4. Préparez le message d'erreur, les étapes de reproduction et les versions logicielles.
