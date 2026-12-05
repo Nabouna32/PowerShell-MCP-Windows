@@ -245,7 +245,7 @@ function Invoke-TunnelClient {
     finally {
         try {
             if ($started -and -not $process.WaitForExit(0)) {
-                Stop-PowerShellMcpProcessTree -ProcessId $process.Id
+                Stop-PowerShellMcpProcessTree -ProcessId $process.Id -Confirm:$false -WhatIf:$false
                 if (-not $process.WaitForExit(5000)) {
                     throw "Le processus tunnel-client n'a pas terminé après la demande d'arrêt."
                 }
