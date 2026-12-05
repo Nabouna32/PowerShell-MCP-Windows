@@ -37,7 +37,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 ## Moteur PowerShell
 
-Windows PowerShell 5.1 reste le moteur historique et le moteur par défaut si l'utilisateur ignore la proposition de Setup. Le minimum technique PowerShell 7 est 7.0.0 ; les tests d'intégration Windows et MCP ont réussi sur cette version dans la CI de la PR #32. La CI teste 7.0.0, 7.6.6 LTS et 7.7.0 stable ; les autres versions signées par Microsoft et supérieures au minimum restent sélectionnables, mais leur fonctionnement n'est pas garanti par la matrice. Les préversions plus récentes sont acceptées avec avertissement et ne sont pas recommandées en production.
+Windows PowerShell 5.1 reste le moteur historique et le choix proposé si aucune installation PowerShell 7 compatible n'est détectée et que l'utilisateur ignore la recommandation d'installation. Le minimum technique PowerShell 7 est 7.0.0 ; les tests d'intégration Windows et MCP ont réussi sur cette version dans la CI de la PR #32. La CI teste 7.0.0, 7.6.6 LTS et 7.7.0 stable ; les autres versions signées par Microsoft et supérieures au minimum restent sélectionnables, mais leur fonctionnement n'est pas garanti par la matrice. Les préversions plus récentes sont acceptées avec avertissement et ne sont pas recommandées en production.
 
 Le choix est enregistré dans `config.json` sous `powerShellExecutable`. Start vérifie que le chemin existe, puis le transmet au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Si le chemin configuré n'existe plus, le démarrage échoue explicitement : il ne bascule pas vers un autre moteur. Les anciennes configurations sans ce champ conservent explicitement Windows PowerShell 5.1.
 
