@@ -173,6 +173,42 @@ function ConvertTo-WindowsCommandLineArgument {
     return $builder.ToString()
 }
 
+function Stop-PowerShellMcpProcessTree {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][int]$ProcessId)
+
+    if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+        throw "La variable Windows SystemRoot est absente ; l'arbre de processus ne peut pas être arrêté."
+    }
+
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = Join-Path $env:SystemRoot "System32\\taskkill.exe"
+    $startInfo.Arguments = "/PID $ProcessId /T /F"
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+
+    $killer = [Diagnostics.Process]::new()
+    $killer.StartInfo = $startInfo
+    try {
+        if (-not $killer.Start()) {
+            throw "taskkill.exe n'a pas pu démarrer."
+        }
+        if (-not $killer.WaitForExit(5000)) {
+            $killer.Kill()
+            if (-not $killer.WaitForExit(1000)) {
+                throw "taskkill.exe n'a pas pu être arrêté après son délai maximal."
+            }
+            throw "taskkill.exe n'a pas répondu dans le délai de cinq secondes."
+        }
+        if ($killer.ExitCode -ne 0) {
+            throw "taskkill.exe n'a pas confirmé l'arrêt de l'arbre de processus $ProcessId."
+        }
+    }
+    finally {
+        $killer.Dispose()
+    }
+}
+
 function Invoke-TunnelClient {
     [CmdletBinding()]
     param(
@@ -188,15 +224,27 @@ function Invoke-TunnelClient {
 
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
+    $started = $false
     try {
         if (-not $process.Start()) {
             throw "Le processus tunnel-client n'a pas pu démarrer."
         }
+        $started = $true
         $process.WaitForExit()
         return $process.ExitCode
     }
     finally {
-        $process.Dispose()
+        try {
+            if ($started -and -not $process.WaitForExit(0)) {
+                Stop-PowerShellMcpProcessTree -ProcessId $process.Id
+                if (-not $process.WaitForExit(5000)) {
+                    throw "Le processus tunnel-client n'a pas terminé après la demande d'arrêt."
+                }
+            }
+        }
+        finally {
+            $process.Dispose()
+        }
     }
 }
 
@@ -264,4 +312,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
