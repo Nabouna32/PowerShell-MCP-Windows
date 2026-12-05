@@ -33,7 +33,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 1. Cloner le dépôt sur le PC Windows.
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
-3. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. L'identifiant du tunnel et la clé runtime sont demandés si les variables d'environnement correspondantes ne sont pas définies.
+3. Lancer `Setup.cmd`, accepter l'élévation UAC et suivre les invites. L'identifiant du tunnel peut être fourni par `CONTROL_PLANE_TUNNEL_ID` ; la clé runtime est toujours demandée dans une invite masquée.
 4. Une fois l'installation terminée, lancer `Start.cmd` et garder la fenêtre ouverte.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).
