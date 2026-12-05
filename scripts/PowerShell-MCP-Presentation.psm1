@@ -153,7 +153,7 @@ function Invoke-TunnelClientWithPresentation {
                     $errorEnded = $true
                 }
                 else {
-                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component
+                    Write-PowerShellMcpLogLine -Line $line -DefaultComponent $Component | Out-Null
                     $errorTask = $process.StandardError.ReadLineAsync()
                 }
             }
