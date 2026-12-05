@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.0.0  
-Dernière mise à jour : 2026-12-05 15:34:55 (Europe/Paris)
+Version : 1.0.1  
+Dernière mise à jour : 2026-12-05 15:43:34 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -65,6 +65,6 @@ Le serveur expose `powershell_execute` avec :
 - `workingDirectory` : répertoire de travail facultatif ;
 - `timeoutSeconds` : entier de 1 à 100, valeur par défaut 90.
 
-La sortie standard et la sortie d'erreur sont capturées avec une limite combinée de 4 Mio par appel. En cas de timeout ou de dépassement de cette limite, le serveur demande l'arrêt de l'arbre de processus PowerShell et attend la fin de cette demande avant de produire le résultat.
+La sortie standard et la sortie d'erreur sont capturées avec une limite combinée de 4 Mio par appel. En cas de timeout ou de dépassement de cette limite, le serveur demande l'arrêt de l'arbre de processus PowerShell. Si le système ne confirme pas cet arrêt, l'appel échoue explicitement après un délai borné et indique que le processus peut encore être actif.
 
 Le protocole MCP utilise stdout. Les messages de diagnostic du serveur doivent rester sur stderr.
