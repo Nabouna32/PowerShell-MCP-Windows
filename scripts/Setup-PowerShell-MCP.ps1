@@ -129,6 +129,10 @@ if ($isInstalledRuntime) {
 
 $hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath -ScriptArguments @("-WaitAtEnd")
 if ($null -ne $hostExitCode) {
+    if ($WaitAtEnd) {
+        Write-Information -MessageData "Fin du programme. Appuyez sur une touche pour fermer cette fenêtre..." -InformationAction Continue
+        [void][Console]::ReadKey($true)
+    }
     exit $hostExitCode
 }
 
