@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.5  
-Dernière mise à jour : 2026-12-06 01:56:00 (Europe/Paris)
+Version : 1.1.6  
+Dernière mise à jour : 2026-12-06 06:41:32 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -89,15 +89,17 @@ Ne publiez jamais ce serveur sur un endpoint HTTP public non authentifié et ne 
 - Les processus PowerShell enfants ne doivent pas recevoir cette clé.
 - Les fichiers locaux, les secrets et les journaux sensibles ne doivent jamais être ajoutés au dépôt.
 
-DPAPI CurrentUser lie le secret au compte Windows courant ; ce mécanisme n'est pas un coffre-fort multi-utilisateur et ne protège pas contre un code malveillant exécuté avec les mêmes privilèges.
+DPAPI CurrentUser protège le secret au repos en le liant au profil et aux identifiants du compte Windows courant. Ce chiffrement n'est pas une frontière de sécurité contre un programme malveillant exécuté sous ce même compte : un tel programme peut demander à DPAPI de déchiffrer le fichier. Il ne protège pas non plus contre un administrateur ou contre la compromission du processus qui détient le secret en mémoire. La suppression de CONTROL_PLANE_API_KEY de l'environnement du serveur empêche sa transmission ordinaire aux processus PowerShell enfants ; elle ne protège pas le secret contre un autre processus disposant des mêmes droits. En cas de suspicion de compromission, révoquez la clé runtime dans OpenAI, créez-en une nouvelle avec uniquement Tunnels Read + Use sur le tunnel concerné, puis reconfigurez localement le serveur sans jamais publier la clé.
 
 ## Contrat de l'outil
 
 Le serveur expose `powershell_execute` avec :
 
 - `script` : script PowerShell non vide ;
-- `workingDirectory` : répertoire de travail facultatif ;
+- `workingDirectory` : chemin facultatif vers un répertoire existant ; un chemin absent, vide ou désignant un fichier est refusé. Lorsqu'il est omis, le serveur utilise explicitement son répertoire de travail courant (`process.cwd()`).
 - `timeoutSeconds` : entier de 1 à 100, valeur par défaut 90.
+
+Le serveur accepte au maximum quatre commandes PowerShell simultanées. Un cinquième appel est refusé immédiatement avec une erreur MCP explicite ; il n'est pas mis en file d'attente. Une place est libérée lorsque le processus enfant se termine. Si l'arrêt d'un processus ne peut pas être confirmé, sa place reste réservée tant que le processus n'a pas émis son événement de fermeture.
 
 La sortie standard et la sortie d'erreur sont capturées avec une limite combinée de 4 Mio par appel. En cas de timeout ou de dépassement de cette limite, le serveur demande l'arrêt de l'arbre de processus PowerShell. Si le système ne confirme pas cet arrêt, l'appel échoue explicitement après un délai borné et indique que le processus peut encore être actif.
 

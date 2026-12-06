@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { StringDecoder } from "node:string_decoder";
 
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+const MAX_CONCURRENT_EXECUTIONS = 4;
+let activeExecutions = 0;
 const TERMINATION_FAILURE_GRACE_MS = 1000;
 const TASKKILL_TIMEOUT_MS = 5000;
 
@@ -62,7 +65,21 @@ export async function executePowerShell({
     throw new Error("La variable Windows SystemRoot est absente.");
   }
 
-  const cwd = workingDirectory ? path.resolve(workingDirectory) : process.cwd();
+  if (workingDirectory !== undefined && (typeof workingDirectory !== "string" || workingDirectory.length === 0)) {
+    throw new Error("workingDirectory doit être un chemin non vide lorsqu'il est fourni.");
+  }
+  const cwd = workingDirectory === undefined ? process.cwd() : path.resolve(workingDirectory);
+  if (workingDirectory !== undefined) {
+    let directoryStats;
+    try {
+      directoryStats = await stat(cwd);
+    } catch (error) {
+      throw new Error("Impossible de vérifier le répertoire de travail demandé : " + error.message, { cause: error });
+    }
+    if (!directoryStats.isDirectory()) {
+      throw new Error("Le chemin workingDirectory existe mais ne désigne pas un répertoire.");
+    }
+  }
   const executableOverride = process.env.POWERSHELL_MCP_EXECUTABLE;
   if (executableOverride !== undefined && executableOverride.trim().length === 0) {
     throw new Error("POWERSHELL_MCP_EXECUTABLE est défini mais ne contient aucun chemin.");
@@ -76,9 +93,22 @@ export async function executePowerShell({
       "v1.0",
       "powershell.exe"
     );
+  if (activeExecutions >= MAX_CONCURRENT_EXECUTIONS) {
+    throw new Error("Limite de concurrence atteinte : quatre commandes PowerShell sont déjà en cours. Réessayez lorsque l'une d'elles sera terminée.");
+  }
+  activeExecutions += 1;
+  let slotReleased = false;
+  let childStarted = false;
+  const releaseSlot = () => {
+    if (!slotReleased) {
+      slotReleased = true;
+      activeExecutions -= 1;
+    }
+  };
   const startedAt = performance.now();
 
-  return await new Promise((resolve, reject) => {
+  try {
+    return await new Promise((resolve, reject) => {
     const child = spawn(
       executable,
       ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"],
@@ -89,6 +119,7 @@ export async function executePowerShell({
         env: process.env
       }
     );
+    childStarted = true;
 
     let stdout = "";
     let stderr = "";
@@ -150,6 +181,7 @@ export async function executePowerShell({
     child.once("error", (error) => {
       clearTimeout(timeout);
       if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
+      releaseSlot();
       if (!settled) {
         settled = true;
         reject(new Error("Impossible de démarrer PowerShell : " + error.message));
@@ -160,6 +192,7 @@ export async function executePowerShell({
       clearTimeout(timeout);
       if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
       if (terminationPromise) await terminationPromise;
+      releaseSlot();
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
       if (!settled) {
@@ -198,5 +231,9 @@ export async function executePowerShell({
       Buffer.from([0xef, 0xbb, 0xbf]),
       Buffer.from(scriptInput, "utf8")
     ]));
-  });
+    });
+  } catch (error) {
+    if (!childStarted) releaseSlot();
+    throw error;
+  }
 }
