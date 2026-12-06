@@ -69,7 +69,8 @@ function Expand-VerifiedReleaseArchive {
         if (-not (Test-Path -LiteralPath (Join-Path $Destination $requiredFile) -PathType Leaf)) { throw "Un fichier requis est absent de l'archive Release : $requiredFile" }
     }
     $metadata = Get-Content -LiteralPath (Join-Path $Destination "package.json") -Raw | ConvertFrom-Json
-    if ($metadata.version -cne $Version) { throw "La version du paquet extrait ne correspond pas au tag de la Release." }
+    $lockMetadata = Get-Content -LiteralPath (Join-Path $Destination "package-lock.json") -Raw | ConvertFrom-Json
+    if ($metadata.version -cne $Version -or $lockMetadata.version -cne $Version -or $lockMetadata.packages[""].version -cne $Version) { throw "Les versions du paquet et du verrou npm ne correspondent pas au tag de la Release." }
 }
 
 function Get-ZipEntrySha256 {
@@ -138,6 +139,8 @@ function Install-VerifiedRelease {
     }
     else { $stageApp = $ExtractedRoot }
 
+    Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
     $npmConfigPath = Join-Path $stageApp ".npmrc"
     $npmCachePath = Join-Path $stageApp ".npm-cache"
     [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
@@ -192,7 +195,14 @@ function Install-VerifiedRelease {
             $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
             if ($marker.mode -ne "portable") { throw "Le marqueur portable a changé pendant la mise à jour." }
             $marker.version = $Version
-            $marker | ConvertTo-Json | Set-Content -LiteralPath $markerPath -Encoding UTF8
+            $markerTemporaryPath = $markerPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+            try {
+                $marker | ConvertTo-Json | Set-Content -LiteralPath $markerTemporaryPath -Encoding UTF8
+                Move-Item -LiteralPath $markerTemporaryPath -Destination $markerPath -Force
+            }
+            finally {
+                if (Test-Path -LiteralPath $markerTemporaryPath -PathType Leaf) { Remove-Item -LiteralPath $markerTemporaryPath -Force }
+            }
         }
         else {
             Protect-PowerShellMcpRuntime -Path $RuntimeRoot
@@ -238,7 +248,7 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $releaseApiUrl = "https://api.github.com/repos/Nabouna32/PowerShell-MCP-Windows/releases/latest"
     try {
-        $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28"; "User-Agent" = "PowerShell-MCP-Windows-Updater" } -Method Get
+        $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -UserAgent "PowerShell-MCP-Windows-Updater" -Method Get
     }
     catch {
         Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
