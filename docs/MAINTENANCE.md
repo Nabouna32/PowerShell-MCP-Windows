@@ -1,6 +1,6 @@
 # Maintenance du dépôt
 
-Version : 1.1.2  
+Version : 1.1.3  
 Dernière mise à jour : 2026-12-06
 
 Ce document décrit les automatisations réellement utilisées et les responsabilités de maintenance. Les fichiers YAML restent les sources de vérité des calendriers et permissions.
@@ -12,7 +12,7 @@ Ce document décrit les automatisations réellement utilisées et les responsabi
 | CI Windows | [ci.yml](../.github/workflows/ci.yml) | Tests Node.js, analyse syntaxique PowerShell, PSScriptAnalyzer, intégration Windows et vérifications du paquet. |
 | CodeQL | [codeql.yml](../.github/workflows/codeql.yml) | Analyse JavaScript/TypeScript sur les PR, les changements de main et chaque semaine. |
 | Dependabot | [dependabot.yml](../.github/dependabot.yml) | Vérification quotidienne des dépendances npm et des actions GitHub. |
-| Versions des composants | [component-updates.yml](../.github/workflows/component-updates.yml) | Surveillance quotidienne de tunnel-client et des lignes LTS Node.js ; PR sans fusion automatique. |
+| Versions des composants | [component-updates.yml](../.github/workflows/component-updates.yml) | Surveillance hebdomadaire de tunnel-client et des lignes LTS Node.js ; PR sans fusion automatique. |
 
 ## PowerShell
 
@@ -24,7 +24,7 @@ Le projet n'impose ni version PowerShell, ni emplacement, ni signature Authentic
 
 Node.js 22 ou supérieur avec npm.cmd est requis par le package. Setup accepte les installations utilisateur et portables accessibles depuis PATH. Le manifeste scripts/component-versions.json suit les lignes LTS Node.js 22, 24 et 26 ; la CI les teste en parallèle.
 
-La surveillance quotidienne vérifie les versions LTS et crée une PR si le manifeste doit évoluer. Elle ne modifie aucun PC et ne fusionne aucune PR automatiquement.
+La surveillance hebdomadaire vérifie les versions LTS et crée une PR si le manifeste doit évoluer. Elle ne modifie aucun PC et ne fusionne aucune PR automatiquement.
 
 ## Client tunnel
 
@@ -52,11 +52,11 @@ Start consulte les Releases stables du dépôt et demande confirmation avant d'a
 
 L'archive et son fichier SHA-256 proviennent de la même Release GitHub : ce contrôle détecte une corruption de téléchargement, mais ne constitue pas une signature indépendante de l'éditeur.
 
-## Maintenance quotidienne
+## Maintenance planifiée
 
-Le workflow component-updates.yml s'exécute chaque jour à 03:00, heure de Paris. Il surveille les versions officielles de tunnel-client et les lignes LTS Node.js. Les PR générées ne sont jamais fusionnées automatiquement.
+Le workflow component-updates.yml s'exécute chaque dimanche à 04:00, heure de Paris. Il surveille les versions officielles de tunnel-client et les lignes LTS Node.js. Les PR générées ne sont jamais fusionnées automatiquement.
 
-Dependabot surveille npm et GitHub Actions, avec au maximum une PR ouverte par écosystème. Toutes les mises à jour sont revues et fusionnées individuellement après CI verte sur le SHA exact.
+Dependabot surveille toujours npm et GitHub Actions quotidiennement, avec au maximum une PR ouverte par écosystème. Sa fréquence sera traitée séparément dans le lot maintenance/CI.
 
 ## Validation réelle
 

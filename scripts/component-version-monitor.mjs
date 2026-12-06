@@ -178,7 +178,7 @@ export function renderComponentSummary(manifest, ciWorkflowContent, changed) {
     .join("  \n");
 
   return [
-    "## Surveillance quotidienne des composants",
+    "## Surveillance hebdomadaire des composants",
     "",
     `- Client tunnel : ${manifest.tunnelClient.tag}`,
     `- Lignes LTS Node.js prises en charge : ${supportedMajors.join(", ")}`,

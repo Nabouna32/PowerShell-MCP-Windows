@@ -2,7 +2,7 @@ name: Surveillance des versions des composants
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 4 * * 0"
       timezone: "Europe/Paris"
   workflow_dispatch:
 
@@ -46,7 +46,7 @@ jobs:
           commit-message: "Mettre à jour les versions surveillées"
           title: "[Maintenance] Mettre à jour les versions des composants"
           body: |
-            Cette PR est générée par la surveillance quotidienne à 03:00, heure de Paris.
+            Cette PR est générée par la surveillance hebdomadaire, chaque dimanche à 04:00, heure de Paris.
 
             Elle met à jour le manifeste versionné après vérification des releases officielles et des empreintes SHA-256 des archives tunnel téléchargées.
 
