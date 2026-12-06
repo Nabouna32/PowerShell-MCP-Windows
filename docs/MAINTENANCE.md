@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
 Version : 1.0.6  
-Dernière mise à jour : 2026-12-06 01:37:40 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 01:43:25 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -40,13 +40,13 @@ Ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
 
 Le manifeste `scripts/component-versions.json` suit les lignes LTS Node.js actives et leur dernier correctif depuis le calendrier officiel `nodejs/Release` et `nodejs.org/dist/index.json`. Au 2026-12-06, les lignes LTS actives sont 22, 24 et 26.
 
-La CI teste actuellement Node.js 22 et 24. L'ajout de Node.js 26 attend l'arbitrage humain de l'issue [#38](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38). Le résumé quotidien signale tout écart entre les lignes LTS amont et les versions réellement testées. La matrice CI ne constitue pas une liste blanche d'exécution.
+La CI teste actuellement Node.js 22 et 24. L'ajout de Node.js 26 attend l'arbitrage humain de l'issue [#38](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38). Le résumé quotidien signale tout écart entre les lignes LTS amont et les versions réellement testées. Les versions testées par la CI ne constituent pas une liste blanche d'exécution.
 
 ## Surveillance des composants
 
 Le manifeste canonique [scripts/component-versions.json](../scripts/component-versions.json) épingle la version de tunnel-client et le SHA-256 de chaque archive Windows (AMD64 et ARM64). Setup vérifie cette empreinte avant de copier uniquement l'entrée `tunnel-client.exe` de l'archive dans le runtime protégé.
 
-Le workflow [component-updates.yml](../.github/workflows/component-updates.yml) s'exécute chaque jour à 03:00, heure de Paris. Il contrôle la dernière release officielle tunnel-client, les versions LTS Node.js et les releases des séries PowerShell stable/LTS. Lorsqu'une version change, il calcule les SHA-256 des nouvelles archives tunnel téléchargées, vérifie leur concordance avec le digest de l'asset GitHub et met à jour le manifeste. Une PR de maintenance est créée ou actualisée ; aucune fusion automatique n'est activée. En l'absence de changement, le résumé indique les versions vérifiées. Toute erreur réseau, API, asset ou empreinte fait échouer le workflow.
+Le workflow [component-updates.yml](../.github/workflows/component-updates.yml) vise une exécution chaque jour à 03:00, heure de Paris. GitHub Actions peut retarder un déclenchement planifié ; cet horaire n'est pas une garantie temps réel. Il contrôle la dernière release officielle tunnel-client, les versions LTS Node.js et les releases des séries PowerShell stable/LTS. Lorsqu'une version change, il calcule les SHA-256 des nouvelles archives tunnel téléchargées, vérifie leur concordance avec le digest de l'asset GitHub et met à jour le manifeste. Une PR de maintenance est créée ou actualisée ; aucune fusion automatique n'est activée. En l'absence de changement, le résumé indique les versions vérifiées. Toute erreur réseau, API, asset ou empreinte fait échouer le workflow.
 
 La surveillance et les PR ne mettent jamais à jour un PC. Le Setup installé conserve sa copie protégée du manifeste ; la procédure de mise à jour manuelle du runtime existant reste soumise à l'arbitrage [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
 
