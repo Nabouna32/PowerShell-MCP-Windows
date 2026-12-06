@@ -136,6 +136,84 @@ test("refuse le cinquième appel simultané puis libère une place à la fin", a
   }
 });
 
+test("exécute un script multiligne en préservant les lignes vides", async () => {
+  const result = await executePowerShell({
+    script: [
+      "$lines = @(",
+      "  'première ligne',",
+      "  '',",
+      "  'troisième ligne'",
+      ")",
+      "[Console]::Write(($lines -join '|'))"
+    ].join("\r\n"),
+    timeoutSeconds: 10
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "première ligne||troisième ligne");
+});
+
+test("transmet correctement les here-strings avec des lignes vides", async () => {
+  const result = await executePowerShell({
+    script: [
+      "$value = @'",
+      "première ligne",
+      "",
+      "troisième ligne",
+      "'@",
+      "[Console]::Write($value.TrimEnd().Replace([Environment]::NewLine, '|'))"
+    ].join("\r\n"),
+    timeoutSeconds: 10
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "première ligne||troisième ligne");
+});
+
+test("exécute les fonctions définies dans le script transmis sur stdin", async () => {
+  const result = await executePowerShell({
+    script: [
+      "function Get-McpGreeting {",
+      "  param([string]$Name)",
+      "  return 'bonjour ' + $Name",
+      "}",
+      "",
+      "[Console]::Write((Get-McpGreeting -Name 'MCP'))"
+    ].join("\r\n"),
+    timeoutSeconds: 10
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "bonjour MCP");
+});
+
+test("capture une erreur PowerShell non terminante sans interrompre le script", async () => {
+  const result = await executePowerShell({
+    script: [
+      "$ErrorActionPreference = 'Continue'",
+      "Write-Error -Message 'non-terminating-error-marker'",
+      "[Console]::Write('script-continued')"
+    ].join("\r\n"),
+    timeoutSeconds: 10
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "script-continued");
+  assert.match(result.stderr, /non-terminating-error-marker/);
+});
+
+test("capture une sortie stderr volumineuse sans la tronquer", async () => {
+  const expectedBytes = 2 * 1024 * 1024;
+  const result = await executePowerShell({
+    script: "[Console]::Error.Write('e' * " + expectedBytes + ")",
+    timeoutSeconds: 15
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout, "");
+  assert.equal(Buffer.byteLength(result.stderr, "utf8"), expectedBytes);
+});
+
 test("propage le code de sortie d'une commande native Windows", async () => {
   const result = await executePowerShell({
     script: "cmd.exe /d /c exit 17",
