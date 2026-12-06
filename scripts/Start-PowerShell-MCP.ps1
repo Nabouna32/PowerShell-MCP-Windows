@@ -1,7 +1,6 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference = "Stop"
 $runtimeRoot = Split-Path -Parent $PSScriptRoot
-$runtimeScripts = $PSScriptRoot
 $appRoot = $runtimeRoot
 $localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
 $secretPath = Join-Path $localRoot "secrets\control-plane-api-key.dpapi"
@@ -24,11 +23,7 @@ try {
     }
 
     $config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
-    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot -Portable
-    $nodePath = $nodeRuntime.NodePath
-    $npmPath = $nodeRuntime.NpmPath
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
-    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot -Portable
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable
 
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
@@ -39,7 +34,7 @@ try {
     try {
         Copy-Item -LiteralPath $updateScriptPath -Destination $updateHelperPath
         Copy-Item -LiteralPath $updateModulePath -Destination $updateHelperModulePath
-        & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateHelperModulePath -Portable
+        & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -ModulePath $updateHelperModulePath -Portable
         $updateExitCode = $LASTEXITCODE
     }
     finally {

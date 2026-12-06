@@ -18,7 +18,7 @@ $profileName = "powershell-recovery"
 
 function Install-NodeDependency {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$NpmCommandPath, [Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot, [Parameter(Mandatory)][string]$NpmConfigPath, [Parameter(Mandatory)][string]$NpmCachePath, [switch]$Portable)
+    param([Parameter(Mandatory)][string]$NpmCommandPath, [Parameter(Mandatory)][string]$NpmConfigPath, [Parameter(Mandatory)][string]$NpmCachePath)
     if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) { throw 'Le lanceur npm doit être npm.cmd ou npm.exe.' }
     if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) { throw "La configuration npm est absente : $NpmConfigPath" }
     $names = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
@@ -79,6 +79,7 @@ function Select-PowerShellExecutable {
 function Protect-PowerShellMcpRuntimeForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
+    $null = $Path
     return
 }
 function Assert-PowerShellMcpRuntimePathForMode {
@@ -114,7 +115,6 @@ if ($null -ne $hostExitCode) {
 $script:portableMode = $true
 $runtimeRoot = $sourceRoot
 $appRoot = $sourceRoot
-$runtimeScripts = $PSScriptRoot
 $localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
 
 $binaryDirectory = Join-Path $runtimeRoot "bin"
@@ -129,7 +129,6 @@ try {
 
     $appRoot = $runtimeRoot
     $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot -Portable
-    $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
 
@@ -141,7 +140,7 @@ try {
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
     Push-Location $appRoot
     try {
-        Install-NodeDependency -NpmCommandPath $npmPath -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot -NpmConfigPath $npmConfigPath -NpmCachePath $npmCachePath -Portable:$script:portableMode
+        Install-NodeDependency -NpmCommandPath $npmPath -NpmConfigPath $npmConfigPath -NpmCachePath $npmCachePath
     }
     finally {
         Pop-Location

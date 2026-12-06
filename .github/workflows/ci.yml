@@ -78,7 +78,7 @@ jobs:
           if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
             throw "Setup doit préparer les dépendances et les profils du dossier portable."
           }
-          if (-not $startContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Initialize-PowerShellMcpNodeEnvironment") -or $startContent.Contains("Program Files")) {
+          if (-not $startContent.Contains("Resolve-PowerShellMcpExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or $startContent.Contains("Program Files")) {
             throw "Start doit utiliser le dossier portable et préserver l'environnement utilisateur."
           }
           if (-not $setupLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")) {

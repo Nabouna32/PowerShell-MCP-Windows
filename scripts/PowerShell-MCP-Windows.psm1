@@ -329,6 +329,9 @@ function Initialize-PowerShellMcpNodeEnvironment {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot, [switch]$Portable)
     # Keep the user's normal Windows environment unchanged.
+    $null = $NodeDirectory
+    $null = $RuntimeRoot
+    $null = $Portable
     return
 }
 

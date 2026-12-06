@@ -3,8 +3,6 @@
 param(
     [Parameter(Mandatory)][string]$RuntimeRoot,
     [Parameter(Mandatory)][string]$AppRoot,
-    [Parameter(Mandatory)][string]$NodePath,
-    [Parameter(Mandatory)][string]$NpmPath,
     [Parameter(Mandatory)][string]$ModulePath,
     [string]$MinimumVersion,
     [switch]$Portable,
@@ -13,6 +11,8 @@ param(
 )
 $ErrorActionPreference = "Stop"
 Import-Module -Name $ModulePath -Force
+$nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $RuntimeRoot -Portable:$Portable
+$script:NpmPath = $nodeRuntime.NpmPath
 
 function Write-UpdateMessage {
     param([Parameter(Mandatory)][string]$Message)
@@ -140,7 +140,7 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot, [string]$Version)
+    param([string]$ExtractedRoot, [string]$StageRoot)
     $stageApp = Join-Path $StageRoot "application"
     if (-not $Portable) {
         New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
@@ -163,7 +163,7 @@ function Install-VerifiedRelease {
         $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
         Push-Location $stageApp
         try {
-            & $NpmPath ci --no-audit --no-fund
+            & $script:NpmPath ci --no-audit --no-fund
             if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
         }
         finally { Pop-Location }
@@ -305,7 +305,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Version $latestVersionText
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }
