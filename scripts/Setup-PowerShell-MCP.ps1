@@ -437,14 +437,6 @@ try {
         }
     }
     $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
-        $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
-        try {
-            $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
-        }
-        finally {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
-        }
-        $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
         $serverPath = Join-Path $appRoot "src\server.mjs"
         Assert-PowerShellMcpRuntimeExecutableForMode -Path $serverPath | Out-Null
