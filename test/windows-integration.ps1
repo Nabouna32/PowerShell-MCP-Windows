@@ -357,7 +357,7 @@ try {
     $env:NODE_OPTIONS = "--require C:\untrusted.js"
     $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
     $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
-    Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache")
+    Install-NodeDependency -NpmCommandPath $fakeNpmPath -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache")
     $nodeOptionsEnvironment = Get-Content -LiteralPath $nodeOptionsLog
     $npmConfigEnvironment = Get-Content -LiteralPath $npmConfigLog
     $nodeTlsEnvironment = Get-Content -LiteralPath $nodeTlsLog
@@ -377,11 +377,11 @@ try {
 
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 23" + $lineBreak), [Text.Encoding]::ASCII)
     $npmFailureRejected = $false
-    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
+    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
     catch { $npmFailureRejected = $true }
     Assert-True $npmFailureRejected "Un échec de npm.cmd a été ignoré."
     $npmPowerShellRejected = $false
-    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
+    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
     catch { $npmPowerShellRejected = $true }
     Assert-True $npmPowerShellRejected "Setup a accepté le lanceur npm.ps1 qui peut terminer son processus PowerShell."
     $identifierKeys = @(

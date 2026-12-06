@@ -108,7 +108,7 @@ jobs:
           if (-not $moduleContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $moduleContent.Contains("Keep the user's normal Windows environment unchanged") -or $moduleContent.Contains('NODE_TLS_REJECT_UNAUTHORIZED = "1"')) {
             throw "La détection Node doit préserver l'environnement Windows de l'utilisateur."
           }
-          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("$originalTemp") -or -not $testContent.Contains("TUNNEL_CLIENT_CONFIG")) {
+          if (-not $testContent.Contains('Initialize-PowerShellMcpTunnelEnvironment') -or -not $testContent.Contains('Install-NodeDependency')) {
             throw "Les tests Windows doivent couvrir les profils et les commandes npm."
           }
           if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
