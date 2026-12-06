@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.1.18 — 2026-12-06
+
+- Refuse explicitement un `workingDirectory` vide, absent ou qui désigne un fichier ; le répertoire courant du serveur reste le comportement documenté lorsque le paramètre est omis.
+- Limite à quatre le nombre de commandes PowerShell simultanées et refuse immédiatement les appels supplémentaires sans les mettre en file d'attente.
+- Conserve une place de concurrence jusqu'à la fermeture réelle du processus, y compris si l'arrêt ne peut pas être confirmé.
+- Clarifie la portée réelle de DPAPI CurrentUser et la procédure de révocation/rotation d'une clé runtime compromise.
+- Ajoute des tests Windows pour les répertoires invalides, la saturation à quatre appels et la libération d'une place.
+
 ## 0.1.17 — 2026-12-06
 
 - Épingle tunnel-client v0.0.22 dans un manifeste avec SHA-256 distincts pour Windows AMD64 et ARM64 ; Setup ne consulte plus la release « latest ».

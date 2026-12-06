@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.17  
-Dernière mise à jour : 2026-12-06 01:37:40 (Europe/Paris)
+Version : 0.1.18  
+Dernière mise à jour : 2026-12-06 06:41:32 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -21,6 +21,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
 - Journaux colorés avec heure locale, niveau, composant et durée des appels MCP ; les diagnostics restent séparés du flux stdio.
 - Délai d'exécution configurable et sortie limitée à 4 Mio par appel.
+- Quatre commandes PowerShell simultanées au maximum ; les appels supplémentaires sont refusés explicitement.
 - Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
 
 ## Prérequis
@@ -54,7 +55,7 @@ Pour les détails, les emplacements locaux, les contrôles et le dépannage, con
 | Paramètre | Type | Description |
 |---|---|---|
 | `script` | chaîne obligatoire | Script PowerShell à exécuter. |
-| `workingDirectory` | chaîne facultative | Répertoire de travail du processus. |
+| `workingDirectory` | chaîne facultative | Chemin facultatif ; s'il est fourni, il doit désigner un répertoire existant. Le répertoire courant du serveur est utilisé s'il est omis. |
 | `timeoutSeconds` | entier facultatif | Délai de 1 à 100 secondes ; 90 par défaut. |
 
 La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul, un timeout ou une sortie tronquée est signalé comme une erreur d'exécution.

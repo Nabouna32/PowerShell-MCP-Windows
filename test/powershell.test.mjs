@@ -30,8 +30,8 @@ function terminateProcessTreeForTest(pid) {
   });
 }
 
-async function waitForFile(filePath) {
-  const deadline = Date.now() + 5000;
+async function waitForFile(filePath, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
       return await readFile(filePath, "utf8");
@@ -40,7 +40,7 @@ async function waitForFile(filePath) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
-  throw new Error("Le processus PowerShell n'a pas créé son fichier PID.");
+  throw new Error("Le processus PowerShell n'a pas créé le fichier attendu.");
 }
 
 test("exécute un script PowerShell et récupère sa sortie", async () => {
@@ -80,6 +80,59 @@ test("respecte le répertoire de travail demandé", async () => {
     assert.equal(actualDirectory.toLowerCase(), expectedDirectory.toLowerCase());
   } finally {
     await rm(workingDirectory, { recursive: true, force: true });
+  }
+});
+
+test("refuse un répertoire de travail absent ou qui désigne un fichier", async () => {
+  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-invalid-cwd-"));
+  try {
+    await assert.rejects(
+      executePowerShell({ script: "Get-Date", workingDirectory: path.join(temporaryDirectory, "missing") }),
+      /Impossible de vérifier le répertoire de travail demandé/
+    );
+    await assert.rejects(
+      executePowerShell({ script: "Get-Date", workingDirectory: path.join(process.cwd(), "package.json") }),
+      /ne désigne pas un répertoire/
+    );
+    await assert.rejects(
+      executePowerShell({ script: "Get-Date", workingDirectory: "" }),
+      /chemin non vide/
+    );
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test("refuse le cinquième appel simultané puis libère une place à la fin", async () => {
+  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-concurrency-"));
+  const markerPaths = Array.from({ length: 4 }, (_, index) =>
+    path.join(temporaryDirectory, "started-" + index + ".txt").replaceAll("'", "''")
+  );
+  const runningCalls = markerPaths.map((markerPath) => executePowerShell({
+    script: "[IO.File]::WriteAllText('" + markerPath + "', [string]$PID); Start-Sleep -Seconds 2",
+    timeoutSeconds: 10
+  }));
+
+  try {
+    await Promise.all(markerPaths.map((markerPath) => waitForFile(markerPath, 15000)));
+    await assert.rejects(
+      executePowerShell({ script: "[Console]::Write('must-not-run')", timeoutSeconds: 10 }),
+      /Limite de concurrence atteinte : quatre commandes PowerShell/
+    );
+
+    const results = await Promise.all(runningCalls);
+    assert.equal(results.length, 4);
+    assert.ok(results.every((result) => result.exitCode === 0));
+
+    const nextResult = await executePowerShell({
+      script: "[Console]::Write('slot-released')",
+      timeoutSeconds: 10
+    });
+    assert.equal(nextResult.exitCode, 0);
+    assert.match(nextResult.stdout, /slot-released/);
+  } finally {
+    await Promise.allSettled(runningCalls);
+    await rm(temporaryDirectory, { recursive: true, force: true });
   }
 });
 
