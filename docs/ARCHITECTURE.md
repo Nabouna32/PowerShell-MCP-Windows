@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.2  
-Dernière mise à jour : 2026-12-06 01:10:55 (Europe/Paris)
+Version : 1.1.3  
+Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -61,7 +61,7 @@ Le premier lancement de Setup.cmd exécute le programme d'installation depuis le
 
 Après l'installation initiale, les lanceurs redirigent vers les scripts et modules protégés sous Program Files. Le runtime, les profils et l'état du client tunnel sont contrôlés par SYSTEM et Administrateurs ; le groupe Utilisateurs ne dispose que de lecture et d'exécution. Les chemins d'exécution sont vérifiés dans la chaîne des répertoires, le propriétaire et les permissions accordées au compte courant et à ses groupes sont examinés, les droits de suppression des sous-répertoires sont inclus, et les liens/points de réanalyse sont rejetés.
 
-Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Le chemin du Node.js utilisé est enregistré dans la configuration locale et revérifié au démarrage. Les variables NODE_ et NPM_CONFIG_ héritées sont neutralisées avant l'exécution ; npm utilise une configuration et un cache dans le runtime protégé et est installé avec `--ignore-scripts` ; la CI refuse toute dépendance ajoutant un script d'installation non examiné. PATH, COMSPEC, TEMP et TMP sont redéfinis vers des emplacements système ou runtime vérifiés. Les arbres du serveur et des dépendances sont contrôlés récursivement avant exécution. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour le processus administrateur.
+Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Le chemin du Node.js utilisé est enregistré dans la configuration locale et revérifié au démarrage. Les variables NODE_ et NPM_CONFIG_ héritées ainsi que les variables de surcharge des autorités TLS (`SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `GIT_SSL_NO_VERIFY`) sont neutralisées avant l'exécution ; `NODE_TLS_REJECT_UNAUTHORIZED=1` est imposé. npm utilise une configuration et un cache dans le runtime protégé et est installé avec `--ignore-scripts` ; la CI refuse tout hook d'installation non examiné. PATH, COMSPEC, TEMP et TMP sont redéfinis vers des emplacements système ou runtime vérifiés. Les arbres du serveur et des dépendances sont contrôlés récursivement avant exécution. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour le processus administrateur.
 
 ### Privilèges Windows
 

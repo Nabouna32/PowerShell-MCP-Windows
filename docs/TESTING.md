@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.1.5  
-Dernière mise à jour : 2026-12-06 01:10:55 (Europe/Paris)
+Version : 1.1.6  
+Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -48,7 +48,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 |---|---|
 | Analyse PowerShell | Analyse syntaxique des cinq scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
-| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de npm.cmd et propagation de son code de sortie, rejet de npm.ps1, sélection du moteur PowerShell, vérification des chemins de confiance, rejet d'un exécutable hors Program Files, application des ACL du runtime, neutralisation des variables Node/npm utilisateur, redirection des profils/états tunnel vers Program Files, vérification des racines système .NET et isolement du dossier temporaire, formatage et expurgation des journaux, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif, arrêt de l'arbre tunnel-client, empreinte SHA-256 et propagation des codes d'erreur. |
+| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de npm.cmd et propagation de son code de sortie, rejet de npm.ps1, sélection du moteur PowerShell, vérification des chemins de confiance, rejet d'un exécutable hors Program Files, application des ACL du runtime, neutralisation des variables Node/npm et des autorités TLS utilisateur, validation du SHA-256 d'une entrée ZIP valide et rejet des archives sans entrée ou avec entrées dupliquées, redirection des profils/états tunnel vers Program Files, vérification des racines système .NET et isolement du dossier temporaire, formatage et expurgation des journaux, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif, arrêt de l'arbre tunnel-client, empreinte SHA-256 et propagation des codes d'erreur. |
 | Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |

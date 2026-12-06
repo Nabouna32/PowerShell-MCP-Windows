@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.1.4  
-Dernière mise à jour : 2026-12-06 01:10:55 (Europe/Paris)
+Version : 1.1.5  
+Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -33,7 +33,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 4. Ouvrez le dossier du dépôt et lancez Setup.cmd.
 5. Le premier lancement démarre sans élévation, détecte le PowerShell compatible le plus récent dans un emplacement protégé, puis demande une seule élévation UAC avec ce moteur. En acceptant l'UAC, vous accordez votre confiance au dépôt officiel cloné pour cette première installation. Cette confiance n'est pas une signature cryptographique indépendante et ne protège pas contre une compromission préalable du dépôt ou du compte GitHub.
 6. Setup copie les scripts, modules, serveur Node.js, manifestes et dépendances, lanceurs, client tunnel, profils, état et dossier temporaire du tunnel dans %ProgramFiles%\PowerShell-MCP-Windows. Les permissions sont réglées pour que SYSTEM et Administrateurs puissent modifier le runtime, tandis que les utilisateurs ordinaires disposent uniquement de lecture/exécution.
-7. Le programme sélectionne Node.js 22 ou supérieur depuis une installation machine sous Program Files, vérifie les permissions de node.exe et de npm.cmd, puis exécute npm.cmd ci dans le dossier applicatif protégé. Les installations Node.js du profil utilisateur sont rejetées.
+7. Le programme sélectionne Node.js 22 ou supérieur depuis une installation machine sous Program Files, vérifie les permissions de node.exe et de npm.cmd, puis exécute `npm.cmd ci --ignore-scripts --no-audit --no-fund` dans le dossier applicatif protégé. La CI bloque l'ajout de hooks d'installation aux dépendances ou au projet. Les installations Node.js du profil utilisateur sont rejetées.
 8. Il ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible et protégé n'est détecté, Windows PowerShell 5.1 est utilisé.
 9. Il télécharge la dernière version Windows officielle de tunnel-client depuis les releases OpenAI dans le dossier protégé. La vérification de l'empreinte indépendante est traitée dans l'étape dédiée de l'issue #35.
 10. Il utilise CONTROL_PLANE_TUNNEL_ID si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
@@ -86,7 +86,7 @@ Le runtime applicatif est installé dans :
     │   └── src\
     └── scripts\
 
-Le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements et extractions Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
+Le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le programme copie uniquement l'entrée `tunnel-client.exe` de l'archive ZIP, vérifie son SHA-256 puis revérifie le fichier après déplacement dans le dossier protégé. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
 
 Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
 
