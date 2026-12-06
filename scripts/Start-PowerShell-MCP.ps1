@@ -129,7 +129,7 @@ try {
     if ([string]::IsNullOrWhiteSpace([string]$config.nodeExecutable)) {
         throw "La configuration ne référence pas un Node.js protégé. Relancer Setup.cmd pour migrer l'installation."
     }
-    $nodePath = Assert-PowerShellMcpTrustedExecutable -Path ([string]$config.nodeExecutable) -AllowedRoots (Get-PowerShellMcpProgramFilesRoots)
+    $nodePath = Assert-PowerShellMcpTrustedExecutable -Path ([string]$config.nodeExecutable) -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection)
     $nodeVersion = (& $nodePath --version).Trim()
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch "^v(?<version>\d+\.\d+\.\d+)$" -or [version]$Matches.version -lt [version]"22.0.0") {
         throw "Le Node.js configuré n'est pas disponible ou n'est plus compatible : $nodePath"
@@ -140,9 +140,9 @@ try {
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable:$isPortableRuntime
 
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
     $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
-    Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
     $updateModulePath = Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1"
     Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateScriptPath | Out-Null
