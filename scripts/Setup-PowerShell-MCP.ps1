@@ -261,7 +261,7 @@ try {
     finally {
         Pop-Location
         Protect-PowerShellMcpRuntimeForMode -Path $appRoot
-        Assert-PowerShellMcpTrustedTree -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+        Assert-PowerShellMcpRuntimeTreeForMode -Path $appRoot | Out-Null
     }
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot -Portable:$script:portableMode
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable:$script:portableMode
