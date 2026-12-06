@@ -385,8 +385,9 @@ try {
         }
     }
 
-    $secureKey = $null
-    if ($script:upgradeExistingRuntime) {
+    try {
+        $secureKey = $null
+        if ($script:upgradeExistingRuntime) {
         if (-not (Test-Path -LiteralPath $configPath -PathType Leaf) -or -not (Test-Path -LiteralPath $secretPath -PathType Leaf)) {
             throw "La configuration ou la clé DPAPI existante est absente ; la mise à jour initiale ne peut pas préserver l'identité du tunnel."
         }
