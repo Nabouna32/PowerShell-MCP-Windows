@@ -62,6 +62,40 @@ function Convert-SecureStringToPlainText {
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
 try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipSourceDirectory = Join-Path $temporaryRoot "zip-source"
+    $zipReleaseDirectory = Join-Path $zipSourceDirectory "release"
+    New-Item -ItemType Directory -Path $zipReleaseDirectory -Force | Out-Null
+    $zipEntryPath = Join-Path $zipReleaseDirectory "tunnel-client.exe"
+    [IO.File]::WriteAllText($zipEntryPath, "tunnel-client-fixture")
+    $zipArchivePath = Join-Path $temporaryRoot "tunnel-client.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($zipSourceDirectory, $zipArchivePath)
+    $expectedZipEntryDigest = (Get-FileHash -LiteralPath $zipEntryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $actualZipEntryDigest = Get-ZipEntrySha256 -ArchivePath $zipArchivePath -EntryName "tunnel-client.exe"
+    Assert-True ($actualZipEntryDigest -eq $expectedZipEntryDigest) "Le SHA-256 de l'entrée tunnel-client.exe dans le ZIP est incorrect."
+
+    $missingZipSource = Join-Path $temporaryRoot "zip-missing-source"
+    New-Item -ItemType Directory -Path $missingZipSource | Out-Null
+    [IO.File]::WriteAllText((Join-Path $missingZipSource "other.txt"), "other")
+    $missingZipPath = Join-Path $temporaryRoot "missing-tunnel.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($missingZipSource, $missingZipPath)
+    $missingZipEntryRejected = $false
+    try { Get-ZipEntrySha256 -ArchivePath $missingZipPath -EntryName "tunnel-client.exe" | Out-Null }
+    catch { $missingZipEntryRejected = $true }
+    Assert-True $missingZipEntryRejected "Une archive sans tunnel-client.exe a été acceptée."
+
+    $duplicateZipSource = Join-Path $temporaryRoot "zip-duplicate-source"
+    New-Item -ItemType Directory -Path (Join-Path $duplicateZipSource "first") -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $duplicateZipSource "second") -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $duplicateZipSource "first\tunnel-client.exe"), "first")
+    [IO.File]::WriteAllText((Join-Path $duplicateZipSource "second\tunnel-client.exe"), "second")
+    $duplicateZipPath = Join-Path $temporaryRoot "duplicate-tunnel.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($duplicateZipSource, $duplicateZipPath)
+    $duplicateZipEntryRejected = $false
+    try { Get-ZipEntrySha256 -ArchivePath $duplicateZipPath -EntryName "tunnel-client.exe" | Out-Null }
+    catch { $duplicateZipEntryRejected = $true }
+    Assert-True $duplicateZipEntryRejected "Une archive avec plusieurs tunnel-client.exe a été acceptée."
+
     $untrustedExecutablePath = Join-Path $temporaryRoot "untrusted.exe"
     [IO.File]::WriteAllText($untrustedExecutablePath, "untrusted")
     $untrustedExecutableRejected = $false
