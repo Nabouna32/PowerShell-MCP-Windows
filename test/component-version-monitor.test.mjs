@@ -85,8 +85,8 @@ test("selectPowerShellVersions suit les séries LTS et stable et signale une nou
     { tag_name: "v7.9.0-preview.1", draft: false, prerelease: true }
   ];
   const result = selectPowerShellVersions(releases, {
-    lts: { series: "7.6" },
-    stable: { series: "7.7" }
+    lts: { series: "7.6", version: "7.6.9" },
+    stable: { series: "7.7", version: "7.7.0" }
   });
 
   assert.equal(result.lts.version, "7.6.10");
