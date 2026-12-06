@@ -20,7 +20,7 @@ function writeLog(level, component, message, details = {}) {
 function createServer() {
   const server = new McpServer({
     name: "powershell-mcp-windows",
-    version: "0.1.18"
+    version: "0.1.19"
   });
 
   server.registerTool(

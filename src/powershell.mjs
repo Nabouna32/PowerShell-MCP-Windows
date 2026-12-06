@@ -111,7 +111,7 @@ export async function executePowerShell({
     return await new Promise((resolve, reject) => {
     const child = spawn(
       executable,
-      ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"],
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "$reader = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), [System.Text.UTF8Encoding]::new($false)); $inputScript = $reader.ReadToEnd(); Invoke-Expression $inputScript"],
       {
         cwd,
         windowsHide: true,
@@ -227,10 +227,7 @@ export async function executePowerShell({
       "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false",
       wrappedScript
     ].join("\r\n");
-    child.stdin.end(Buffer.concat([
-      Buffer.from([0xef, 0xbb, 0xbf]),
-      Buffer.from(scriptInput, "utf8")
-    ]));
+    child.stdin.end(Buffer.from(scriptInput, "utf8"));
     });
   } catch (error) {
     if (!childStarted) releaseSlot();

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.1.19 — 2026-12-06
+
+- Lit le script PowerShell complet depuis stdin en UTF-8 avant son interprétation ; les scripts multilignes, lignes vides et here-strings ne sont plus découpés en commandes indépendantes.
+- Préserve les fonctions définies dans le script, les erreurs non terminantes et les sorties stderr volumineuses.
+- Parallélise les tests Node.js 22 et 24 et épingle la validation PowerShell 7.6.10 LTS du runner par version exacte et SHA-256 de `pwsh.exe`.
+- Synchronise la version racine de package-lock.json avec package.json.
+
 ## 0.1.18 — 2026-12-06
 
 - Refuse explicitement un `workingDirectory` vide, absent ou qui désigne un fichier ; le répertoire courant du serveur reste le comportement documenté lorsque le paramètre est omis.

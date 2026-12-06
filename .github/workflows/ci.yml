@@ -161,20 +161,6 @@ jobs:
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell
         run: .\test\windows-integration.ps1
-      - name: Vérifier la syntaxe JavaScript
-        run: npm run check
-      - name: Tester PowerShell et le protocole MCP stdio
-        run: npm test
-      - name: Installer Node.js 24 pour la compatibilité
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-          cache: npm
-      - name: Vérifier Node.js 24
-        run: |
-          npm ci --no-audit --no-fund
-          npm run check
-          npm test
       - name: Auditer les dépendances
         run: npm audit --audit-level=high
       - name: Examiner les nouvelles dépendances
@@ -182,6 +168,31 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
         with:
           fail-on-severity: high
+
+  node-tests:
+    name: Tests Node.js ${{ matrix.node-version }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Installer Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Vérifier la syntaxe JavaScript
+        run: npm run check
+      - name: Tester PowerShell et le protocole MCP stdio
+        run: npm test
 
   powershell-7-compatibility:
     name: Compatibilité PowerShell 7 du runner
@@ -210,10 +221,16 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $version = & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          if ($LASTEXITCODE -ne 0 -or [version]$version.Trim() -lt [version]"7.0.0") {
-            throw "Le runner ne fournit pas un PowerShell 7 compatible : $version"
+          if ($LASTEXITCODE -ne 0 -or $version.Trim() -ne "7.6.10") {
+            throw "La version PowerShell attendue est 7.6.10 ; version détectée : $version"
+          }
+          $executableHash = (Get-FileHash -LiteralPath $env:POWERSHELL_MCP_EXECUTABLE -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedExecutableHash = "e94166ed9f376559c1359bafb08bc49e463a494c330f67644ec1d9f1ffeb5ee5"
+          if ($executableHash -cne $expectedExecutableHash) {
+            throw "L'empreinte SHA-256 du lanceur PowerShell 7.6.10 ne correspond pas à la valeur épinglée : $executableHash"
           }
           Write-Host "Moteur testé : PowerShell $version ($env:POWERSHELL_MCP_EXECUTABLE)"
+          Write-Host "SHA-256 du lanceur PowerShell : $executableHash"
           & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
           if ($LASTEXITCODE -ne 0) {
             throw "Les tests d'intégration Windows ont échoué sous PowerShell 7."
