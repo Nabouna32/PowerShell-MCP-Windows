@@ -170,7 +170,7 @@ jobs:
           fail-on-severity: high
 
   node-tests:
-    name: Tests Node.js \${{ matrix.node-version }}
+    name: Tests Node.js ${{ matrix.node-version }}
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
@@ -182,10 +182,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Installer Node.js \${{ matrix.node-version }}
+      - name: Installer Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: \${{ matrix.node-version }}
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Installer les dépendances verrouillées
         run: npm ci --no-audit --no-fund
