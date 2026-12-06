@@ -248,8 +248,8 @@ export function renderComponentSummary(manifest, ciWorkflowContent, changed) {
     nodeVersions,
     "",
     matrixMatches
-      ? "La matrice CI correspond aux lignes LTS Node.js actives."
-      : "⚠️ La CI ne couvre pas toutes les lignes LTS actives. Arbitrage humain requis : https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38",
+      ? "Les versions testées par la CI couvrent toutes les lignes LTS Node.js actives."
+      : "⚠️ La CI ne couvre pas toutes les lignes LTS actives. Arbitrage humain requis (#38) : https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38",
     "",
     changed
       ? "De nouvelles versions ou empreintes ont été détectées : une PR de maintenance sera créée ou actualisée."

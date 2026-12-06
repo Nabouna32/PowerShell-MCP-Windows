@@ -199,6 +199,6 @@ test("readCiNodeMajors compare les lignes testées et signale les LTS manquantes
   };
 
   const summary = renderComponentSummary(manifest, ciWorkflow, false);
-  assert.match(summary, /issue #38/);
+  assert.match(summary, /#38/);
   assert.match(summary, /Aucune modification de version détectée/);
 });
