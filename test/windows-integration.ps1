@@ -128,19 +128,25 @@ try {
         "echo %NODE_OPTIONS%>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
         "echo %NPM_CONFIG_USERCONFIG%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
         "echo %NODE_TLS_REJECT_UNAUTHORIZED%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
+        "echo %SSL_CERT_FILE%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
         "exit /b 0" + $lineBreak
     [IO.File]::WriteAllText($fakeNpmPath, $fakeNpmContent, [Text.Encoding]::ASCII)
     $originalNodeOptions = $env:NODE_OPTIONS
     $originalNpmUserConfig = $env:NPM_CONFIG_USERCONFIG
+    $originalSslCertFile = $env:SSL_CERT_FILE
     $env:NODE_OPTIONS = "--require C:\untrusted.js"
     $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
+    $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
     Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache")
     $npmEnvironment = Get-Content -LiteralPath $npmEnvironmentLog
     Assert-True (-not $npmEnvironment[0].Contains("--require")) "npm a hérité de NODE_OPTIONS non fiable."
     Assert-True ($npmEnvironment[1] -eq $npmConfigPath) "npm n'a pas utilisé le fichier de configuration contrôlé."
     Assert-True ($npmEnvironment[2] -eq "1") "La validation TLS Node.js n'a pas été imposée."
+    Assert-True ([string]::IsNullOrWhiteSpace($npmEnvironment[3])) "npm a hérité d'une autorité TLS utilisateur non fiable."
     Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
     Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
+    Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."
+    if ($null -eq $originalSslCertFile) { Remove-Item Env:SSL_CERT_FILE -ErrorAction SilentlyContinue } else { $env:SSL_CERT_FILE = $originalSslCertFile }
     if ($null -eq $originalNodeOptions) { Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue } else { $env:NODE_OPTIONS = $originalNodeOptions }
     if ($null -eq $originalNpmUserConfig) { Remove-Item Env:NPM_CONFIG_USERCONFIG -ErrorAction SilentlyContinue } else { $env:NPM_CONFIG_USERCONFIG = $originalNpmUserConfig }
 
