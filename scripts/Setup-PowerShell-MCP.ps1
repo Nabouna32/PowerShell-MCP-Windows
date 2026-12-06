@@ -202,6 +202,10 @@ else {
         Write-Information -MessageData "Mode portable sélectionné. Le programme sera exécuté depuis : $runtimeRoot" -InformationAction Continue
     }
     elseif ($modeChoice -eq "1") {
+        $portableMarkerPath = Join-Path $sourceRoot "portable.json"
+        if (Test-Path -LiteralPath $portableMarkerPath -PathType Leaf) {
+            Remove-Item -LiteralPath $portableMarkerPath -Force
+        }
         if ($hasInstalledRuntime) {
             $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
             & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
