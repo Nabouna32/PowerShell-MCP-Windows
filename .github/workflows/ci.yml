@@ -97,7 +97,8 @@ jobs:
             throw "Une dépendance npm ajoute un script d'installation ; une revue de sécurité est requise avant l'installation élevée."
           }
           $package = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
-          $lifecycleHooks = @("preinstall", "install", "postinstall", "prepare" | Where-Object { $package.scripts.PSObject.Properties.Name -contains $_ })
+          $lifecycleHookNames = @("preinstall", "install", "postinstall", "prepare")
+          $lifecycleHooks = @($lifecycleHookNames | Where-Object { $package.scripts.PSObject.Properties.Name -contains $_ })
           if ($lifecycleHooks.Count -gt 0) {
             throw "Le projet ajoute un hook npm exécuté pendant l'installation élevée."
           }
