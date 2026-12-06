@@ -27,7 +27,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Installation initiale
 
-1. Clonez le dépôt dans un dossier local ou extrayez l'archive portable d'une Release dans le dossier souhaité.
+1. Clonez le dépôt dans un dossier local ou téléchargez et extrayez l'archive ZIP du code source GitHub dans le dossier souhaité.
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
 4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez **Portable** pour exécuter le programme depuis ce dossier, ou **Program Files** pour en installer une copie classique.
