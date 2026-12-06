@@ -4,7 +4,7 @@
 
 - Lit le script PowerShell complet depuis stdin en UTF-8 avant son interprétation ; les scripts multilignes, lignes vides et here-strings ne sont plus découpés en commandes indépendantes.
 - Préserve les fonctions définies dans le script, les erreurs non terminantes et les sorties stderr volumineuses.
-- Parallélise les tests Node.js 22 et 24 et ajoute une validation reproductible sous PowerShell 7.6.6 LTS avec package MSI officiel et empreinte SHA-256 épinglés.
+- Parallélise les tests Node.js 22 et 24 et ajoute une validation reproductible sous PowerShell 7.6.6 LTS avec archive ZIP officielle et empreinte SHA-256 épinglées.
 - Synchronise la version racine de package-lock.json avec package.json.
 
 ## 0.1.18 — 2026-12-06
