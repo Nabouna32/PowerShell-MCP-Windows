@@ -64,7 +64,7 @@ function Install-NodeDependency {
         $env:NPM_CONFIG_AUDIT = "false"
         $env:NPM_CONFIG_FUND = "false"
 
-        & $NpmCommandPath ci --no-audit --no-fund
+        & $NpmCommandPath ci --ignore-scripts --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) {
             throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE."
         }
