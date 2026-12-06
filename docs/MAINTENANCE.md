@@ -38,7 +38,7 @@ Le dépôt publie une archive ZIP portable. L'utilisateur l'extrait dans le doss
 
 Setup installe les dépendances dans le dossier extrait, initialise les profils tunnel locaux par défaut et conserve les données dans .powershell-mcp-data. Les variables TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR déjà définies par l'utilisateur sont respectées.
 
-npm ci s'exécute normalement, scripts de cycle de vie compris. Le fichier .npmrc et le cache npm sont locaux au dossier portable ; les paramètres d'environnement temporaires utilisés pendant l'installation sont restaurés ensuite.
+npm ci s'exécute normalement, scripts de cycle de vie compris, avec la configuration, le cache et les variables npm habituels de l'utilisateur. Setup et l'updater ne créent pas de .npmrc imposé et ne neutralisent pas l'environnement npm.
 
 ## Secrets et privilèges
 
