@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.1.9  
-Dernière mise à jour : 2026-12-06 06:41:32 (Europe/Paris)
+Version : 1.2.0  
+Dernière mise à jour : 2026-12-06 07:12:43 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -42,39 +42,46 @@ Les tests Windows doivent être exécutés sur Windows ; ils ne constituent pas 
 
 ## Workflow CI Windows
 
-Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fusion et les changements de `main`. Il comporte un job Windows avec un délai maximal de 20 minutes.
+Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fusion et les changements de `main`. Ses jobs Windows s'exécutent en parallèle, chacun avec un délai maximal de 20 minutes.
 
 | Étape | Contrôle |
 |---|---|
-| Analyse PowerShell | Analyse syntaxique des cinq scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
+| Analyse PowerShell | Analyse syntaxique des cinq scripts ciblés et vérification de leur encodage UTF-8 avec BOM dans le job de vérification Windows. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
 | Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de npm.cmd et propagation de son code de sortie, rejet de npm.ps1, sélection du moteur PowerShell, isolation des erreurs par candidat lors de la découverte, classement explicite du fallback 5.1, classification de l'annulation UAC (code 1223) et des erreurs génériques de lancement, vérification des chemins de confiance, rejet d'un exécutable hors Program Files, application des ACL du runtime, neutralisation des variables Node/npm et des autorités TLS utilisateur, validation du SHA-256 d'une entrée ZIP valide et rejet des archives sans entrée ou avec entrées dupliquées, redirection des profils/états tunnel vers Program Files, vérification des racines système .NET et isolement du dossier temporaire, formatage et expurgation des journaux, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif, arrêt de l'arbre tunnel-client, empreinte SHA-256 et propagation des codes d'erreur. |
-| Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
-| Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, validation du répertoire de travail (chemin absent, vide ou fichier refusé), limite de quatre commandes simultanées et libération d'une place après fermeture, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, échec de terminaison borné, sélection des lignes LTS Node.js, suivi des séries PowerShell stable/LTS, validation des assets tunnel et vérification des SHA-256. |
+| Syntaxe et tests Node.js | Deux jobs Windows parallèles pour Node.js 22 et 24 exécutent `npm run check` et `npm test`. Les tests couvrent la négociation MCP stdio, la découverte et l'appel de l'outil, la protection de la clé runtime, les sorties standard/erreur, les scripts multilignes, les lignes vides, les here-strings, les fonctions, les erreurs non terminantes, les sorties stderr volumineuses, la validation du répertoire de travail, la limite de quatre commandes simultanées, les codes de sortie, l'Unicode, la limite combinée stdout/stderr de 4 Mio, les timeouts et l'arrêt des processus descendants, la sélection des lignes LTS Node.js, le suivi des séries PowerShell stable/LTS et la validation des assets tunnel/SHA-256. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
 | Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
 
 ## Compatibilité des moteurs PowerShell
 
-La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job historique « Vérifications Windows » conserve l'exécution complète sous Windows PowerShell 5.1. Un job complémentaire exécute les tests d'intégration Windows et MCP sous le PowerShell 7 déjà fourni par le runner GitHub Actions. Le job principal conserve les mêmes tests sous Windows PowerShell 5.1.
+La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job de vérification Windows conserve les contrôles historiques sous Windows PowerShell 5.1. Deux jobs complémentaires exécutent les tests d'intégration Windows et MCP sous le PowerShell 7 fourni par le runner GitHub Actions et sous une version LTS explicitement épinglée et téléchargée depuis la release officielle.
 
 Les environnements PowerShell vérifiés par la CI actuelle et les validations historiques sont :
 
 | Moteur | Version | Rôle |
 |---|---:|---|
 | Windows PowerShell | 5.1 (fourni par Windows) | Référence de compatibilité historique |
-| PowerShell 7 | Version préinstallée sur le runner Windows | Vérification courante, version non épinglée |
-| PowerShell 7 | 7.0.0, 7.6.6 et 7.7.0 | Versions vérifiées dans les PR précédentes |
+| PowerShell 7 | Version préinstallée sur le runner Windows | Vérification complémentaire, version non épinglée |
+| PowerShell 7 | 7.6.6 LTS | Version explicitement téléchargée, vérifiée par SHA-256 épinglé, puis utilisée pour les tests d'intégration et MCP |
+| PowerShell 7 | 7.0.0 et 7.7.0 | Versions vérifiées dans les PR précédentes |
 
-La CI valide le moteur fourni par le runner au moment du run ; elle ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt.
+La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont l'archive x64 est épinglée par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt.
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
 Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
-Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle vérifie Node.js 22 et 24 sous Windows PowerShell 5.1 et exécute aussi les tests sous le PowerShell 7 fourni par le runner. L'architecture ARM64 n'est pas encore couverte par la CI.
+Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle exécute les tests Node.js en parallèle sous Node.js 22 et 24 ; les tests MCP sont aussi exercés sous le PowerShell 7 fourni par le runner et sous PowerShell 7.6.6 LTS épinglé. L'architecture ARM64 n'est pas encore couverte par la CI.
 
 Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La matrice est un échantillon de validation et ne constitue pas une liste blanche : les versions hors matrice respectant le minimum technique restent sélectionnables, avec une réserve explicite sur l'absence de validation. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
+
+## Évaluation des outils de qualité complémentaires
+
+- **actionlint** vérifie la structure YAML des workflows GitHub Actions, leurs expressions et plusieurs erreurs de configuration. Il est pertinent pour réduire les erreurs de maintenance des fichiers CI.
+- **zizmor** recherche des configurations GitHub Actions à risque, notamment autour des permissions, des références d'actions et des contextes d'exécution. Il complète CodeQL, qui analyse ici le code JavaScript/TypeScript et non la configuration des workflows.
+- Ces deux outils ne sont pas ajoutés dans cette étape : leur adoption introduirait un nouvel exécutable ou une nouvelle action dans la chaîne CI. Il faut d'abord épingler une version et son intégrité, définir les règles bloquantes et examiner les éventuels faux positifs. Le dépôt conserve en attendant l'épinglage SHA complet des actions, les permissions minimales et `persist-credentials: false` pour checkout.
+- **Pester** apporte une structure `Describe/Context/It` et des rapports adaptés aux suites PowerShell. Le harness actuel `test/windows-integration.ps1` est autonome, fonctionne sous Windows PowerShell 5.1 et PowerShell 7 et ne nécessite pas d'installer un framework tiers. Sa migration vers Pester imposerait de convertir les simulations existantes et d'ajouter la gestion d'une dépendance PowerShell. Le gain ne justifie pas cette migration dans cette PR ; le harness actuel est conservé et son évolution reste possible si sa taille ou sa complexité rendent les assertions manuelles difficiles à maintenir.
 
 ## Analyse CodeQL
 
