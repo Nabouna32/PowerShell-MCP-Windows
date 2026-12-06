@@ -49,7 +49,7 @@ function Install-NodeDependency {
 
     $originalEnvironment = @{}
     foreach ($variable in Get-ChildItem Env:) {
-        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP")) {
+        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY")) {
             $originalEnvironment[$variable.Name] = $variable.Value
         }
     }
@@ -70,7 +70,7 @@ function Install-NodeDependency {
         }
     }
     finally {
-        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP") })) {
+        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY") })) {
             Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
         }
         foreach ($name in $originalEnvironment.Keys) {

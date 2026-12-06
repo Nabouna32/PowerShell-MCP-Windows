@@ -196,6 +196,7 @@ function Assert-PowerShellMcpTrustedPath {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $writableSids = @($identity.User.Value)
     foreach ($group in $identity.Groups) { $writableSids += $group.Value }
+    $writableSids += @("S-1-1-0", "S-1-5-11", "S-1-5-4", "S-1-5-2", "S-1-5-7")
     $writableSids = @($writableSids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544") } | Select-Object -Unique)
     $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor
         [Security.AccessControl.FileSystemRights]::AppendData -bor
@@ -330,7 +331,7 @@ function Initialize-PowerShellMcpNodeEnvironment {
     $env:TMP = $temporaryDirectory
     $env:COMSPEC = $commandProcessor
     $env:PATHEXT = ".COM;.EXE;.BAT;.CMD"
-    $environmentVariables = @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" })
+    $environmentVariables = @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY") })
     foreach ($environmentVariable in $environmentVariables) {
         Remove-Item -LiteralPath ("Env:" + $environmentVariable.Name) -ErrorAction Stop
     }
