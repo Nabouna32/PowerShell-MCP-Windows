@@ -107,7 +107,6 @@ export async function executePowerShell({
 
     let stdout = "";
     let stderr = "";
-    let outputBytes = 0;
     let outputTruncated = false;
     let timedOut = false;
     let terminationError;
@@ -142,7 +141,6 @@ export async function executePowerShell({
     };
 
     const appendOutput = (target, chunk) => {
-      outputBytes += chunk.length;
       if (target === "stdout") stdout += stdoutDecoder.write(chunk);
       else stderr += stderrDecoder.write(chunk);
     };
