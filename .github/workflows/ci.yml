@@ -237,7 +237,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Les tests Node.js/MCP ont échoué sous PowerShell 7."
           }
-powershell-7-pinned:
+  powershell-7-pinned:
     name: Compatibilité PowerShell 7.6.6 épinglée
     runs-on: windows-latest
     timeout-minutes: 20
