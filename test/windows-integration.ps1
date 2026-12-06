@@ -97,7 +97,7 @@ function Convert-SecureStringToPlainText {
 
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
-. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -NodePath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -NpmPath (Join-Path $env:SystemRoot "System32\cmd.exe") -ModulePath (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -LoadFunctionsOnly
+. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -ModulePath (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -LoadFunctionsOnly
 try {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -174,13 +174,11 @@ try {
     }
     try {
         $RuntimeRoot = $updateRuntimeRoot
-        $NodePath = "C:\Fixture\node.exe"
-        $NpmPath = $fakeNpmPath
-        $null = $NpmPath
+        $script:NpmPath = $fakeNpmPath
         $Portable = $true
         $updateStageRoot = Join-Path $updateRuntimeRoot "temp/update-stage"
         New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null
-        Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot -Version "9.9.9"
+        Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot
         $updatedPackage = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "package.json") -Raw | ConvertFrom-Json
         Assert-True ($updatedPackage.version -eq "9.9.9") "Le runtime portable n'a pas reçu la version préparée."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/config.json") -Raw).Contains("tunnel_fixture")) "La mise à jour a modifié la configuration locale."
