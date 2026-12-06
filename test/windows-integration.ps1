@@ -349,7 +349,7 @@ try {
     $fakeNpmContent = "@echo off" + $lineBreak +
         "set NODE_OPTIONS>" + '"' + $nodeOptionsLog + '"' + $lineBreak +
         "set NPM_CONFIG_USERCONFIG>" + '"' + $npmConfigLog + '"' + $lineBreak +
-        "set NODE_TLS_REJECT_UNAUTHORIZED>" + '"' + $nodeTlsLog + '"' + $lineBreak +
+        "if defined NODE_TLS_REJECT_UNAUTHORIZED (echo NODE_TLS_REJECT_UNAUTHORIZED=%NODE_TLS_REJECT_UNAUTHORIZED%) else (echo NODE_TLS_REJECT_UNAUTHORIZED=)>" + '"' + $nodeTlsLog + '"' + $lineBreak +
         "set SSL_CERT_FILE>" + '"' + $sslCertLog + '"' + $lineBreak +
         "exit /b 0" + $lineBreak
     [IO.File]::WriteAllText($fakeNpmPath, $fakeNpmContent, [Text.Encoding]::ASCII)
