@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.1.9  
-Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
+Version : 1.2.0  
+Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -27,7 +27,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Installation initiale
 
-1. Clonez le dépôt dans un dossier local ou téléchargez et extrayez l'archive ZIP du code source GitHub dans le dossier souhaité.
+1. Téléchargez l'archive ZIP de la dernière [Release officielle](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/latest) et extrayez-la dans le dossier souhaité. Vous pouvez aussi cloner le dépôt pour une installation depuis les sources de développement. N'utilisez pas l'archive ZIP automatique « Source code » de GitHub comme substitut à une Release publiée.
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
 4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez **Portable** pour exécuter le programme depuis ce dossier, ou **Program Files** pour en installer une copie classique.
