@@ -242,4 +242,4 @@ function Invoke-TunnelClientWithPresentation {
     }
 }
 
-Export-ModuleMember -Function Read-MaskedInput, Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation
+Export-ModuleMember -Function Read-MaskedInput, Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection

@@ -130,7 +130,6 @@ try {
         return $stagedBinary
     }
     try {
-        $RuntimeRoot = $updateRuntimeRoot
         $script:NpmPath = $fakeNpmPath
         $updateStageRoot = Join-Path $updateRuntimeRoot "temp/update-stage"
         New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null

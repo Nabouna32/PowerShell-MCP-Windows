@@ -204,7 +204,7 @@ function Resolve-PowerShellMcpExecutable {
     }
     else {
         $currentExecutable = $null
-        try { $currentExecutable = [string](Get-Process -Id $PID -ErrorAction Stop).Path } catch { }
+        try { $currentExecutable = [string](Get-Process -Id $PID -ErrorAction Stop).Path } catch { $currentExecutable = $null }
         $detectedPaths = @()
         if (-not [string]::IsNullOrWhiteSpace($currentExecutable)) {
             $currentName = [IO.Path]::GetFileName($currentExecutable)
