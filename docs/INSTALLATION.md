@@ -32,11 +32,11 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 1. Téléchargez l'archive ZIP de la dernière [Release officielle](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/latest) et extrayez-la dans le dossier souhaité. Vous pouvez aussi cloner le dépôt ou utiliser l'archive automatique « Source code » de GitHub ; cette dernière reste une archive des sources et ne contient pas la somme SHA-256 publiée avec une Release.
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
-4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez le mode portable pour exécuter le programme depuis ce dossier (la suppression du choix Program Files est suivie dans l'issue #50).
+4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez **Portable** pour exécuter le programme depuis ce dossier, ou **Program Files** pour en installer une copie classique.
 5. Setup utilise le moteur PowerShell disponible dans PATH ou celui qui l'a lancé, sans vérification de signature ni d'emplacement, puis demande l'élévation UAC nécessaire. Le MCP conserve les privilèges administrateur dans les deux modes.
 6. En mode Program Files, Setup copie les scripts, modules, serveur Node.js, manifestes, dépendances, lanceurs, client tunnel, profils, état et dossier temporaire dans `%ProgramFiles%\PowerShell-MCP-Windows` et applique les ACL protégées. En mode portable, ces éléments restent dans le dossier choisi et sont exécutés depuis celui-ci ; le dossier reste modifiable par son propriétaire.
 7. Dans les deux modes, Node.js 22 ou supérieur doit être installé pour tous les utilisateurs sous Program Files, avec `npm.cmd` dans le même dossier. Setup installe les dépendances MCP dans le dossier d'exécution choisi avec `npm.cmd ci --ignore-scripts --no-audit --no-fund`.
-8. Setup ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible n'est détecté dans un emplacement système de confiance, Windows PowerShell 5.1 est utilisé.
+8. Setup ne télécharge ni n'impose de version PowerShell. Le moteur disponible dans PATH ou celui qui a lancé Setup est utilisé, sans vérification de signature Microsoft ni d'emplacement.
 9. Le manifeste `scripts/component-versions.json` du dossier d'exécution sélectionne l'archive tunnel-client épinglée pour l'architecture Windows ; Setup vérifie son SHA-256 avant de copier le binaire. Le manifeste est protégé par les ACL en mode Program Files ; en mode portable, il est situé dans le dossier choisi.
 10. Setup utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée.
 11. La configuration et le secret sont stockés dans `%LOCALAPPDATA%\PowerShell-MCP-Windows` en mode Program Files, ou dans `.powershell-mcp-data` à l'intérieur du dossier portable. La clé reste protégée par DPAPI CurrentUser ; elle ne peut pas être transférée telle quelle vers un autre compte Windows ou une autre machine.
@@ -44,12 +44,12 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Moteur PowerShell utilisé
 
-- Le lanceur CMD utilise le chemin système explicite de Windows PowerShell 5.1 pour charger le script de confiance initiale. Celui-ci détecte le moteur compatible le plus récent dans un emplacement protégé, puis effectue un seul transfert vers ce moteur avec élévation UAC. Il n'y a pas de relancement intermédiaire pour changer de moteur.
+- Le lanceur CMD utilise Windows PowerShell 5.1 comme amorçage. Le script peut ensuite utiliser PowerShell depuis PATH ou le moteur qui l'a lancé ; aucune signature Microsoft ni aucun emplacement système n'est exigé.
 - Après installation, les lanceurs redirigent vers les copies protégées de Setup et Start sous Program Files. Les scripts lancés avec élévation ne sont plus chargés depuis le dépôt de développement.
-- Les commandes exécutées par powershell_execute utilisent le moteur PowerShell détecté depuis l'environnement de l'utilisateur. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucun PowerShell 7 compatible n'est détecté, Windows PowerShell 5.1 est utilisé.
+- Les commandes exécutées par powershell_execute utilisent le moteur PowerShell disponible depuis PATH ou celui sélectionné par Setup/Start, sans restriction de signature ou d'emplacement.
 - La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions hors matrice CI ne sont pas garanties.
 - Le champ powerShellExecutable des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage, sans vérification de signature ni d'emplacement.
-- La détection examine séparément chaque source (PATH, dossiers d'installation et registre). Un emplacement inaccessible, une entrée invalide ou un exécutable qui échoue à la validation est signalé puis écarté ; les autres candidats restent examinés. Si aucun PowerShell 7 fiable ne subsiste, le passage à Windows PowerShell 5.1 est annoncé explicitement.
+- La détection examine PATH, les emplacements d'installation habituels et le moteur qui a lancé le script. Un candidat absent ou qui ne démarre pas est simplement ignoré au profit du suivant.
 - Si l'invite UAC est refusée ou annulée, Setup/Start affichent un message français et retournent un code d'échec distinct (1223) ; aucun démarrage privilégié n'est présenté comme réussi.
 
 ## Démarrage

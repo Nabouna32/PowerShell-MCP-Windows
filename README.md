@@ -30,7 +30,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Prérequis
 
 - Windows 10 ou 11.
-- Windows PowerShell 5.1 est le moteur de compatibilité fourni par Windows. Si PowerShell 7 est installé, Setup et Start sélectionnent automatiquement la version PowerShell disponible dans l'environnement de l'utilisateur ; aucune version PowerShell n'est téléchargée.
+- Setup et Start utilisent PowerShell depuis PATH ou réutilisent le moteur qui les a lancés. Les installations portables et les chemins personnalisés sont acceptés ; aucune vérification de signature Microsoft ni d'emplacement n'est appliquée.
 - Node.js 22 ou supérieur installé pour tous les utilisateurs sous Program Files, avec npm.cmd dans le même dossier. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour l'exécution élevée.
 - Un tunnel OpenAI dédié et une clé runtime autorisée à l'utiliser.
 - Un compte Windows autorisé à effectuer l'élévation UAC.

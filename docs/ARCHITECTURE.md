@@ -25,7 +25,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 ## Cycle de vie
 
-1. Setup.cmd lance Windows PowerShell 5.1 depuis son chemin système explicite. Le script utilise le moteur PowerShell disponible dans PATH ou celui qui l'a lancé ; aucune vérification de signature ni d'emplacement n'est effectuée.
+1. Setup.cmd lance Windows PowerShell 5.1 depuis son chemin système explicite. Le script utilise PowerShell depuis PATH ou réutilise le moteur qui l'a lancé ; aucune vérification de signature ni d'emplacement n'est effectuée.
 2. Setup propose le choix entre Program Files et portable. En mode Program Files, les fichiers nécessaires sont copiés sous %ProgramFiles%\PowerShell-MCP-Windows et les ACL donnent le contrôle total à SYSTEM et Administrateurs, avec lecture/exécution pour les utilisateurs. En mode portable, les fichiers restent dans le dossier choisi et ne reçoivent pas ces ACL.
 3. Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files dans les deux modes. Les dépendances sont installées dans le dossier applicatif du mode choisi.
 4. Le manifeste `scripts/component-versions.json` est lu depuis le dossier d'exécution. Setup vérifie le SHA-256 de l'archive tunnel épinglée pour AMD64 ou ARM64, copie uniquement l'entrée `tunnel-client.exe`, puis vérifie le binaire copié. Les profils et l'état sont stockés sous le dossier d'exécution et TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR sont forcés vers ces dossiers.
