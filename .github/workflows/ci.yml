@@ -267,12 +267,15 @@ jobs:
           if (Test-Path -LiteralPath $installRoot) {
             throw "Le dossier réservé à PowerShell 7.6.6 existe déjà sur le runner."
           }
+          $msiLogPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-msi.log"
           $msiArguments = @(
-            "/package",
+            "/i",
             $installerPath,
             "/quiet",
             "/norestart",
-            "INSTALLFOLDER=$installRoot",
+            "/l*v",
+            $msiLogPath,
+            "INSTALLFOLDER=`"$installRoot`"",
             "USE_MU=0",
             "ENABLE_MU=0",
             "ADD_PATH=0",
@@ -282,9 +285,11 @@ jobs:
             "ADD_FILE_CONTEXT_MENU_RUNPOWERSHELL=0"
           )
           $msiexecPath = Join-Path $env:SystemRoot "System32\msiexec.exe"
-          & $msiexecPath @msiArguments
-          if ($LASTEXITCODE -notin @(0, 3010)) {
-            throw "L'installation MSI de PowerShell 7.6.6 a échoué (code $LASTEXITCODE)."
+          $installerProcess = Start-Process -FilePath $msiexecPath -ArgumentList $msiArguments -Wait -PassThru -NoNewWindow
+          $msiExitCode = $installerProcess.ExitCode
+          if ($msiExitCode -notin @(0, 3010)) {
+            Get-Content -LiteralPath $msiLogPath -Tail 60
+            throw "L'installation MSI de PowerShell 7.6.6 a échoué (code $msiExitCode)."
           }
           $executable = Join-Path $installPath "pwsh.exe"
           if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
