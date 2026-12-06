@@ -150,18 +150,18 @@ try {
     $updateHelperId = [guid]::NewGuid().ToString("N")
     $updateHelperPath = Join-Path (Join-Path $runtimeRoot "temp") ("update-helper-" + $updateHelperId + ".ps1")
     $updateHelperModulePath = Join-Path (Join-Path $runtimeRoot "temp") ("update-module-" + $updateHelperId + ".psm1")
-    Copy-Item -LiteralPath $updateScriptPath -Destination $updateHelperPath
-    Copy-Item -LiteralPath $updateModulePath -Destination $updateHelperModulePath
-    Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperPath | Out-Null
-    Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperModulePath | Out-Null
     $updateApplied = $false
     try {
+        Copy-Item -LiteralPath $updateScriptPath -Destination $updateHelperPath
+        Copy-Item -LiteralPath $updateModulePath -Destination $updateHelperModulePath
+        Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperPath | Out-Null
+        Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperModulePath | Out-Null
         & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateHelperModulePath -Portable:$isPortableRuntime
         $updateExitCode = $LASTEXITCODE
     }
     finally {
-        Remove-Item -LiteralPath $updateHelperPath -Force
-        Remove-Item -LiteralPath $updateHelperModulePath -Force
+        if (Test-Path -LiteralPath $updateHelperPath -PathType Leaf) { Remove-Item -LiteralPath $updateHelperPath -Force }
+        if (Test-Path -LiteralPath $updateHelperModulePath -PathType Leaf) { Remove-Item -LiteralPath $updateHelperModulePath -Force }
     }
     if ($updateExitCode -eq 10) {
         $updateApplied = $true
