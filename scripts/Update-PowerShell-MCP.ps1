@@ -94,7 +94,7 @@ function Get-ZipEntrySha256 {
     finally { $archive.Dispose() }
 }
 
-function Prepare-TunnelClientUpdate {
+function Get-TunnelClientUpdateBinary {
     param([string]$ExtractedRoot, [string]$StageRoot)
     $manifestPath = Join-Path $ExtractedRoot "scripts/component-versions.json"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
@@ -183,7 +183,7 @@ function Install-VerifiedRelease {
         }
     }
 
-    $tunnelBinaryStagePath = Prepare-TunnelClientUpdate -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
+    $tunnelBinaryStagePath = Get-TunnelClientUpdateBinary -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
     $backupRoot = Join-Path $StageRoot "backup"
     New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
     $replacements = [Collections.Generic.List[object]]::new()
@@ -254,6 +254,8 @@ function Install-VerifiedRelease {
 
 if ($LoadFunctionsOnly) { return }
 
+Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
+Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
 $script:preserveUpdateWorkRoot = $false
 $currentPackagePath = Join-Path $AppRoot "package.json"
 if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
