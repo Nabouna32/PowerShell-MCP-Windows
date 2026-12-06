@@ -200,12 +200,20 @@ function Install-VerifiedRelease {
     }
     catch {
         $updateError = $_
+        $rollbackErrors = [Collections.Generic.List[string]]::new()
         for ($index = $completed.Count - 1; $index -ge 0; $index--) {
             $item = $completed[$index]
-            if (Test-Path -LiteralPath $item.Target) { Remove-Item -LiteralPath $item.Target -Recurse -Force }
-            if ($item.HadBackup -and (Test-Path -LiteralPath $item.Backup)) { Move-Item -LiteralPath $item.Backup -Destination $item.Target }
+            try {
+                if (Test-Path -LiteralPath $item.Target) { Remove-Item -LiteralPath $item.Target -Recurse -Force }
+                if ($item.HadBackup -and (Test-Path -LiteralPath $item.Backup)) { Move-Item -LiteralPath $item.Backup -Destination $item.Target }
+                if ($item.HadBackup -and -not (Test-Path -LiteralPath $item.Target)) { throw "La cible restaurée est absente : $($item.Target)" }
+            }
+            catch { $rollbackErrors.Add($_.Exception.Message) }
         }
-        throw "La mise à jour a échoué ; le retour arrière a été demandé. Détail : $($updateError.Exception.Message)"
+        if ($rollbackErrors.Count -gt 0) {
+            throw "ÉCHEC RETOUR ARRIÈRE : $($rollbackErrors -join ' ; '). Ne relancez pas le MCP avant vérification du runtime."
+        }
+        throw "La mise à jour a échoué ; le retour arrière a été vérifié. Détail : $($updateError.Exception.Message)"
     }
 }
 
@@ -234,7 +242,7 @@ try {
     catch {
         Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
         $continueChoice = Read-Host -Prompt "Continuer avec la version actuelle sans vérification ? (O/N)"
-        if ($continueChoice -notin @("O", "o", "Oui", "oui")) { throw "Le démarrage a été interrompu car la vérification des mises à jour n'a pas abouti." }
+        if ($continueChoice -notin @("O", "o", "Oui", "oui")) { exit 1 }
         return
     }
 
@@ -278,6 +286,7 @@ try {
     exit 10
 }
 catch {
+    if ($_.Exception.Message.StartsWith("ÉCHEC RETOUR ARRIÈRE :")) { throw }
     Write-UpdateMessage "La mise à jour n'a pas été appliquée : $($_.Exception.Message)"
     $continueChoice = Read-Host -Prompt "Continuer avec la version précédente ? (O/N)"
     if ($continueChoice -in @("O", "o", "Oui", "oui")) {
