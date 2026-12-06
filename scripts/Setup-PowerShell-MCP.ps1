@@ -285,7 +285,7 @@ try {
             throw "Le helper de mise à jour est absent de la Release sélectionnée."
         }
         $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
-        & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateModulePath -Confirmed
+        & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateModulePath -MinimumVersion $sourcePackage.version -Confirmed
         $updateExitCode = $LASTEXITCODE
         if ($updateExitCode -ne 10) {
             throw "La mise à jour initiale n'a pas été appliquée (code $updateExitCode). L'installation précédente est conservée si le retour arrière a réussi."
