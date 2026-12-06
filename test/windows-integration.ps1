@@ -184,6 +184,9 @@ try {
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "state/state.fixture") -Raw) -eq "state-fixture") "La mise à jour a supprimé l'état local."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "bin/tunnel-client.exe") -Raw) -eq "new-tunnel") "La mise à jour n'a pas remplacé tunnel-client."
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "scripts/old.fixture"))) "Un ancien fichier applicatif est resté dans le dossier scripts remplacé."
+        Assert-True (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "node_modules/new.fixture") -PathType Leaf) "Les dépendances préparées ne sont pas arrivées dans le runtime portable."
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "node_modules/old.fixture"))) "Les anciennes dépendances n'ont pas été remplacées."
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "src/old.fixture"))) "Un ancien fichier serveur est resté dans le dossier src remplacé."
     }
     finally {
         Remove-Item Function:\Prepare-TunnelClientUpdate -ErrorAction SilentlyContinue
