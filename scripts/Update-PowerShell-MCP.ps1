@@ -139,7 +139,7 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot)
+    param([string]$ExtractedRoot, [string]$StageRoot, [string]$RuntimeRoot)
     $stageApp = $ExtractedRoot
 
     $npmConfigPath = Join-Path $stageApp ".npmrc"
