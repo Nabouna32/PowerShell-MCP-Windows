@@ -5,11 +5,12 @@ param(
     [Parameter(Mandatory)][string]$AppRoot,
     [Parameter(Mandatory)][string]$NodePath,
     [Parameter(Mandatory)][string]$NpmPath,
+    [Parameter(Mandatory)][string]$ModulePath,
     [switch]$Portable,
     [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = "Stop"
-Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
+Import-Module -Name $ModulePath -Force
 
 function Write-UpdateMessage {
     param([Parameter(Mandatory)][string]$Message)
