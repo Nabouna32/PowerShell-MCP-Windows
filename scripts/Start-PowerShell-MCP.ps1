@@ -83,6 +83,7 @@ try {
     Write-Information -MessageData "" -InformationAction Continue
 
     $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
+    Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
     if ($doctorExitCode -ne 0) {
         throw "Le diagnostic du tunnel a échoué. Le serveur MCP n'a pas été démarré."
     }
@@ -96,6 +97,7 @@ try {
     }
     finally {
         Pop-Location
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
     }
 }
 finally {
