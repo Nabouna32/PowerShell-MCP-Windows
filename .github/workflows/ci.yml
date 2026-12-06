@@ -251,41 +251,65 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Installer PowerShell 7.6.6 depuis l'archive épinglée
-        shell: pwsh
+      - name: Installer PowerShell 7.6.6 par MSI épinglé
+        shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          $archivePath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-win-x64.zip"
-          $installRoot = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "PowerShell\7.6.6"
-          Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip" -OutFile $archivePath
-          $expectedSha256 = "02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860"
-          $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $installerPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-win-x64.msi"
+          $installPath = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "PowerShell\7"
+          $msiexecPath = Join-Path $env:SystemRoot "System32\msiexec.exe"
+          Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.msi" -OutFile $installerPath
+          $expectedSha256 = "958838ff55091e1c8705d89efed0cc7e8245a3a6ef6c0ccfae20015227108ad8"
+          $actualSha256 = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualSha256 -cne $expectedSha256) {
-            throw "L'empreinte SHA-256 de l'archive PowerShell 7.6.6 ne correspond pas à la valeur épinglée."
+            throw "L'empreinte SHA-256 du MSI PowerShell 7.6.6 ne correspond pas à la valeur épinglée."
           }
-          if (Test-Path -LiteralPath $installRoot) {
-            throw "Le dossier réservé à PowerShell 7.6.6 existe déjà sur le runner."
+          $uninstallPaths = @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+          )
+          $installedProducts = foreach ($uninstallPath in $uninstallPaths) {
+            Get-ItemProperty -Path $uninstallPath -ErrorAction SilentlyContinue
           }
-          New-Item -ItemType Directory -Path $installRoot | Out-Null
-          Expand-Archive -LiteralPath $archivePath -DestinationPath $installRoot
-          Get-ChildItem -LiteralPath $installRoot -File -Recurse | Unblock-File
-          $icaclsPath = Join-Path $env:SystemRoot "System32\icacls.exe"
-          & $icaclsPath $installRoot "/setowner" "*S-1-5-32-544" "/T" "/C" | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "Impossible de définir le propriétaire Administrateurs du moteur PowerShell de test."
+          $installedPowerShell = @($installedProducts | Where-Object { $_.DisplayName -eq "PowerShell 7-x64" })
+          if ($installedPowerShell.Count -ne 1) {
+            throw "Une seule installation MSI PowerShell 7-x64 existante était attendue pour préparer le test épinglé."
           }
-          & $icaclsPath $installRoot "/reset" "/T" "/C" | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "Impossible de réinitialiser les ACL du moteur PowerShell de test."
+          $productCode = $installedPowerShell[0].PSChildName
+          if ($productCode -notmatch "^\{[0-9A-Fa-f-]{36}\}$") {
+            throw "Le code produit MSI de PowerShell 7-x64 est invalide."
           }
-          $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-          & $icaclsPath $installRoot "/inheritance:r" "/grant:r" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" "*$($runnerSid):(OI)(CI)RX" "/T" "/C" | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "Impossible d'appliquer les ACL protégées au moteur PowerShell de test."
+          $uninstallLogPath = Join-Path $env:RUNNER_TEMP "PowerShell-runner-uninstall.log"
+          $uninstallArguments = @("/x", $productCode, "/quiet", "/norestart", "/l*v", $uninstallLogPath)
+          $uninstallProcess = Start-Process -FilePath $msiexecPath -ArgumentList $uninstallArguments -Wait -PassThru -NoNewWindow
+          if ($uninstallProcess.ExitCode -notin @(0, 3010)) {
+            Get-Content -LiteralPath $uninstallLogPath -Tail 60
+            throw "La désinstallation du PowerShell préinstallé a échoué (code $($uninstallProcess.ExitCode))."
           }
-          $executable = Join-Path $installRoot "pwsh.exe"
+          $msiLogPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-msi.log"
+          $msiArguments = @(
+            "/i",
+            $installerPath,
+            "/quiet",
+            "/norestart",
+            "/l*v",
+            $msiLogPath,
+            "USE_MU=0",
+            "ENABLE_MU=0",
+            "ADD_PATH=0",
+            "ENABLE_PSREMOTING=0",
+            "REGISTER_MANIFEST=0",
+            "ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL=0",
+            "ADD_FILE_CONTEXT_MENU_RUNPOWERSHELL=0"
+          )
+          $installerProcess = Start-Process -FilePath $msiexecPath -ArgumentList $msiArguments -Wait -PassThru -NoNewWindow
+          if ($installerProcess.ExitCode -notin @(0, 3010)) {
+            Get-Content -LiteralPath $msiLogPath -Tail 60
+            throw "L'installation MSI de PowerShell 7.6.6 a échoué (code $($installerProcess.ExitCode))."
+          }
+          $executable = Join-Path $installPath "pwsh.exe"
           if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-            throw "L'archive PowerShell 7.6.6 ne contient pas pwsh.exe à l'emplacement attendu."
+            throw "L'installation MSI de PowerShell 7.6.6 n'a pas créé pwsh.exe à l'emplacement attendu."
           }
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "POWERSHELL_MCP_EXECUTABLE=$executable"
       - name: Installer les dépendances verrouillées
