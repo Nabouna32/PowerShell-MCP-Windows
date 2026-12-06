@@ -73,8 +73,9 @@ function Expand-VerifiedReleaseArchive {
         if (-not (Test-Path -LiteralPath (Join-Path $Destination $requiredFile) -PathType Leaf)) { throw "Un fichier requis est absent de l'archive Release : $requiredFile" }
     }
     $metadata = Get-Content -LiteralPath (Join-Path $Destination "package.json") -Raw | ConvertFrom-Json
-    $lockMetadata = Get-Content -LiteralPath (Join-Path $Destination "package-lock.json") -Raw | ConvertFrom-Json
-    if ($metadata.version -cne $Version -or $lockMetadata.version -cne $Version) { throw "Les versions du paquet et du verrou npm ne correspondent pas au tag de la Release." }
+    $lockContent = Get-Content -LiteralPath (Join-Path $Destination "package-lock.json") -Raw
+    $lockVersionMatch = [regex]::Match($lockContent, '(?s)^\s*\{\s*"name"\s*:\s*"[^"]+"\s*,\s*"version"\s*:\s*"(?<version>[^"]+)"')
+    if ($metadata.version -cne $Version -or -not $lockVersionMatch.Success -or $lockVersionMatch.Groups["version"].Value -cne $Version) { throw "Les versions du paquet et du verrou npm ne correspondent pas au tag de la Release." }
 }
 
 function Get-ZipEntrySha256 {
