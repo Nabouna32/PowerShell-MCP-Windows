@@ -19,12 +19,8 @@ function Read-MaskedInput {
         [scriptblock]$WriteText
     )
 
-    $write = {
-        param([string]$Text)
-        if ($null -ne $WriteText) { & $WriteText $Text }
-        else { Write-Host -NoNewline $Text }
-    }
-    & $write $Prompt
+    if ($null -ne $WriteText) { & $WriteText $Prompt }
+    else { [Console]::Write($Prompt) }
     $builder = [Text.StringBuilder]::new()
 
     while ($true) {
@@ -35,7 +31,8 @@ function Read-MaskedInput {
         if ($keyInfo.Key -eq [ConsoleKey]::Backspace) {
             if ($builder.Length -gt 0) {
                 [void]$builder.Remove($builder.Length - 1, 1)
-                & $write "`b `b"
+                if ($null -ne $WriteText) { & $WriteText "`b `b" }
+                else { [Console]::Write("`b `b") }
             }
             continue
         }
@@ -43,17 +40,19 @@ function Read-MaskedInput {
         $character = [char]$keyInfo.Character
         if ([char]::IsControl($character)) { continue }
         [void]$builder.Append($character)
-        & $write "*"
+        if ($null -ne $WriteText) { & $WriteText "*" }
+        else { [Console]::Write("*") }
     }
 
-    & $write ([Environment]::NewLine)
+    if ($null -ne $WriteText) { & $WriteText ([Environment]::NewLine) }
+    else { [Console]::WriteLine() }
+
     if ($AsSecureString) {
         $secureValue = [Security.SecureString]::new()
         foreach ($character in $builder.ToString().ToCharArray()) { $secureValue.AppendChar($character) }
         $secureValue.MakeReadOnly()
         return $secureValue
     }
-
     return $builder.ToString()
 }
 
