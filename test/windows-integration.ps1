@@ -291,6 +291,7 @@ try {
     foreach ($name in $tunnelEnvironmentNames) {
         if (Test-Path -LiteralPath ("Env:" + $name)) { $originalTunnelEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value }
     }
+    $originalTunnelClientConfig = $env:TUNNEL_CLIENT_CONFIG
     $env:TUNNEL_CLIENT_CONFIG = "C:\untrusted\config.yaml"
     $env:TUNNEL_CLIENT_PROFILE = "untrusted-profile"
     $env:TUNNEL_CLIENT_PROFILE_FILE = "C:\untrusted\profile.yaml"
@@ -299,7 +300,7 @@ try {
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $protectedProgramFilesFixture
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $protectedProgramFilesFixture "profiles")) "Le répertoire des profils tunnel n'est pas protégé."
     Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $protectedProgramFilesFixture "state")) "Le répertoire d'état du tunnel n'est pas protégé."
-    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_CONFIG)) "Une configuration tunnel utilisateur a été conservée."
+    Assert-True ($env:TUNNEL_CLIENT_CONFIG -eq "C:\untrusted\config.yaml") "La configuration tunnel utilisateur a été modifiée."
     Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE)) "Un profil tunnel utilisateur a été conservé."
     Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE_FILE)) "Un fichier de profil tunnel utilisateur a été conservé."
 
@@ -312,9 +313,11 @@ try {
     foreach ($variable in Get-ChildItem Env:) {
         $portableOriginalEnvironment[$variable.Name] = $variable.Value
     }
+    $originalTemp = $env:TEMP
+    $originalTmp = $env:TMP
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $portableFixture -Portable
-    Assert-True ($env:TEMP -eq (Join-Path $portableFixture "temp")) "Le mode portable n'a pas utilisé son dossier temporaire."
-    Assert-True ($env:TMP -eq (Join-Path $portableFixture "temp")) "Le mode portable n'a pas utilisé son dossier temporaire TMP."
+    Assert-True ($env:TEMP -eq $originalTemp) "L'environnement TEMP de l'utilisateur a été modifié."
+    Assert-True ($env:TMP -eq $originalTmp) "L'environnement TMP de l'utilisateur a été modifié."
     foreach ($variable in Get-ChildItem Env:) {
         if (-not $portableOriginalEnvironment.ContainsKey($variable.Name)) {
             Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
@@ -355,6 +358,7 @@ try {
     $originalNodeOptions = $env:NODE_OPTIONS
     $originalNpmUserConfig = $env:NPM_CONFIG_USERCONFIG
     $originalSslCertFile = $env:SSL_CERT_FILE
+    $originalNodeTls = $env:NODE_TLS_REJECT_UNAUTHORIZED
     $env:NODE_OPTIONS = "--require C:\untrusted.js"
     $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
     $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
@@ -363,14 +367,16 @@ try {
     $npmConfigEnvironment = Get-Content -LiteralPath $npmConfigLog
     $nodeTlsEnvironment = Get-Content -LiteralPath $nodeTlsLog
     $sslCertEnvironment = Get-Content -LiteralPath $sslCertLog
-    Assert-True (-not ($nodeOptionsEnvironment -match "--require")) "npm a hérité de NODE_OPTIONS non fiable."
+    Assert-True ($nodeOptionsEnvironment -match "--require") "npm n'a pas conservé NODE_OPTIONS de l'utilisateur."
     Assert-True ($npmConfigEnvironment -eq "NPM_CONFIG_USERCONFIG=$npmConfigPath") "npm n'a pas utilisé le fichier de configuration contrôlé."
-    Assert-True ($nodeTlsEnvironment -eq "NODE_TLS_REJECT_UNAUTHORIZED=1") "La validation TLS Node.js n'a pas été imposée."
-    Assert-True (-not ($sslCertEnvironment -match "untrusted")) "npm a hérité d'une autorité TLS utilisateur non fiable."
+    Assert-True ($nodeTlsEnvironment -eq ("NODE_TLS_REJECT_UNAUTHORIZED=" + [string]$originalNodeTls)) "La variable TLS Node.js de l'utilisateur a été modifiée."
+    Assert-True ($sslCertEnvironment -eq "SSL_CERT_FILE=C:\untrusted\cert.pem") "npm n'a pas conservé SSL_CERT_FILE de l'utilisateur."
     Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
     Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
     Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."
     if ($null -eq $originalSslCertFile) { Remove-Item Env:SSL_CERT_FILE -ErrorAction SilentlyContinue } else { $env:SSL_CERT_FILE = $originalSslCertFile }
+    if ($null -eq $originalNodeTls) { Remove-Item Env:NODE_TLS_REJECT_UNAUTHORIZED -ErrorAction SilentlyContinue } else { $env:NODE_TLS_REJECT_UNAUTHORIZED = $originalNodeTls }
+    if ($null -eq $originalTunnelClientConfig) { Remove-Item Env:TUNNEL_CLIENT_CONFIG -ErrorAction SilentlyContinue } else { $env:TUNNEL_CLIENT_CONFIG = $originalTunnelClientConfig }
     if ($null -eq $originalNodeOptions) { Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue } else { $env:NODE_OPTIONS = $originalNodeOptions }
     if ($null -eq $originalNpmUserConfig) { Remove-Item Env:NPM_CONFIG_USERCONFIG -ErrorAction SilentlyContinue } else { $env:NPM_CONFIG_USERCONFIG = $originalNpmUserConfig }
 

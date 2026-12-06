@@ -3,10 +3,6 @@ param([switch]$WaitAtEnd, [switch]$LoadFunctionsOnly)
 $ErrorActionPreference = "Stop"
 $sourceRoot = Split-Path -Parent $PSScriptRoot
 $runtimeRoot = $sourceRoot
-$runtimeScripts = $PSScriptRoot
-$installedSetupScript = $PSCommandPath
-$isInstalledRuntime = $false
-$hasInstalledRuntime = $false
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
@@ -25,12 +21,23 @@ function Install-NodeDependency {
     param([Parameter(Mandatory)][string]$NpmCommandPath, [Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot, [Parameter(Mandatory)][string]$NpmConfigPath, [Parameter(Mandatory)][string]$NpmCachePath, [switch]$Portable)
     if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) { throw 'Le lanceur npm doit être npm.cmd ou npm.exe.' }
     if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) { throw "La configuration npm est absente : $NpmConfigPath" }
-    $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
-    $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
-    $env:NPM_CONFIG_CACHE = $NpmCachePath
-    $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-    & $NpmCommandPath ci --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE." }
+    $names = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
+    $original = @{}
+    foreach ($name in $names) { if (Test-Path -LiteralPath ("Env:" + $name)) { $original[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value } }
+    try {
+        $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
+        $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
+        $env:NPM_CONFIG_CACHE = $NpmCachePath
+        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
+        & $NpmCommandPath ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE." }
+    }
+    finally {
+        foreach ($name in $names) {
+            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
+            if ($original.ContainsKey($name)) { Set-Item -Path ("Env:" + $name) -Value $original[$name] }
+        }
+    }
 }
 
 function Get-ZipEntrySha256 {
@@ -105,7 +112,6 @@ if ($null -ne $hostExitCode) {
 }
 
 $script:portableMode = $true
-$script:upgradeExistingRuntime = $false
 $runtimeRoot = $sourceRoot
 $appRoot = $sourceRoot
 $runtimeScripts = $PSScriptRoot
