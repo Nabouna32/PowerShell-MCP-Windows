@@ -159,7 +159,10 @@ try {
     $fakeNpmPath = Join-Path $temporaryRoot "npm-fixture.cmd"
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + [Environment]::NewLine + "exit /b 0" + [Environment]::NewLine), [Text.Encoding]::ASCII)
     function Initialize-PowerShellMcpNodeEnvironment { param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable) }
-    function Assert-PowerShellMcpTrustedExecutable { param([string]$Path, [string[]]$AllowedRoots) return $Path }
+    function Assert-PowerShellMcpTrustedExecutable {
+        param([string]$Path, [string[]]$AllowedRoots)
+        return $Path
+    }
     function Prepare-TunnelClientUpdate {
         param([string]$ExtractedRoot, [string]$StageRoot)
         $stagedBinary = Join-Path $StageRoot "tunnel-client.exe"
