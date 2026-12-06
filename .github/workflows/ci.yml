@@ -281,7 +281,8 @@ jobs:
             "ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL=0",
             "ADD_FILE_CONTEXT_MENU_RUNPOWERSHELL=0"
           )
-          & msiexec.exe @msiArguments
+          $msiexecPath = Join-Path $env:SystemRoot "System32\msiexec.exe"
+          & $msiexecPath @msiArguments
           if ($LASTEXITCODE -notin @(0, 3010)) {
             throw "L'installation MSI de PowerShell 7.6.6 a échoué (code $LASTEXITCODE)."
           }
