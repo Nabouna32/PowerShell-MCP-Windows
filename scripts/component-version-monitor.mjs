@@ -91,7 +91,7 @@ export function selectPowerShellVersions(releases, currentChannels) {
   assertCondition(ltsSeries !== stableSeries, "Les séries PowerShell LTS et stable doivent être distinctes.");
 
   const stableReleases = releases.filter((release) => (
-    release.draft !== true && release.prerelease !== true && /^v\d+\.\d+\.\d+$/.test(release.tag_name)
+    release.draft === false && release.prerelease === false && /^v\d+\.\d+\.\d+$/.test(release.tag_name)
   ));
 
   const latestInSeries = (series) => {
@@ -121,11 +121,12 @@ export function selectPowerShellVersions(releases, currentChannels) {
     .filter((series) => compareSeries(series, highestTrackedSeries) > 0)
     .sort(compareSeries);
 
-  return {
-    lts: latestInSeries(ltsSeries),
-    stable: latestInSeries(stableSeries),
-    candidateSeries
-  };
+  const lts = latestInSeries(ltsSeries);
+  const stable = latestInSeries(stableSeries);
+  assertCondition(compareVersions(lts.version, currentChannels.lts.version) >= 0, "La version PowerShell LTS détectée est antérieure au manifeste.");
+  assertCondition(compareVersions(stable.version, currentChannels.stable.version) >= 0, "La version PowerShell stable détectée est antérieure au manifeste.");
+
+  return { lts, stable, candidateSeries };
 }
 
 export async function updateTunnelClientManifest(currentTunnelClient, release, fetchImpl) {
@@ -135,6 +136,7 @@ export async function updateTunnelClientManifest(currentTunnelClient, release, f
   assertCondition(Array.isArray(release.assets), "La liste des assets du client tunnel est invalide.");
 
   const tag = release.tag_name;
+  assertCondition(compareVersions(tag, currentTunnelClient.tag) >= 0, "La release tunnel détectée est antérieure à la version épinglée.");
   const releaseUrl = `https://github.com/${tunnelRepository}/releases/tag/${tag}`;
   const assets = {};
 
@@ -197,6 +199,12 @@ export async function collectComponentVersions({ manifest, fetchImpl, today, git
   const tunnelClient = await updateTunnelClientManifest(manifest.tunnelClient, tunnelRelease, fetchImpl);
   const powershell = selectPowerShellVersions(powerShellReleases, manifest.powershell);
   const node = selectNodeLtsVersions(nodeSchedule, nodeIndex, today);
+  for (const currentLine of manifest.node.latestLtsVersions) {
+    const nextLine = node.latestLtsVersions.find((entry) => entry.major === currentLine.major);
+    if (nextLine !== undefined) {
+      assertCondition(compareVersions(nextLine.version, currentLine.version) >= 0, `La version Node.js ${currentLine.major} détectée est antérieure au manifeste.`);
+    }
+  }
 
   return {
     ...manifest,
@@ -235,13 +243,13 @@ export function renderComponentSummary(manifest, ciWorkflowContent, changed) {
     `- PowerShell stable : ${manifest.powershell.stable.version} (série ${manifest.powershell.stable.series})`,
     `- Séries PowerShell plus récentes à classer : ${candidateText}`,
     `- Lignes LTS Node.js prises en charge : ${supportedMajors.join(", ")}`,
-    `- Matrice Node.js CI : ${ciMajors.join(", ")}`,
+    `- Versions Node.js CI : ${ciMajors.join(", ")}`,
     "",
     nodeVersions,
     "",
     matrixMatches
       ? "La matrice CI correspond aux lignes LTS Node.js actives."
-      : "⚠️ La matrice CI ne couvre pas toutes les lignes LTS actives. Arbitrage humain requis : https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38",
+      : "⚠️ La CI ne couvre pas toutes les lignes LTS actives. Arbitrage humain requis : https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38",
     "",
     changed
       ? "De nouvelles versions ou empreintes ont été détectées : une PR de maintenance sera créée ou actualisée."

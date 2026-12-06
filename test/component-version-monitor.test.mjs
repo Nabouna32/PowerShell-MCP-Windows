@@ -133,6 +133,17 @@ test("updateTunnelClientManifest calcule et vérifie les hashes des nouveaux ass
   assert.equal(result.assets.arm64.sha256, digests.arm64);
 });
 
+test("updateTunnelClientManifest refuse une release antérieure au manifeste", async () => {
+  const olderRelease = createTunnelRelease("v0.0.21", {
+    amd64: "a".repeat(64),
+    arm64: "b".repeat(64)
+  });
+  await assert.rejects(
+    updateTunnelClientManifest(currentTunnelClient, olderRelease, fetch),
+    /antérieure à la version épinglée/
+  );
+});
+
 test("updateTunnelClientManifest refuse un asset absent ou un hash incohérent", async () => {
   const missingAssetRelease = {
     tag_name: "v0.0.23",
