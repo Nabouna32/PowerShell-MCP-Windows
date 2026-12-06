@@ -10,7 +10,6 @@
     return 1
 }
 
-[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSAvoidUsingWriteHost", "", Justification = "La saisie masquée doit écrire caractère par caractère sans exposer le texte dans le pipeline.")]
 function Read-MaskedInput {
     [CmdletBinding()]
     param(

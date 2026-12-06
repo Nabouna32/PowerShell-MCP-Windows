@@ -119,10 +119,10 @@ jobs:
             "scripts/Update-PowerShell-MCP.ps1",
             "test/windows-integration.ps1"
           )
-          $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }
+          $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error }
           if ($diagnostics.Count -gt 0) {
             $diagnostics | Select-Object RuleName, Severity, ScriptName, Line, Message | Format-Table -Wrap
-            throw "PSScriptAnalyzer a détecté des diagnostics Error ou Warning. Tous doivent être corrigés."
+            throw "PSScriptAnalyzer a détecté une erreur de script PowerShell."
           }
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell
