@@ -228,6 +228,8 @@ try {
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $portableFixture "profiles")) "Le répertoire de profils local par défaut est incorrect."
     Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $portableFixture "state")) "Le répertoire d'état local par défaut est incorrect."
+    Assert-True (Test-Path -LiteralPath (Join-Path $portableFixture "profiles") -PathType Container) "Le dossier de profils par défaut n'a pas été créé."
+    Assert-True (Test-Path -LiteralPath (Join-Path $portableFixture "state") -PathType Container) "Le dossier d'état par défaut n'a pas été créé."
     Assert-True ($env:TUNNEL_CLIENT_CONFIG -eq "C:\untrusted\config.yaml") "La configuration tunnel utilisateur a été modifiée."
     Assert-True ($env:TUNNEL_CLIENT_PROFILE -eq "untrusted-profile") "Le profil tunnel utilisateur a été modifié."
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_FILE -eq "C:\untrusted\profile.yaml") "Le fichier de profil tunnel utilisateur a été modifié."
