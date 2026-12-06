@@ -192,6 +192,7 @@ try {
         Remove-Item Function:\Prepare-TunnelClientUpdate -ErrorAction SilentlyContinue
         Remove-Item Function:\Assert-PowerShellMcpTrustedExecutable -ErrorAction SilentlyContinue
         Remove-Item Function:\Initialize-PowerShellMcpNodeEnvironment -ErrorAction SilentlyContinue
+        Import-Module -Name (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
     }
 
     $traversalArchivePath = Join-Path $temporaryRoot "release-traversal.zip"
