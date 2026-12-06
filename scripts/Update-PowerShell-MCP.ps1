@@ -98,7 +98,7 @@ function Get-ZipEntrySha256 {
 }
 
 function Get-TunnelClientUpdateBinary {
-    param([string]$ExtractedRoot, [string]$StageRoot)
+    param([string]$ExtractedRoot, [string]$StageRoot, [string]$RuntimeRoot)
     $manifestPath = Join-Path $ExtractedRoot "scripts/component-versions.json"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($manifest.schemaVersion -ne 1 -or $null -eq $manifest.tunnelClient) { throw "Le manifeste tunnel de la Release est invalide." }
@@ -285,7 +285,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -RuntimeRoot $RuntimeRoot
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }
