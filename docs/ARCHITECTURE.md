@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.3  
-Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
+Version : 1.1.4  
+Dernière mise à jour : 2026-12-06 01:37:40 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -28,7 +28,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 1. Setup.cmd lance Windows PowerShell 5.1 depuis son chemin système explicite. Le script détecte le moteur PowerShell compatible le plus récent dans un emplacement protégé, puis effectue un seul transfert vers ce moteur avec élévation UAC. Il n'y a pas de relancement intermédiaire pour changer de moteur.
 2. Lors du premier lancement seulement, le script issu du dépôt officiel accepté par le propriétaire installe les fichiers nécessaires dans %ProgramFiles%\PowerShell-MCP-Windows. Le runtime contient les scripts, modules, serveur Node.js, manifestes npm, dépendances, lanceurs, binaire tunnel, profils, état et dossier temporaire du client tunnel. Les ACL donnent le contrôle total à SYSTEM et Administrateurs et la lecture/exécution au groupe Utilisateurs.
 3. Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Les installations par utilisateur ou situées dans des répertoires modifiables sont rejetées. Les dépendances sont installées dans le répertoire applicatif protégé.
-4. Le client télécharge tunnel-client dans le répertoire protégé et crée le profil ainsi que son état sous Program Files, jamais dans le profil utilisateur. TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR sont forcés vers ces dossiers protégés ; les variables de configuration utilisateur sont ignorées. La vérification de version et d'empreinte indépendante sera renforcée dans l'étape dédiée de l'issue #35.
+4. Le client tunnel est épinglé dans `scripts/component-versions.json` avec une archive et un SHA-256 distincts pour AMD64 et ARM64. Setup vérifie cette empreinte, copie uniquement l'entrée `tunnel-client.exe` puis vérifie le binaire copié. Le profil et l'état restent sous Program Files, jamais dans le profil utilisateur. TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR sont forcés vers ces dossiers protégés ; les variables de configuration utilisateur sont ignorées.
 5. La clé runtime est saisie sans écho, convertie en SecureString, puis protégée avec DPAPI CurrentUser. config.json et le secret restent dans %LOCALAPPDATA%\PowerShell-MCP-Windows ; le chemin du Node.js sélectionné est enregistré pour vérifier le profil tunnel au démarrage.
 6. Setup.cmd et Start.cmd redirigent vers leurs copies protégées après l'installation. Le démarrage ne charge aucun script, module, serveur Node, dépendance ou binaire depuis le dépôt de développement.
 7. Start.cmd lance le script protégé, qui sélectionne à nouveau le PowerShell compatible le plus récent dans un emplacement de confiance et conserve l'élévation administrateur.
@@ -98,3 +98,8 @@ Le serveur expose `powershell_execute` avec :
 La sortie standard et la sortie d'erreur sont capturées avec une limite combinée de 4 Mio par appel. En cas de timeout ou de dépassement de cette limite, le serveur demande l'arrêt de l'arbre de processus PowerShell. Si le système ne confirme pas cet arrêt, l'appel échoue explicitement après un délai borné et indique que le processus peut encore être actif.
 
 Le protocole MCP utilise stdout. Les messages de diagnostic du serveur doivent rester sur stderr.
+
+
+## Surveillance des versions
+
+Le workflow quotidien suit tunnel-client, les lignes LTS Node.js et les séries PowerShell stable/LTS. Il met à jour le manifeste par PR après vérification des releases et des empreintes ; il ne fusionne rien et ne met pas à jour un PC. Le Setup installé utilise sa copie locale protégée du manifeste. Le mécanisme de mise à jour manuelle de cette copie reste à définir dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
