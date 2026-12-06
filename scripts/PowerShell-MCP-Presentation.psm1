@@ -16,7 +16,7 @@ function Invoke-PowerShellMcpHostSelection {
         [Parameter(Mandatory)][string]$ScriptPath,
         [string[]]$ScriptArguments = @()
     )
-    $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) 6>$null
+    $selectedExecutable = Resolve-PowerShellMcpExecutable 6>$null
     $currentExecutable = [IO.Path]::GetFullPath((Get-Process -Id $PID).Path)
     $selectedExecutable = [IO.Path]::GetFullPath($selectedExecutable)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

@@ -73,33 +73,9 @@ function Select-PowerShellExecutable {
     [CmdletBinding()]
     param()
 
-    return Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+    return Resolve-PowerShellMcpExecutable
 }
 
-function Protect-PowerShellMcpRuntimeForMode {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
-    $null = $Path
-    return
-}
-function Assert-PowerShellMcpRuntimePathForMode {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) { throw "Le chemin attendu est absent : $Path" }
-    return [IO.Path]::GetFullPath($Path)
-}
-function Assert-PowerShellMcpRuntimeExecutableForMode {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Le fichier attendu est absent : $Path" }
-    return [IO.Path]::GetFullPath($Path)
-}
-function Assert-PowerShellMcpRuntimeTreeForMode {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { throw "Le dossier attendu est absent : $Path" }
-    return [IO.Path]::GetFullPath($Path)
-}
 if ($LoadFunctionsOnly) {
     return
 }
@@ -128,7 +104,7 @@ try {
     Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
     $appRoot = $runtimeRoot
-    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot -Portable
+    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
@@ -137,22 +113,16 @@ try {
     $npmCachePath = Join-Path $appRoot ".npm-cache"
     $npmConfigContent = "registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine
     [IO.File]::WriteAllText($npmConfigPath, $npmConfigContent, [Text.UTF8Encoding]::new($false))
-    Protect-PowerShellMcpRuntimeForMode -Path $appRoot
-    Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
     Push-Location $appRoot
     try {
         Install-NodeDependency -NpmCommandPath $npmPath -NpmConfigPath $npmConfigPath -NpmCachePath $npmCachePath
     }
     finally {
         Pop-Location
-        Protect-PowerShellMcpRuntimeForMode -Path $appRoot
-        Assert-PowerShellMcpRuntimeTreeForMode -Path $appRoot | Out-Null
     }
-    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
-    Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -169,7 +139,6 @@ try {
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
         throw "Le manifeste de versions est absent du runtime protégé : $componentManifestPath"
     }
-    Assert-PowerShellMcpRuntimeExecutableForMode -Path $componentManifestPath | Out-Null
     $componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
     if ($componentManifest.schemaVersion -ne 1 -or $null -eq $componentManifest.tunnelClient) {
         throw "Le schéma du manifeste de versions n'est pas pris en charge."
@@ -198,14 +167,10 @@ try {
 
     $installationTemporaryRoot = Join-Path (Join-Path $runtimeRoot "temp") ("setup-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $installationTemporaryRoot -Force | Out-Null
-    Protect-PowerShellMcpRuntimeForMode -Path $installationTemporaryRoot
-    Assert-PowerShellMcpRuntimePathForMode -Path $installationTemporaryRoot | Out-Null
     $downloadPath = Join-Path $installationTemporaryRoot $assetName
     $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
         Invoke-WebRequest -Uri $asset.url -OutFile $downloadPath -UseBasicParsing -TimeoutSec 120
-        Protect-PowerShellMcpRuntimeForMode -Path $installationTemporaryRoot
-        Assert-PowerShellMcpRuntimePathForMode -Path $installationTemporaryRoot | Out-Null
         Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.sha256 | Out-Null
         $expectedBinaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath -EntryName "tunnel-client.exe"
 
@@ -229,12 +194,9 @@ try {
         finally {
             $archive.Dispose()
         }
-        Protect-PowerShellMcpRuntimeForMode -Path $installationTemporaryRoot
         Assert-FileSha256 -Path $binaryTemporaryPath -ExpectedDigest $expectedBinaryDigest | Out-Null
         Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
-        Protect-PowerShellMcpRuntimeForMode -Path $binaryDirectory
         Assert-FileSha256 -Path (Join-Path $binaryDirectory "tunnel-client.exe") -ExpectedDigest $expectedBinaryDigest | Out-Null
-        Assert-PowerShellMcpRuntimeExecutableForMode -Path (Join-Path $binaryDirectory "tunnel-client.exe") | Out-Null
     }
     finally {
         if (Test-Path -LiteralPath $installationTemporaryRoot) {
@@ -281,7 +243,7 @@ try {
         $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
         $serverPath = Join-Path $appRoot "src\server.mjs"
-        Assert-PowerShellMcpRuntimeExecutableForMode -Path $serverPath | Out-Null
+        if (-not (Test-Path -LiteralPath $serverPath -PathType Leaf)) { throw "Le serveur MCP est absent : $serverPath" }
         $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
@@ -289,11 +251,7 @@ try {
             $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
         }
         finally {
-            Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "profiles")
-            Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "state")
         }
-        Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "profiles") | Out-Null
-        Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "state") | Out-Null
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
@@ -302,11 +260,7 @@ try {
             $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
         }
         finally {
-            Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "profiles")
-            Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "state")
         }
-        Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "profiles") | Out-Null
-        Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "state") | Out-Null
         if ($doctorExitCode -ne 0) {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }

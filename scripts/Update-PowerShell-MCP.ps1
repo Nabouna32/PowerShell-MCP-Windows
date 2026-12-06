@@ -5,13 +5,12 @@ param(
     [Parameter(Mandatory)][string]$AppRoot,
     [Parameter(Mandatory)][string]$ModulePath,
     [string]$MinimumVersion,
-    [switch]$Portable,
     [switch]$Confirmed,
     [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = "Stop"
 Import-Module -Name $ModulePath -Force
-$nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $RuntimeRoot -Portable:$Portable
+$nodeRuntime = Resolve-PowerShellMcpNodeRuntime
 $script:NpmPath = $nodeRuntime.NpmPath
 
 function Write-UpdateMessage {
@@ -140,14 +139,8 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot, [switch]$Portable)
-    $stageApp = Join-Path $StageRoot "application"
-    if (-not $Portable) {
-        New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
-        foreach ($fileName in @("package.json", "package-lock.json")) { Copy-Item -LiteralPath (Join-Path $ExtractedRoot $fileName) -Destination $stageApp }
-        Copy-Item -LiteralPath (Join-Path $ExtractedRoot "src") -Destination $stageApp -Recurse
-    }
-    else { $stageApp = $ExtractedRoot }
+    param([string]$ExtractedRoot, [string]$StageRoot)
+    $stageApp = $ExtractedRoot
 
     $npmConfigPath = Join-Path $stageApp ".npmrc"
     $npmCachePath = Join-Path $stageApp ".npm-cache"
@@ -180,20 +173,11 @@ function Install-VerifiedRelease {
     New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
     $replacements = [Collections.Generic.List[object]]::new()
     $replacements.Add([pscustomobject]@{ Source = $tunnelBinaryStagePath; Target = (Join-Path $RuntimeRoot "bin/tunnel-client.exe"); Name = "tunnel-client.exe" })
-    if ($Portable) {
-        foreach ($name in @("scripts", "src", "node_modules")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
-        foreach ($name in @("package.json", "package-lock.json", ".npmrc", "Setup.cmd", "Start.cmd")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
+    foreach ($name in @("scripts", "src", "node_modules")) {
+        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
-    else {
-        $replacements.Add([pscustomobject]@{ Source = $stageApp; Target = $AppRoot; Name = "app" })
-        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot "scripts"); Target = (Join-Path $RuntimeRoot "scripts"); Name = "scripts" })
-        foreach ($name in @("Setup.cmd", "Start.cmd")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
+    foreach ($name in @("package.json", "package-lock.json", ".npmrc", "Setup.cmd", "Start.cmd")) {
+        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
 
     $completed = [Collections.Generic.List[object]]::new()
@@ -239,10 +223,6 @@ $temporaryRoot = Join-Path $RuntimeRoot "temp"
 if (-not (Test-Path -LiteralPath $temporaryRoot -PathType Container)) { throw "Le dossier temporaire du runtime est absent." }
 $updateWorkRoot = Join-Path $temporaryRoot ("update-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $updateWorkRoot -Force | Out-Null
-if (-not $Portable) {
-    Protect-PowerShellMcpRuntime -Path $updateWorkRoot
-    Assert-PowerShellMcpTrustedPath -Path $updateWorkRoot -AllowedRoots @($RuntimeRoot) | Out-Null
-}
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -305,7 +285,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Portable:$Portable
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }

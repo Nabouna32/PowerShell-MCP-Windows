@@ -23,7 +23,7 @@ try {
     }
 
     $config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
-    $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
+    $powerShellExecutable = Resolve-PowerShellMcpExecutable
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
@@ -34,7 +34,7 @@ try {
     try {
         Copy-Item -LiteralPath $updateScriptPath -Destination $updateHelperPath
         Copy-Item -LiteralPath $updateModulePath -Destination $updateHelperModulePath
-        & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -ModulePath $updateHelperModulePath -Portable
+        & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -ModulePath $updateHelperModulePath
         $updateExitCode = $LASTEXITCODE
     }
     finally {
