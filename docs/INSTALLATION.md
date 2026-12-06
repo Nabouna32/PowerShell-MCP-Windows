@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.1.8  
-Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
+Version : 1.1.9  
+Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -27,18 +27,18 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Installation initiale
 
-1. Clonez le dépôt dans un dossier local.
+1. Clonez le dépôt dans un dossier local ou extrayez l'archive portable d'une Release dans le dossier souhaité.
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
-4. Ouvrez le dossier du dépôt et lancez Setup.cmd.
-5. Le premier lancement démarre sans élévation, détecte le PowerShell compatible le plus récent dans un emplacement protégé, puis demande une seule élévation UAC avec ce moteur. En acceptant l'UAC, vous accordez votre confiance au dépôt officiel cloné pour cette première installation. Cette confiance n'est pas une signature cryptographique indépendante et ne protège pas contre une compromission préalable du dépôt ou du compte GitHub.
-6. Setup copie les scripts, modules, serveur Node.js, manifestes et dépendances, lanceurs, client tunnel, profils, état et dossier temporaire du tunnel dans %ProgramFiles%\PowerShell-MCP-Windows. Les permissions sont réglées pour que SYSTEM et Administrateurs puissent modifier le runtime, tandis que les utilisateurs ordinaires disposent uniquement de lecture/exécution.
-7. Le programme sélectionne Node.js 22 ou supérieur depuis une installation machine sous Program Files, vérifie les permissions de node.exe et de npm.cmd, puis exécute `npm.cmd ci --ignore-scripts --no-audit --no-fund` dans le dossier applicatif protégé. La CI bloque l'ajout de hooks d'installation aux dépendances ou au projet. Les installations Node.js du profil utilisateur sont rejetées.
-8. Il ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible et protégé n'est détecté, Windows PowerShell 5.1 est utilisé.
-9. Il copie le manifeste `scripts/component-versions.json` sous Program Files, puis lit uniquement cette copie protégée pour sélectionner l'archive tunnel-client épinglée pour l'architecture Windows et vérifier son SHA-256 avant toute copie. Il ne consulte pas la release « latest » et n'utilise pas le digest de l'API comme empreinte de confiance.
-10. Il utilise CONTROL_PLANE_TUNNEL_ID si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
-11. La clé runtime est protégée avec DPAPI .NET en portée CurrentUser. La configuration et le secret restent hors du dépôt, dans le profil Windows courant. La configuration mémorise le chemin du Node.js utilisé pour vérifier la commande MCP du profil.
-12. Le programme crée ou met à jour le profil local powershell-recovery, puis vérifie sa configuration avec tunnel-client doctor. À la fin, la fenêtre d'installation affiche le résultat et attend une touche avant de se fermer.
+4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez **Portable** pour exécuter le programme depuis ce dossier, ou **Program Files** pour en installer une copie classique.
+5. Setup détecte le PowerShell compatible le plus récent dans un emplacement système de confiance, puis demande l'élévation UAC nécessaire. Le MCP conserve les privilèges administrateur dans les deux modes.
+6. En mode Program Files, Setup copie les scripts, modules, serveur Node.js, manifestes, dépendances, lanceurs, client tunnel, profils, état et dossier temporaire dans `%ProgramFiles%\PowerShell-MCP-Windows` et applique les ACL protégées. En mode portable, ces éléments restent dans le dossier choisi et sont exécutés depuis celui-ci ; le dossier reste modifiable par son propriétaire.
+7. Dans les deux modes, Node.js 22 ou supérieur doit être installé pour tous les utilisateurs sous Program Files, avec `npm.cmd` dans le même dossier. Setup installe les dépendances MCP dans le dossier d'exécution choisi avec `npm.cmd ci --ignore-scripts --no-audit --no-fund`.
+8. Setup ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible n'est détecté dans un emplacement système de confiance, Windows PowerShell 5.1 est utilisé.
+9. Le manifeste `scripts/component-versions.json` du dossier d'exécution sélectionne l'archive tunnel-client épinglée pour l'architecture Windows ; Setup vérifie son SHA-256 avant de copier le binaire. Le manifeste est protégé par les ACL en mode Program Files ; en mode portable, il est situé dans le dossier choisi.
+10. Setup utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée.
+11. La configuration et le secret sont stockés dans `%LOCALAPPDATA%\PowerShell-MCP-Windows` en mode Program Files, ou dans `.powershell-mcp-data` à l'intérieur du dossier portable. La clé reste protégée par DPAPI CurrentUser ; elle ne peut pas être transférée telle quelle vers un autre compte Windows ou une autre machine.
+12. Le programme crée ou met à jour le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`. À la fin, la fenêtre d'installation affiche le résultat et attend une touche avant de se fermer.
 
 ## Moteur PowerShell utilisé
 
@@ -52,8 +52,8 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Démarrage
 
-1. Double-cliquez sur `Start.cmd`.
-2. Acceptez l'élévation UAC si elle est demandée. Le lanceur acquiert un verrou exclusif local ; si `Setup.cmd` ou une autre instance de `Start.cmd` est déjà active sous ce profil Windows, le démarrage est refusé avec un message explicite.
+1. Double-cliquez sur `Start.cmd` dans le dossier portable, ou depuis le dépôt si vous avez choisi Program Files.
+2. Le mode portable démarre depuis le dossier contenant `portable.json`. Depuis un dépôt sans marqueur portable, `Start.cmd` redirige vers l'installation Program Files lorsqu'elle existe. Le lanceur acquiert un verrou exclusif local ; si Setup ou une autre instance Start est déjà active sous ce profil Windows, le démarrage est refusé.
 3. Le lanceur déchiffre la clé DPAPI dans le contexte Windows courant, vérifie la configuration et le profil, puis démarre `tunnel-client`.
 4. Gardez la fenêtre ouverte pendant l'utilisation.
 
@@ -68,9 +68,11 @@ Les données locales sont stockées dans :
     ├── runtime.lock
     └── secrets\control-plane-api-key.dpapi
 
-Le runtime applicatif est installé dans :
+Le runtime applicatif du mode Program Files est installé dans :
 
     %ProgramFiles%\PowerShell-MCP-Windows\
+
+En mode portable, le code, les dépendances, le binaire tunnel, les profils, l'état et les fichiers temporaires restent dans le dossier choisi. La configuration et le secret DPAPI sont dans `.powershell-mcp-data` sous ce même dossier.
     ├── Setup.cmd
     ├── Start.cmd
     ├── bin\tunnel-client.exe
@@ -88,11 +90,11 @@ Le runtime applicatif est installé dans :
     │   └── src\
     └── scripts\
 
-Le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le programme copie uniquement l'entrée `tunnel-client.exe` de l'archive ZIP, vérifie son SHA-256 puis revérifie le fichier après déplacement dans le dossier protégé. Le workflow quotidien peut proposer un nouveau manifeste par PR, mais ne modifie pas le runtime du PC. Le mécanisme permettant au Setup déjà installé de recevoir ce nouveau manifeste est encore soumis à l'arbitrage de l'issue #39. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
+En mode Program Files, le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. En mode portable, ces éléments restent dans le dossier choisi, sans ACL de protection spécifiques. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le programme copie uniquement l'entrée `tunnel-client.exe` de l'archive ZIP, vérifie son SHA-256 puis revérifie le fichier après déplacement dans le dossier protégé. Le workflow quotidien peut proposer un nouveau manifeste par PR, mais ne modifie pas le runtime du PC. Le mécanisme permettant au Setup déjà installé de recevoir ce nouveau manifeste est encore soumis à l'arbitrage de l'issue #39. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
 
 Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
 
-Les fichiers exécutables et scripts privilégiés sont installés sous %ProgramFiles%\PowerShell-MCP-Windows. Les lanceurs du dépôt délèguent vers les copies protégées après la première installation. Le compte courant ne doit pas pouvoir modifier ce runtime sans élévation.
+En mode Program Files, les fichiers exécutables et scripts privilégiés sont installés sous `%ProgramFiles%\PowerShell-MCP-Windows` et les lanceurs délèguent vers ces copies protégées. En mode portable, les scripts et binaires sont exécutés directement depuis le dossier choisi, qui reste modifiable par l'utilisateur. Dans les deux modes, les commandes MCP s'exécutent avec les privilèges administrateur.
 
 ## Variable d'environnement facultative
 
