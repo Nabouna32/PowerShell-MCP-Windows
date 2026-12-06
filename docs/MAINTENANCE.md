@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.9  
-Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
+Version : 1.1.0  
+Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -49,6 +49,16 @@ Le manifeste canonique [scripts/component-versions.json](../scripts/component-ve
 Le workflow [component-updates.yml](../.github/workflows/component-updates.yml) vise une exécution chaque jour à 03:00, heure de Paris. GitHub Actions peut retarder un déclenchement planifié ; cet horaire n'est pas une garantie temps réel. Il contrôle la dernière release officielle tunnel-client, les versions LTS Node.js et les releases des séries PowerShell stable/LTS. Lorsqu'une version change, il calcule les SHA-256 des nouvelles archives tunnel téléchargées, vérifie leur concordance avec le digest de l'asset GitHub et met à jour le manifeste. Une PR de maintenance est créée ou actualisée ; aucune fusion automatique n'est activée. En l'absence de changement, le résumé indique les versions vérifiées. Toute erreur réseau, API, asset ou empreinte fait échouer le workflow.
 
 La surveillance et les PR ne mettent jamais à jour un PC. La décision sur le mécanisme de mise à jour depuis le Setup est enregistrée et clôturée dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39) ; son implémentation reste à réaliser. Le mode portable est également disponible depuis le dossier d'exécution.
+
+## Publication des Releases
+
+Le workflow [release.yml](../.github/workflows/release.yml) publie une Release lorsqu'un tag `vMAJEUR.MINEUR.CORRECTIF` est poussé. Il refuse le tag si sa version ne correspond pas exactement à celle de `package.json`.
+
+L'archive `PowerShell-MCP-Windows-VERSION.zip` contient les lanceurs, les scripts, le serveur, les manifestes, les dépendances verrouillées, la documentation et les notices de licence nécessaires à Setup. Les dossiers de tests, de développement et les données locales ne sont pas inclus. Après extraction, l'utilisateur lance `Setup.cmd` et choisit le mode portable ou Program Files.
+
+Le fichier `SHA256SUMS.txt` contient l'empreinte SHA-256 de l'archive publiée. Le workflow vérifie également la présence des fichiers requis et l'absence de répertoires interdits avant de créer la Release. Une publication échouée ne doit pas être considérée comme disponible.
+
+Cette empreinte détecte une corruption ou une altération de l'archive par rapport au fichier de sommes publié. Comme l'archive et sa somme proviennent du même dépôt et du même compte GitHub, elle ne constitue pas une preuve indépendante contre la compromission de ce compte ou du dépôt. La publication ne met pas encore à jour les installations existantes : le contrôle et l'application des mises à jour au lancement restent une étape distincte.
 
 ## Parcours d'une mise à jour
 
