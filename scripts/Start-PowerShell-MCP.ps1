@@ -119,7 +119,7 @@ try {
         throw "Les dépendances Node.js de l'installation protégée sont absentes. Relancer Setup.cmd."
     }
 
-    Assert-PowerShellMcpTrustedPath -Path $runtimeRoot -AllowedRoots @($programFilesRoot) | Out-Null
+    Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path (Join-Path $appRoot "node_modules") | Out-Null
     Assert-PowerShellMcpRuntimeExecutableForMode -Path $PSCommandPath | Out-Null
