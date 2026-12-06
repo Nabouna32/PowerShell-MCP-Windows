@@ -258,6 +258,10 @@ try {
     if ($script:portableMode) {
         $appRoot = $runtimeRoot
     }
+    elseif ($script:upgradeExistingRuntime) {
+        Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
+        Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
+    }
     elseif (-not $isInstalledRuntime) {
         $appRoot = Install-PowerShellMcpRuntime -SourceRoot $sourceRoot -RuntimeRoot $runtimeRoot
     }
@@ -273,6 +277,22 @@ try {
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
+
+    if ($script:upgradeExistingRuntime) {
+        $updateScriptPath = Join-Path $sourceRoot "scripts/Update-PowerShell-MCP.ps1"
+        $updateModulePath = Join-Path $sourceRoot "scripts/PowerShell-MCP-Windows.psm1"
+        if (-not (Test-Path -LiteralPath $updateScriptPath -PathType Leaf) -or -not (Test-Path -LiteralPath $updateModulePath -PathType Leaf)) {
+            throw "Le helper de mise à jour est absent de la Release sélectionnée."
+        }
+        $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+        & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateModulePath -Confirmed
+        $updateExitCode = $LASTEXITCODE
+        if ($updateExitCode -ne 10) {
+            throw "La mise à jour initiale n'a pas été appliquée (code $updateExitCode). L'installation précédente est conservée si le retour arrière a réussi."
+        }
+        Write-Information -MessageData "Mise à jour initiale terminée. La configuration et le secret DPAPI existants ont été conservés ; relancez Start.cmd." -InformationAction Continue
+        exit 0
+    }
 
     $npmConfigPath = Join-Path $appRoot ".npmrc"
     $npmCachePath = Join-Path $appRoot ".npm-cache"
@@ -386,20 +406,6 @@ try {
     }
 
     try {
-        $secureKey = $null
-        if ($script:upgradeExistingRuntime) {
-        if (-not (Test-Path -LiteralPath $configPath -PathType Leaf) -or -not (Test-Path -LiteralPath $secretPath -PathType Leaf)) {
-            throw "La configuration ou la clé DPAPI existante est absente ; la mise à jour initiale ne peut pas préserver l'identité du tunnel."
-        }
-        $existingConfiguration = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
-        $tunnelId = [string]$existingConfiguration.tunnelId
-        $env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
-        if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
-            throw "La clé runtime existante n'a pas pu être déchiffrée ; aucune nouvelle clé ne sera demandée automatiquement."
-        }
-        Write-Information -MessageData "Mise à jour : conservation de l'identifiant du tunnel et du secret DPAPI existants." -InformationAction Continue
-    }
-    else {
         $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
         if ([string]::IsNullOrWhiteSpace($tunnelId)) {
             $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
@@ -412,6 +418,22 @@ try {
             throw "La clé runtime OpenAI est vide."
         }
         Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
+        $config = [ordered]@{
+            tunnelId = $tunnelId
+            profile = $profileName
+            nodeExecutable = $nodePath
+            updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
+        }
+        $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+        try {
+            $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
+            Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+        }
+        finally {
+            if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
+                Remove-Item -LiteralPath $configTemporaryPath -Force
+            }
+        }
         $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
         try {
             $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
@@ -419,25 +441,7 @@ try {
         finally {
             [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
         }
-    }
-
-    $config = [ordered]@{
-        tunnelId = $tunnelId
-        profile = $profileName
-        nodeExecutable = $nodePath
-        updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
-    }
-    $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
-    try {
-        $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
-        Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
-    }
-    finally {
-        if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
-            Remove-Item -LiteralPath $configTemporaryPath -Force
-        }
-    }
-    $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
+        $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
         $serverPath = Join-Path $appRoot "src\server.mjs"
         Assert-PowerShellMcpRuntimeExecutableForMode -Path $serverPath | Out-Null
