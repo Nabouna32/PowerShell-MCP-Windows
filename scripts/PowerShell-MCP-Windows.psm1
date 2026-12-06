@@ -488,100 +488,132 @@ function Select-PowerShellMcpVersion {
 
 function Get-PowerShellMcpCandidatePath {
     [CmdletBinding()]
-    param()
+    param(
+        [object[]]$PathCommands,
+        [string[]]$InstallationRoots,
+        [string[]]$AppPathKeys
+    )
 
     $candidatePaths = @()
-    $pathCommands = @(Get-Command "pwsh.exe" -CommandType Application -All -ErrorAction SilentlyContinue)
-    foreach ($pathCommand in $pathCommands) {
-        $candidatePaths += [IO.Path]::GetFullPath($pathCommand.Source)
+    if (-not $PSBoundParameters.ContainsKey("PathCommands")) {
+        try {
+            $PathCommands = @(Get-Command "pwsh.exe" -CommandType Application -All -ErrorAction Stop)
+        }
+        catch {
+            Write-Information -MessageData "Détection de pwsh.exe dans PATH impossible : $($_.Exception.Message)" -InformationAction Continue
+            $PathCommands = @()
+        }
     }
-
-    $installationRoots = @()
-    foreach ($programFilesRoot in (Get-PowerShellMcpProgramFilesRootCollection)) {
-        $installationRoots += (Join-Path $programFilesRoot "PowerShell")
-    }
-    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\PowerShell")
-    }
-
-    foreach ($root in $installationRoots) {
-        if (Test-Path -LiteralPath $root -PathType Container) {
-            $candidatePaths += (Join-Path $root "pwsh.exe")
-            $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
-            foreach ($directory in $versionDirectories) {
-                $candidatePaths += (Join-Path $directory.FullName "pwsh.exe")
-            }
+    foreach ($pathCommand in $PathCommands) {
+        try {
+            $candidatePaths += [IO.Path]::GetFullPath([string]$pathCommand.Source)
+        }
+        catch {
+            Write-Information -MessageData "Candidat PowerShell provenant de PATH rejeté : chemin invalide. Détail : $($_.Exception.Message)" -InformationAction Continue
         }
     }
 
-    $appPathKeys = @(
-        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
-        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
-        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe"
-    )
-    foreach ($key in $appPathKeys) {
-        if (Test-Path -LiteralPath $key) {
-            $registeredPath = (Get-Item -LiteralPath $key).GetValue("")
+    if (-not $PSBoundParameters.ContainsKey("InstallationRoots")) {
+        $InstallationRoots = @()
+        foreach ($programFilesRoot in (Get-PowerShellMcpProgramFilesRootCollection)) {
+            $InstallationRoots += (Join-Path $programFilesRoot "PowerShell")
+        }
+        if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+            $InstallationRoots += (Join-Path $env:LOCALAPPDATA "Programs\PowerShell")
+        }
+    }
+
+    foreach ($root in $InstallationRoots) {
+        try {
+            if (-not (Test-Path -LiteralPath $root -PathType Container -ErrorAction Stop)) { continue }
+            $candidatePaths += (Join-Path $root "pwsh.exe")
+            try {
+                $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
+            }
+            catch {
+                Write-Information -MessageData "Énumération du dossier PowerShell '$root' impossible ; les autres emplacements seront examinés. Détail : $($_.Exception.Message)" -InformationAction Continue
+                continue
+            }
+            foreach ($directory in $versionDirectories) {
+                try { $candidatePaths += (Join-Path $directory.FullName "pwsh.exe") }
+                catch { Write-Information -MessageData "Dossier de version PowerShell '$($directory.FullName)' ignoré : $($_.Exception.Message)" -InformationAction Continue }
+            }
+        }
+        catch {
+            Write-Information -MessageData "Emplacement PowerShell '$root' ignoré après une erreur de lecture : $($_.Exception.Message)" -InformationAction Continue
+        }
+    }
+
+    if (-not $PSBoundParameters.ContainsKey("AppPathKeys")) {
+        $AppPathKeys = @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe",
+            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\pwsh.exe"
+        )
+    }
+    foreach ($key in $AppPathKeys) {
+        try {
+            if (-not (Test-Path -LiteralPath $key -ErrorAction Stop)) { continue }
+            $registeredPath = (Get-Item -LiteralPath $key -ErrorAction Stop).GetValue("")
             if (-not [string]::IsNullOrWhiteSpace($registeredPath)) {
                 $candidatePaths += [IO.Path]::GetFullPath([string]$registeredPath)
             }
         }
+        catch {
+            Write-Information -MessageData "Entrée de registre PowerShell '$key' ignorée après une erreur de lecture : $($_.Exception.Message)" -InformationAction Continue
+        }
     }
-
     return @($candidatePaths | Select-Object -Unique)
 }
-
 function Resolve-PowerShellMcpExecutable {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][psobject]$Configuration,
         [string[]]$CandidatePaths
     )
-
-    if ($null -eq $Configuration) {
-        throw "La configuration du tunnel est absente."
-    }
+    if ($null -eq $Configuration) { throw "La configuration du tunnel est absente." }
 
     $validCandidates = @()
-    if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
-        $detectedCandidatePaths = $CandidatePaths
-    }
-    else {
-        $detectedCandidatePaths = Get-PowerShellMcpCandidatePath
-    }
+    if ($PSBoundParameters.ContainsKey("CandidatePaths")) { $detectedCandidatePaths = $CandidatePaths }
+    else { $detectedCandidatePaths = Get-PowerShellMcpCandidatePath }
+    $trustedRoots = (Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))
 
     foreach ($candidatePath in $detectedCandidatePaths) {
-        if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
+        if ([string]::IsNullOrWhiteSpace($candidatePath)) {
+            Write-Information -MessageData "Un candidat PowerShell vide a été ignoré." -InformationAction Continue
             continue
         }
-        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))))) {
-            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : l'installation n'est pas située dans Program Files ou Windows." -InformationAction Continue
-            continue
+        try {
+            $fullCandidatePath = [IO.Path]::GetFullPath($candidatePath)
+            if (-not (Test-Path -LiteralPath $fullCandidatePath -PathType Leaf -ErrorAction Stop)) {
+                Write-Information -MessageData "PowerShell détecté à '$fullCandidatePath' ignoré : le fichier est absent." -InformationAction Continue
+                continue
+            }
+            if (-not (Test-PowerShellMcpPathWithinRoot -Path $fullCandidatePath -AllowedRoots $trustedRoots)) {
+                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : l'installation n'est pas située dans Program Files ou Windows." -InformationAction Continue
+                continue
+            }
+            $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $fullCandidatePath -AllowedRoots $trustedRoots
+            $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath -ErrorAction Stop
+            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
+                continue
+            }
+            $executable = Assert-MicrosoftPowerShellExecutable -Path $trustedCandidatePath
+            $versionOutput = (& $executable --version).Trim()
+            if ($LASTEXITCODE -ne 0) {
+                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : impossible de lire sa version (code $LASTEXITCODE)." -InformationAction Continue
+                continue
+            }
+            $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
+            if ($null -eq $versionStatus) {
+                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : version antérieure à 7.0.0 ou format non reconnu." -InformationAction Continue
+                continue
+            }
+            $validCandidates += [pscustomobject]@{ Source = $executable; VersionStatus = $versionStatus }
         }
-
-        $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
-        $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath
-        if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
-            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
-            continue
-        }
-
-        $executable = Assert-MicrosoftPowerShellExecutable -Path $trustedCandidatePath
-        $versionOutput = (& $executable --version).Trim()
-        if ($LASTEXITCODE -ne 0) {
-            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : impossible de lire sa version." -InformationAction Continue
-            continue
-        }
-
-        $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
-        if ($null -eq $versionStatus) {
-            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : version antérieure à 7.0.0 ou format non reconnu." -InformationAction Continue
-            continue
-        }
-
-        $validCandidates += [pscustomobject]@{
-            Source = $executable
-            VersionStatus = $versionStatus
+        catch {
+            Write-Information -MessageData "Candidat PowerShell '$candidatePath' rejeté après une erreur de validation ; les autres candidats restent examinés. Détail : $($_.Exception.Message)" -InformationAction Continue
         }
     }
 
@@ -590,27 +622,22 @@ function Resolve-PowerShellMcpExecutable {
         if ($selectedCandidate.VersionStatus.IsPrerelease) {
             Write-Information -MessageData "Préversion PowerShell $($selectedCandidate.VersionStatus.Version) sélectionnée. Elle peut contenir des régressions." -InformationAction Continue
         }
-        else {
-            Write-Information -MessageData "PowerShell $($selectedCandidate.VersionStatus.Version) sélectionné." -InformationAction Continue
-        }
+        else { Write-Information -MessageData "PowerShell $($selectedCandidate.VersionStatus.Version) sélectionné." -InformationAction Continue }
         return [IO.Path]::GetFullPath($selectedCandidate.Source)
     }
 
     if ([string]::IsNullOrWhiteSpace((Get-PowerShellMcpWindowsRoot))) {
         throw "Aucune installation PowerShell 7 compatible n'a été détectée et SystemRoot est absent."
     }
-
     $windowsPowerShellExecutable = Join-Path (Get-PowerShellMcpWindowsRoot) "System32\WindowsPowerShell\v1.0\powershell.exe"
     $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
     $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
     if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\.1\.") {
         throw "Aucun PowerShell 7 compatible n'a été détecté et Windows PowerShell 5.1 n'a pas pu être validé."
     }
-
-    Write-Information -MessageData "Aucun PowerShell 7 compatible détecté. Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
+    Write-Information -MessageData "Aucun PowerShell 7 compatible et protégé n'a été retenu. Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
     return $legacyExecutable
 }
-
 function Get-McpCommandLine {
     [CmdletBinding()]
     param(

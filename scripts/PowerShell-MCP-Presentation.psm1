@@ -1,20 +1,28 @@
-﻿function Invoke-PowerShellMcpHostSelection {
+﻿function Get-PowerShellMcpStartProcessFailureExitCode {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][Exception]$Exception)
+    $currentException = $Exception
+    while ($null -ne $currentException) {
+        if ($currentException -is [System.ComponentModel.Win32Exception] -and $currentException.NativeErrorCode -eq 1223) { return 1223 }
+        if (($currentException.HResult -band 65535) -eq 1223) { return 1223 }
+        $currentException = $currentException.InnerException
+    }
+    return 1
+}
+
+function Invoke-PowerShellMcpHostSelection {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ScriptPath,
         [string[]]$ScriptArguments = @()
     )
-
     $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) 6>$null
     $currentExecutable = [IO.Path]::GetFullPath((Get-Process -Id $PID).Path)
     $selectedExecutable = [IO.Path]::GetFullPath($selectedExecutable)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     $isAdministrator = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
-    if ($currentExecutable -ieq $selectedExecutable -and $isAdministrator) {
-        return $null
-    }
+    if ($currentExecutable -ieq $selectedExecutable -and $isAdministrator) { return $null }
 
     $arguments = @("-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $ScriptPath) + $ScriptArguments
     $argumentLine = (@($arguments | ForEach-Object { ConvertTo-WindowsCommandLineArgument -Argument $_ }) -join " ")
@@ -24,15 +32,24 @@
         WorkingDirectory = (Split-Path -Parent (Split-Path -Parent $ScriptPath))
         Wait = $true
         PassThru = $true
+        ErrorAction = "Stop"
     }
-    if (-not $isAdministrator) {
-        $startParameters.Verb = "RunAs"
+    if (-not $isAdministrator) { $startParameters.Verb = "RunAs" }
+    try {
+        $child = Start-Process @startParameters
+        return [int]$child.ExitCode
     }
-
-    $child = Start-Process @startParameters
-    return [int]$child.ExitCode
+    catch {
+        $exitCode = Get-PowerShellMcpStartProcessFailureExitCode -Exception $_.Exception
+        if ($exitCode -eq 1223) {
+            Write-Information -MessageData "Élévation administrateur refusée ou annulée. Aucune installation ni aucun démarrage n'a été effectué." -InformationAction Continue
+        }
+        else {
+            Write-Information -MessageData "Impossible de démarrer PowerShell '$selectedExecutable'. Détail : $($_.Exception.Message)" -InformationAction Continue
+        }
+        return $exitCode
+    }
 }
-
 function Write-PowerShellMcpColoredText {
     [CmdletBinding()]
     param(
@@ -178,4 +195,4 @@ function Invoke-TunnelClientWithPresentation {
     }
 }
 
-Export-ModuleMember -Function Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation
+Export-ModuleMember -Function Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation
