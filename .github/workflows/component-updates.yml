@@ -1,0 +1,53 @@
+name: Surveillance des versions des composants
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+      timezone: "Europe/Paris"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: component-version-monitoring
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Vérifier les versions officielles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+
+      - name: Détecter et vérifier les versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/update-component-versions.mjs
+
+      - name: Créer ou actualiser la PR de maintenance
+        uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/component-version-updates
+          delete-branch: true
+          base: main
+          add-paths: scripts/component-versions.json
+          commit-message: "Mettre à jour les versions surveillées"
+          title: "[Maintenance] Mettre à jour les versions des composants"
+          body: |
+            Cette PR est générée par la surveillance quotidienne à 03:00, heure de Paris.
+
+            Elle met à jour le manifeste versionné après vérification des releases officielles et des empreintes SHA-256 des archives tunnel téléchargées.
+
+            Les mises à jour ne sont jamais fusionnées automatiquement et aucun runtime installé sur un PC n'est modifié.

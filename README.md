@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.16  
-Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
+Version : 0.1.17  
+Dernière mise à jour : 2026-12-06 01:37:40 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 

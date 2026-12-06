@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.5  
-Dernière mise à jour : 2026-12-05 23:01:13 (Europe/Paris)
+Version : 1.0.6  
+Dernière mise à jour : 2026-12-06 01:43:25 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -12,6 +12,7 @@ Ce document aide les contributeurs et mainteneurs à comprendre les automatismes
 | CI Windows | [ci.yml](../.github/workflows/ci.yml) | Vérifications PowerShell, tests Windows et MCP, audit npm et revue des dépendances des PR. |
 | CodeQL | [codeql.yml](../.github/workflows/codeql.yml) | Analyse JavaScript/TypeScript sur les PR, les changements de `main` et chaque semaine. |
 | Dependabot | [dependabot.yml](../.github/dependabot.yml) | Vérification quotidienne des dépendances npm et des actions GitHub. |
+| Versions composants | [component-updates.yml](../.github/workflows/component-updates.yml) | Surveillance quotidienne de tunnel-client, des lignes LTS Node.js et des séries PowerShell stable/LTS ; PR sans fusion automatique. |
 
 ## Dependabot
 
@@ -23,27 +24,41 @@ La configuration actuelle prévoit :
 - au maximum une PR ouverte par écosystème, soit potentiellement deux PR Dependabot simultanées ;
 - aucune fusion automatique.
 
-Le calendrier effectif est défini uniquement dans [`.github/dependabot.yml`](../.github/dependabot.yml). Modifiez ce fichier si l'horaire ou la fréquence doivent changer.
+Le calendrier Dependabot est défini dans [`.github/dependabot.yml`](../.github/dependabot.yml). Le calendrier de surveillance des composants est défini séparément dans [component-updates.yml](../.github/workflows/component-updates.yml). Les deux utilisent le fuseau IANA `Europe/Paris`, sans conversion manuelle en UTC.
 
 ## Versions PowerShell
 
-La matrice CI mesure les versions effectivement testées ; elle ne doit jamais devenir une liste blanche d'exécution. Le minimum technique PowerShell 7 est 7.0.0, confirmé par les tests d'intégration Windows et MCP de la CI de la PR #32. Setup accepte toute version PowerShell 7 signée par Microsoft à partir de ce minimum, y compris les versions intermédiaires et les préversions plus récentes, en signalant celles qui ne figurent pas dans la matrice. PowerShell 7.6.6 LTS et 7.7.0 stable sont les versions épinglées proposées en l'absence d'une installation compatible. Setup privilégie la version 7 compatible la plus récente déjà détectée et ne propose pas de rétrogradation. Lorsqu'une nouvelle version LTS ou stable doit être proposée au téléchargement, mettre à jour ensemble :
+La matrice CI mesure les versions effectivement testées ; elle ne doit jamais devenir une liste blanche d'exécution. Le minimum technique PowerShell 7 est 7.0.0, confirmé par les tests d'intégration Windows et MCP de la CI de la PR #32. Setup accepte toute version PowerShell 7 signée par Microsoft à partir de ce minimum, y compris les versions intermédiaires et les préversions plus récentes, en signalant celles qui ne figurent pas dans la matrice.
 
-- les versions testées dans `.github/workflows/ci.yml` ;
-- les versions proposées, les tags de release et les empreintes SHA-256 dans `scripts/Setup-PowerShell-MCP.ps1` ;
-- les versions validées dans `docs/TESTING.md` et les choix décrits dans `docs/INSTALLATION.md`.
+Setup ne télécharge et n'installe aucune version PowerShell. Il sélectionne la version compatible la plus récente déjà installée dans un emplacement protégé, ou utilise Windows PowerShell 5.1 si aucun PowerShell 7 fiable n'est disponible.
 
-Ne pas télécharger automatiquement une version non testée. Les archives proposées par Setup restent des versions stables explicitement épinglées ; leur SHA-256 et la signature Microsoft du binaire sont vérifiées. Les installations existantes accessibles sont comparées par version ; la plus récente qui respecte le minimum et la signature est présélectionnée. Une version hors matrice reste acceptée avec avertissement, mais son fonctionnement n'est pas garanti. Ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
+Les versions PowerShell suivies sont consignées dans [component-versions.json](../scripts/component-versions.json) : série LTS 7.6 (version observée 7.6.10) et série stable 7.7 (version observée 7.7.0). Le workflow quotidien suit les nouvelles releases de ces deux séries. Une série plus récente non classée est signalée dans le manifeste et proposée en PR ; elle n'est pas automatiquement classée stable ou LTS. Ces versions suivies sont des informations de maintenance, pas des versions téléchargées par Setup.
+
+Ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
+
+## Versions Node.js
+
+Le manifeste `scripts/component-versions.json` suit les lignes LTS Node.js actives et leur dernier correctif depuis le calendrier officiel `nodejs/Release` et `nodejs.org/dist/index.json`. Au 2026-12-06, les lignes LTS actives sont 22, 24 et 26.
+
+La CI teste actuellement Node.js 22 et 24. L'ajout de Node.js 26 attend l'arbitrage humain de l'issue [#38](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38). Le résumé quotidien signale tout écart entre les lignes LTS amont et les versions réellement testées. Les versions testées par la CI ne constituent pas une liste blanche d'exécution.
+
+## Surveillance des composants
+
+Le manifeste canonique [scripts/component-versions.json](../scripts/component-versions.json) épingle la version de tunnel-client et le SHA-256 de chaque archive Windows (AMD64 et ARM64). Setup vérifie cette empreinte avant de copier uniquement l'entrée `tunnel-client.exe` de l'archive dans le runtime protégé.
+
+Le workflow [component-updates.yml](../.github/workflows/component-updates.yml) vise une exécution chaque jour à 03:00, heure de Paris. GitHub Actions peut retarder un déclenchement planifié ; cet horaire n'est pas une garantie temps réel. Il contrôle la dernière release officielle tunnel-client, les versions LTS Node.js et les releases des séries PowerShell stable/LTS. Lorsqu'une version change, il calcule les SHA-256 des nouvelles archives tunnel téléchargées, vérifie leur concordance avec le digest de l'asset GitHub et met à jour le manifeste. Une PR de maintenance est créée ou actualisée ; aucune fusion automatique n'est activée. En l'absence de changement, le résumé indique les versions vérifiées. Toute erreur réseau, API, asset ou empreinte fait échouer le workflow.
+
+La surveillance et les PR ne mettent jamais à jour un PC. Le Setup installé conserve sa copie protégée du manifeste ; la procédure de mise à jour manuelle du runtime existant reste soumise à l'arbitrage [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
 
 ## Parcours d'une mise à jour
 
-1. Examiner le changement proposé par Dependabot et les notes de version du paquet ou de l'action.
+1. Examiner le changement proposé par Dependabot ou par la surveillance des composants, ainsi que les notes de version officielles.
 2. Vérifier les changements majeurs et les éventuelles ruptures de compatibilité.
 3. Examiner les résultats de Dependency Review, de npm audit et de CodeQL.
 4. Attendre la réussite de la CI et de CodeQL sur le SHA exact de la PR.
 5. Fusionner uniquement lorsque les contrôles requis et la revue sont terminés.
 
-Une mise à jour automatique n'est pas une validation automatique du code.
+Une mise à jour automatique n'est pas une validation automatique du code. Aucune PR de surveillance n'est fusionnée automatiquement.
 
 ## Épinglage des actions
 

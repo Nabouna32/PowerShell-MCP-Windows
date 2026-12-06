@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "tunnelClient": {
+    "tag": "v0.0.22",
+    "version": "0.0.22",
+    "releaseUrl": "https://github.com/openai/tunnel-client/releases/tag/v0.0.22",
+    "assets": {
+      "amd64": {
+        "fileName": "tunnel-client-v0.0.22-windows-amd64.zip",
+        "url": "https://github.com/openai/tunnel-client/releases/download/v0.0.22/tunnel-client-v0.0.22-windows-amd64.zip",
+        "sha256": "20dc25781971fdb99e6fe60fcdd154f1f1b49f4159438f5f63bb0e5e685727b1"
+      },
+      "arm64": {
+        "fileName": "tunnel-client-v0.0.22-windows-arm64.zip",
+        "url": "https://github.com/openai/tunnel-client/releases/download/v0.0.22/tunnel-client-v0.0.22-windows-arm64.zip",
+        "sha256": "f49618f43b273cb58c8bb383ea739c1cf8b0095589091c08befeed51dd4d1ddf"
+      }
+    }
+  },
+  "node": {
+    "ltsMajors": [
+      22,
+      24,
+      26
+    ],
+    "latestLtsVersions": [
+      {
+        "major": 22,
+        "version": "22.23.5"
+      },
+      {
+        "major": 24,
+        "version": "24.23.0"
+      },
+      {
+        "major": 26,
+        "version": "26.14.0"
+      }
+    ]
+  },
+  "powershell": {
+    "lts": {
+      "series": "7.6",
+      "version": "7.6.10",
+      "tag": "v7.6.10",
+      "releaseUrl": "https://github.com/PowerShell/PowerShell/releases/tag/v7.6.10"
+    },
+    "stable": {
+      "series": "7.7",
+      "version": "7.7.0",
+      "tag": "v7.7.0",
+      "releaseUrl": "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0"
+    },
+    "candidateSeries": []
+  }
+}

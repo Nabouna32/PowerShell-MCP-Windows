@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.1.17 — 2026-12-06
+
+- Épingle tunnel-client v0.0.22 dans un manifeste avec SHA-256 distincts pour Windows AMD64 et ARM64 ; Setup ne consulte plus la release « latest ».
+- Ajoute une surveillance quotidienne à 03:00 Europe/Paris des releases tunnel-client, des lignes LTS Node.js et des séries PowerShell stable/LTS.
+- Calcule les empreintes des nouvelles archives tunnel téléchargées, les compare au digest GitHub et propose les changements dans une PR sans fusion automatique.
+- Signale dans le résumé quotidien les lignes LTS Node.js amont et les versions réellement testées ; l'arbitrage sur Node 26 reste ouvert dans l'issue #38.
+- Ne met à jour aucun runtime installé sur un PC ; la confiance du mécanisme de mise à jour manuel reste à décider dans l'issue #39.
+
 ## 0.1.16 — 2026-12-06
 
 - Neutralise également les variables de surcharge des autorités TLS utilisateur avant les processus Node/npm/tunnel élevés.
