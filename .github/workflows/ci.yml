@@ -225,6 +225,10 @@ jobs:
             throw "La version PowerShell attendue est 7.6.10 ; version détectée : $version"
           }
           $executableHash = (Get-FileHash -LiteralPath $env:POWERSHELL_MCP_EXECUTABLE -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedExecutableHash = "e94166ed9f376559c1359bafb08bc49e463a494c330f67644ec1d9f1ffeb5ee5"
+          if ($executableHash -cne $expectedExecutableHash) {
+            throw "L'empreinte SHA-256 du lanceur PowerShell 7.6.10 ne correspond pas à la valeur épinglée : $executableHash"
+          }
           Write-Host "Moteur testé : PowerShell $version ($env:POWERSHELL_MCP_EXECUTABLE)"
           Write-Host "SHA-256 du lanceur PowerShell : $executableHash"
           & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
