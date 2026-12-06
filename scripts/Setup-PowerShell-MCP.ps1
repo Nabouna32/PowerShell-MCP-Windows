@@ -119,7 +119,7 @@ function Protect-PowerShellMcpRuntimeForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
     if (-not $script:portableMode) {
-        Protect-PowerShellMcpRuntimeForMode -Path $Path
+        Protect-PowerShellMcpRuntime -Path $Path
     }
 }
 
@@ -132,6 +132,9 @@ function Assert-PowerShellMcpRuntimePathForMode {
             throw "Le chemin du runtime portable est absent ou hors du dossier choisi : $fullPath"
         }
         return $fullPath
+    }
+    if ([IO.Path]::GetFullPath($Path).Equals([IO.Path]::GetFullPath($script:runtimeRoot), [StringComparison]::OrdinalIgnoreCase)) {
+        return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots @($script:programFilesRoot)
     }
     return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots @($script:runtimeRoot)
 }
