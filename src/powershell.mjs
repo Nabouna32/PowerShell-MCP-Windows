@@ -90,7 +90,6 @@ export async function executePowerShell({
       "v1.0",
       "powershell.exe"
     );
-  let childStarted = false;
   const startedAt = performance.now();
 
   try {
@@ -105,7 +104,6 @@ export async function executePowerShell({
         env: process.env
       }
     );
-    childStarted = true;
 
     let stdout = "";
     let stderr = "";
