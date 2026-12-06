@@ -47,6 +47,7 @@ jobs:
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
           $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
           $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
+          $updateContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Update-PowerShell-MCP.ps1"))
           $testContent = [IO.File]::ReadAllText((Join-Path $PWD "test/windows-integration.ps1"))
           $setupLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Setup.cmd"))
           $startLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Start.cmd"))
@@ -62,7 +63,7 @@ jobs:
           if (-not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $moduleContent.Contains("Update-PowerShell-MCP.ps1")) {
             throw "Le vérificateur de mises à jour doit être copié dans le runtime Program Files."
           }
-          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1") -or -not $startContent.Contains("Installer cette mise à jour maintenant ?") -or -not $startContent.Contains("Continuer avec la version précédente")) {
+          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1") -or -not $updateContent.Contains("Installer cette mise à jour maintenant ?") -or -not $updateContent.Contains("Continuer avec la version précédente")) {
             throw "Start doit vérifier les Releases et proposer explicitement l’installation ou le report."
           }
           if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Unprotect-LocalSecret -Path $secretPath")) {
