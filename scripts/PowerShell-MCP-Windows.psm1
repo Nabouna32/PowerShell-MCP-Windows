@@ -441,9 +441,10 @@ function Resolve-PowerShellMcpNodeRuntime {
 
 function Test-MicrosoftPowerShellSigner {
     [CmdletBinding()]
-    param([AllowNull()][string]$SimpleName)
+    param([AllowNull()][string]$Subject)
 
-    return ($SimpleName -ceq "Microsoft Corporation")
+    if ([string]::IsNullOrWhiteSpace($Subject)) { return $false }
+    return [regex]::IsMatch($Subject, '(?:^|,\\s*)O=Microsoft Corporation(?:,|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 }
 
 function Assert-MicrosoftPowerShellExecutable {
@@ -456,7 +457,7 @@ function Assert-MicrosoftPowerShellExecutable {
 
     $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
     $signature = Get-AuthenticodeSignature -FilePath $trustedPath
-    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -SimpleName ($signature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)))) {
+    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Subject $signature.SignerCertificate.Subject)) {
         throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
     }
 
@@ -602,7 +603,7 @@ function Resolve-PowerShellMcpExecutable {
             }
             $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $fullCandidatePath -AllowedRoots $trustedRoots
             $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath -ErrorAction Stop
-            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -SimpleName ($signature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)))) {
+            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Subject $signature.SignerCertificate.Subject)) {
                 Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
                 continue
             }
