@@ -8,6 +8,14 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
+$trustedMicrosoftSigner = [pscustomobject]@{ SimpleName = "Microsoft Corporation" }
+$trustedMicrosoftSigner | Add-Member -MemberType ScriptMethod -Name GetNameInfo -Value { param($NameType, $ForIssuer) return $this.SimpleName }
+$lookalikeMicrosoftSigner = [pscustomobject]@{ SimpleName = "Publisher Microsoft Corporation Tools" }
+$lookalikeMicrosoftSigner | Add-Member -MemberType ScriptMethod -Name GetNameInfo -Value { param($NameType, $ForIssuer) return $this.SimpleName }
+Assert-True (Test-MicrosoftPowerShellSigner -Certificate $trustedMicrosoftSigner) "Le nom simple exact du signataire Microsoft a été rejeté."
+Assert-True (-not (Test-MicrosoftPowerShellSigner -Certificate $lookalikeMicrosoftSigner)) "Un nom de signataire contenant seulement le texte Microsoft Corporation a été accepté."
+Assert-True (-not (Test-MicrosoftPowerShellSigner -Certificate ([pscustomobject]@{ Subject = "CN=Microsoft Corporation" }))) "Un certificat sans nom simple vérifiable a été accepté."
+
 $uacCancellation = [System.ComponentModel.Win32Exception]::new(1223)
 Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $uacCancellation) -eq 1223) "L'annulation de l'élévation UAC n'est pas identifiée."
 $launchFailure = [InvalidOperationException]::new("Échec simulé du lancement")
