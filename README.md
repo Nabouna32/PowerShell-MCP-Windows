@@ -15,7 +15,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 ## Fonctionnalités
 
 - Deux modes au choix dans `Setup.cmd` : portable dans le dossier choisi ou installation classique dans Program Files.
-- Archives ZIP prêtes à utiliser et sommes SHA-256 publiées dans les [Releases GitHub](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases).
+- À chaque version publiée, une archive ZIP prête à utiliser et sa somme SHA-256 sont jointes aux [Releases GitHub](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases).
 - Démarrage avec `Start.cmd` depuis le dossier portable ou depuis le dépôt pour rediriger vers l'installation classique.
 - L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
