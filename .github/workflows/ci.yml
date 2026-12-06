@@ -279,7 +279,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Impossible de réinitialiser les ACL du moteur PowerShell de test."
           }
-          & $icaclsPath $installRoot "/inheritance:r" "/grant:r" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" "/T" "/C" | Out-Null
+          $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & $icaclsPath $installRoot "/inheritance:r" "/grant:r" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" "*$($runnerSid):(OI)(CI)RX" "/T" "/C" | Out-Null
           if ($LASTEXITCODE -ne 0) {
             throw "Impossible d'appliquer les ACL protégées au moteur PowerShell de test."
           }
