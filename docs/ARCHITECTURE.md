@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.4  
-Dernière mise à jour : 2026-12-06 01:46:23 (Europe/Paris)
+Version : 1.1.5  
+Dernière mise à jour : 2026-12-06 01:56:00 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -40,6 +40,10 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 compatible et protégée n'est détectée. Les candidats situés dans le profil utilisateur, hors de Program Files ou de Windows, ou modifiables par le compte courant ou ses groupes, sont rejetés. Le binaire retenu doit aussi posséder une signature Microsoft valide.
 
 Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
+
+La découverte est tolérante aux erreurs isolées : chaque entrée PATH, dossier d'installation et clé de registre est examinée séparément. Une source inaccessible ou un candidat qui échoue à la validation est signalé et rejeté sans interrompre l'examen des autres. La sélection conserve uniquement les moteurs signés et situés dans les emplacements protégés. Le recours à Windows PowerShell 5.1 n'a lieu qu'après examen de tous les candidats et annonce explicitement la raison.
+
+Si l'utilisateur annule l'UAC, le lanceur retourne le code Windows 1223 et affiche un message explicite. Les autres erreurs de création du processus sont également affichées et retournent un code non nul.
 
 Setup ne télécharge ni n'installe PowerShell. Les installations existantes sont examinées depuis leur chemin d'origine ; la plus récente qui respecte le minimum, la signature Microsoft et la vérification des ACL est sélectionnée. Les chemins de réanalyse (jonctions et liens symboliques) ne sont pas acceptés dans la chaîne vérifiée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
 

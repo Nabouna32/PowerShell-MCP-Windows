@@ -1,11 +1,29 @@
 ﻿$ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Presentation.psm1") -Force
 . (Join-Path $PSScriptRoot "..\scripts\Setup-PowerShell-MCP.ps1") -LoadFunctionsOnly
 
 function Assert-True {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw $Message }
 }
+
+$uacCancellation = [System.ComponentModel.Win32Exception]::new(1223)
+Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $uacCancellation) -eq 1223) "L'annulation de l'élévation UAC n'est pas identifiée."
+$launchFailure = [InvalidOperationException]::new("Échec simulé du lancement")
+Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $launchFailure) -eq 1) "Une erreur de lancement générique doit produire un code d'échec explicite."
+
+$candidateRoot = Join-Path $env:TEMP ("powershell-candidates-" + [guid]::NewGuid().ToString("N"))
+$versionRoot = Join-Path $candidateRoot "7.6.10"
+[void](New-Item -ItemType Directory -Path $versionRoot -Force)
+[void][IO.File]::WriteAllText((Join-Path $candidateRoot "pwsh.exe"), "fixture-root")
+[void][IO.File]::WriteAllText((Join-Path $versionRoot "pwsh.exe"), "fixture-version")
+$invalidPathCommand = [pscustomobject]@{ Source = ("invalid" + [char]0 + "path") }
+$invalidRegistryKey = "HKCU:\Software\PowerShellMcpInvalid" + [char]0
+$discoveredCandidates = @(Get-PowerShellMcpCandidatePath -PathCommands @($invalidPathCommand) -InstallationRoots @($candidateRoot, (Join-Path $candidateRoot "missing-root")) -AppPathKeys @($invalidRegistryKey))
+Assert-True ($discoveredCandidates -contains (Join-Path $candidateRoot "pwsh.exe")) "Une erreur de découverte a empêché l'examen du binaire racine valide."
+Assert-True ($discoveredCandidates -contains (Join-Path $versionRoot "pwsh.exe")) "Une erreur de découverte a empêché l'examen du sous-dossier de version valide."
+Remove-Item -LiteralPath $candidateRoot -Recurse -Force
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $componentManifestPath = Join-Path $repositoryRoot "scripts\component-versions.json"

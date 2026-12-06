@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.1.6  
-Dernière mise à jour : 2026-12-06 01:46:23 (Europe/Paris)
+Version : 1.1.7  
+Dernière mise à jour : 2026-12-06 01:56:00 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -47,6 +47,8 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 - Les commandes exécutées par powershell_execute utilisent le moteur compatible protégé le plus récent détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucun PowerShell 7 compatible n'est détecté, Windows PowerShell 5.1 est utilisé.
 - La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions hors matrice CI ne sont pas garanties.
 - Le champ powerShellExecutable des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage.
+- La détection examine séparément chaque source (PATH, dossiers d'installation et registre). Un emplacement inaccessible, une entrée invalide ou un exécutable qui échoue à la validation est signalé puis écarté ; les autres candidats restent examinés. Si aucun PowerShell 7 fiable ne subsiste, le passage à Windows PowerShell 5.1 est annoncé explicitement.
+- Si l'invite UAC est refusée ou annulée, Setup/Start affichent un message français et retournent un code d'échec distinct (1223) ; aucun démarrage privilégié n'est présenté comme réussi.
 
 ## Démarrage
 
