@@ -101,8 +101,59 @@ function Convert-SecureStringToPlainText {
 
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
+. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -NodePath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -NpmPath (Join-Path $env:SystemRoot "System32\cmd.exe") -LoadFunctionsOnly
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $releaseRequiredEntries = @(
+        "Setup.cmd", "Start.cmd", "package.json", "package-lock.json",
+        "scripts/Setup-PowerShell-MCP.ps1", "scripts/Start-PowerShell-MCP.ps1",
+        "scripts/PowerShell-MCP-Windows.psm1", "scripts/PowerShell-MCP-Presentation.psm1",
+        "scripts/Update-PowerShell-MCP.ps1", "scripts/component-versions.json", "src/server.mjs"
+    )
+    $releasePrefix = "PowerShell-MCP-Windows-9.9.9/"
+    $releaseArchivePath = Join-Path $temporaryRoot "release-valid.zip"
+    $releaseStream = [IO.File]::Open($releaseArchivePath, [IO.FileMode]::CreateNew)
+    $releaseArchive = [IO.Compression.ZipArchive]::new($releaseStream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($entryName in $releaseRequiredEntries) {
+            $entry = $releaseArchive.CreateEntry($releasePrefix + $entryName)
+            $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
+            try {
+                if ($entryName -eq "package.json") { $writer.Write('{"version":"9.9.9"}') }
+                else { $writer.Write("fixture") }
+            }
+            finally { $writer.Dispose() }
+        }
+    }
+    finally { $releaseArchive.Dispose(); $releaseStream.Dispose() }
+    $releaseExtractedRoot = Join-Path $temporaryRoot "release-extracted"
+    New-Item -ItemType Directory -Path $releaseExtractedRoot | Out-Null
+    Expand-VerifiedReleaseArchive -ArchivePath $releaseArchivePath -Destination $releaseExtractedRoot -Version "9.9.9"
+    Assert-True (Test-Path -LiteralPath (Join-Path $releaseExtractedRoot "scripts/Update-PowerShell-MCP.ps1") -PathType Leaf) "L'extraction contrôlée d'une Release valide a échoué."
+
+    $traversalArchivePath = Join-Path $temporaryRoot "release-traversal.zip"
+    $traversalStream = [IO.File]::Open($traversalArchivePath, [IO.FileMode]::CreateNew)
+    $traversalArchive = [IO.Compression.ZipArchive]::new($traversalStream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $traversalEntry = $traversalArchive.CreateEntry($releasePrefix + "../escape.txt")
+        $traversalWriter = [IO.StreamWriter]::new($traversalEntry.Open(), [Text.Encoding]::UTF8)
+        $traversalWriter.Write("escape")
+        $traversalWriter.Dispose()
+        foreach ($entryName in $releaseRequiredEntries) {
+            $entry = $traversalArchive.CreateEntry($releasePrefix + "safe/" + $entryName)
+            $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
+            $writer.Write("fixture")
+            $writer.Dispose()
+        }
+    }
+    finally { $traversalArchive.Dispose(); $traversalStream.Dispose() }
+    $traversalRejected = $false
+    try {
+        Expand-VerifiedReleaseArchive -ArchivePath $traversalArchivePath -Destination (Join-Path $temporaryRoot "release-traversal-extracted") -Version "9.9.9"
+    }
+    catch { $traversalRejected = $true }
+    Assert-True $traversalRejected "Une archive contenant un chemin relatif sortant a été acceptée."
+
     $zipSourceDirectory = Join-Path $temporaryRoot "zip-source"
     $zipReleaseDirectory = Join-Path $zipSourceDirectory "release"
     New-Item -ItemType Directory -Path $zipReleaseDirectory -Force | Out-Null
