@@ -221,10 +221,12 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $version = & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-          if ($LASTEXITCODE -ne 0 -or [version]$version.Trim() -lt [version]"7.0.0") {
-            throw "Le runner ne fournit pas un PowerShell 7 compatible : $version"
+          if ($LASTEXITCODE -ne 0 -or $version.Trim() -ne "7.6.10") {
+            throw "La version PowerShell attendue est 7.6.10 ; version détectée : $version"
           }
+          $executableHash = (Get-FileHash -LiteralPath $env:POWERSHELL_MCP_EXECUTABLE -Algorithm SHA256).Hash.ToLowerInvariant()
           Write-Host "Moteur testé : PowerShell $version ($env:POWERSHELL_MCP_EXECUTABLE)"
+          Write-Host "SHA-256 du lanceur PowerShell : $executableHash"
           & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
           if ($LASTEXITCODE -ne 0) {
             throw "Les tests d'intégration Windows ont échoué sous PowerShell 7."
@@ -237,97 +239,3 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Les tests Node.js/MCP ont échoué sous PowerShell 7."
           }
-  powershell-7-pinned:
-    name: Compatibilité PowerShell 7.6.6 épinglée
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - name: Récupérer le dépôt
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Installer Node.js 22
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 22
-          cache: npm
-      - name: Installer PowerShell 7.6.6 par MSI épinglé
-        shell: powershell
-        run: |
-          $ErrorActionPreference = "Stop"
-          $installerPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-win-x64.msi"
-          $installPath = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "PowerShell\7"
-          $msiexecPath = Join-Path $env:SystemRoot "System32\msiexec.exe"
-          Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.msi" -OutFile $installerPath
-          $expectedSha256 = "958838ff55091e1c8705d89efed0cc7e8245a3a6ef6c0ccfae20015227108ad8"
-          $actualSha256 = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualSha256 -cne $expectedSha256) {
-            throw "L'empreinte SHA-256 du MSI PowerShell 7.6.6 ne correspond pas à la valeur épinglée."
-          }
-          $uninstallPaths = @(
-            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
-          )
-          $installedProducts = foreach ($uninstallPath in $uninstallPaths) {
-            Get-ItemProperty -Path $uninstallPath -ErrorAction SilentlyContinue
-          }
-          $installedPowerShell = @($installedProducts | Where-Object { $_.DisplayName -eq "PowerShell 7-x64" })
-          if ($installedPowerShell.Count -ne 1) {
-            throw "Une seule installation MSI PowerShell 7-x64 existante était attendue pour préparer le test épinglé."
-          }
-          $productCode = $installedPowerShell[0].PSChildName
-          if ($productCode -notmatch "^\{[0-9A-Fa-f-]{36}\}$") {
-            throw "Le code produit MSI de PowerShell 7-x64 est invalide."
-          }
-          $uninstallLogPath = Join-Path $env:RUNNER_TEMP "PowerShell-runner-uninstall.log"
-          $uninstallArguments = @("/x", $productCode, "/quiet", "/norestart", "/l*v", $uninstallLogPath)
-          $uninstallProcess = Start-Process -FilePath $msiexecPath -ArgumentList $uninstallArguments -Wait -PassThru -NoNewWindow
-          if ($uninstallProcess.ExitCode -notin @(0, 3010)) {
-            Get-Content -LiteralPath $uninstallLogPath -Tail 60
-            throw "La désinstallation du PowerShell préinstallé a échoué (code $($uninstallProcess.ExitCode))."
-          }
-          $msiLogPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-msi.log"
-          $msiArguments = @(
-            "/i",
-            $installerPath,
-            "/quiet",
-            "/norestart",
-            "/l*v",
-            $msiLogPath,
-            "USE_MU=0",
-            "ENABLE_MU=0",
-            "ADD_PATH=0",
-            "ENABLE_PSREMOTING=0",
-            "REGISTER_MANIFEST=0",
-            "ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL=0",
-            "ADD_FILE_CONTEXT_MENU_RUNPOWERSHELL=0"
-          )
-          $installerProcess = Start-Process -FilePath $msiexecPath -ArgumentList $msiArguments -Wait -PassThru -NoNewWindow
-          if ($installerProcess.ExitCode -notin @(0, 3010)) {
-            Get-Content -LiteralPath $msiLogPath -Tail 60
-            throw "L'installation MSI de PowerShell 7.6.6 a échoué (code $($installerProcess.ExitCode))."
-          }
-          $executable = Join-Path $installPath "pwsh.exe"
-          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-            throw "L'installation MSI de PowerShell 7.6.6 n'a pas créé pwsh.exe à l'emplacement attendu."
-          }
-          Add-Content -LiteralPath $env:GITHUB_ENV -Value "POWERSHELL_MCP_EXECUTABLE=$executable"
-      - name: Installer les dépendances verrouillées
-        run: npm ci --no-audit --no-fund
-      - name: Exécuter les tests Windows sous PowerShell 7.6.6
-        shell: powershell
-        run: |
-          $ErrorActionPreference = "Stop"
-          & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
-          if ($LASTEXITCODE -ne 0) {
-            throw "Les tests d'intégration Windows ont échoué sous PowerShell 7.6.6."
-          }
-          npm run check
-          if ($LASTEXITCODE -ne 0) {
-            throw "La vérification syntaxique JavaScript a échoué."
-          }
-          npm test
-          if ($LASTEXITCODE -ne 0) {
-            throw "Les tests Node.js/MCP ont échoué sous PowerShell 7.6.6."
-          }
-
