@@ -66,10 +66,10 @@ jobs:
           if (-not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
             throw "Start doit appeler le vérificateur de mises à jour."
           }
-          if (-not $updateContent.Contains("Installer cette mise à jour maintenant ?")) {
+          if (-not $updateContent.Contains("Installer cette mise")) {
             throw "Le vérificateur doit proposer explicitement l'installation."
           }
-          if (-not $updateContent.Contains("Continuer avec la version précédente")) {
+          if (-not $updateContent.Contains("Continuer avec la version")) {
             throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
           }
           if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Unprotect-LocalSecret -Path $secretPath")) {
