@@ -1,0 +1,82 @@
+name: Publier une Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publication-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Construire et publier l'archive utilisateur
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer la version taguée
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Vérifier la cohérence du tag et du manifeste npm
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Le tag doit respecter le format vMAJEUR.MINEUR.CORRECTIF."
+            exit 1
+          fi
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          if [[ "$TAG_VERSION" != "$PACKAGE_VERSION" ]]; then
+            echo "Le tag $TAG_VERSION ne correspond pas à package.json ($PACKAGE_VERSION)."
+            exit 1
+          fi
+          echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Construire et contrôler l'archive
+        shell: bash
+        env:
+          TAG_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ARCHIVE_NAME="PowerShell-MCP-Windows-${TAG_VERSION}.zip"
+          ARCHIVE_PATH="dist/${ARCHIVE_NAME}"
+          git archive --format=zip --prefix="PowerShell-MCP-Windows-${TAG_VERSION}/" "$GITHUB_SHA" \
+            Setup.cmd Start.cmd package.json package-lock.json scripts src \
+            README.md LICENSE THIRD_PARTY_NOTICES.md docs > "$ARCHIVE_PATH"
+
+          unzip -Z1 "$ARCHIVE_PATH" > dist/archive-files.txt
+          for required in Setup.cmd Start.cmd package.json package-lock.json scripts/Setup-PowerShell-MCP.ps1 scripts/Start-PowerShell-MCP.ps1 scripts/PowerShell-MCP-Windows.psm1 scripts/component-versions.json src/server.mjs; do
+            if ! grep -Fxq "PowerShell-MCP-Windows-${TAG_VERSION}/${required}" dist/archive-files.txt; then
+              echo "Fichier requis absent de l'archive : ${required}"
+              exit 1
+            fi
+          done
+
+          if grep -Eq '(^|/)(\.git|node_modules|test|fixtures|profiles|state|temp|\.powershell-mcp-data)(/|$)' dist/archive-files.txt; then
+            echo "L'archive contient un dossier de développement ou des données locales interdits."
+            exit 1
+          fi
+
+          cd dist
+          sha256sum "$ARCHIVE_NAME" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publier la GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/PowerShell-MCP-Windows-${TAG_VERSION}.zip" \
+            "dist/SHA256SUMS.txt" \
+            --title "PowerShell MCP Windows ${TAG_VERSION}" \
+            --generate-notes
