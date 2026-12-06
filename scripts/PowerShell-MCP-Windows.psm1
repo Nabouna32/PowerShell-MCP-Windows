@@ -457,31 +457,6 @@ function Resolve-PowerShellMcpNodeRuntime {
     throw "Aucun Node.js 22 ou supérieur dans un emplacement protégé sous Program Files n'a été détecté. Installez Node.js pour tous les utilisateurs, puis relancez Setup.cmd."
 }
 
-function Test-MicrosoftPowerShellSigner {
-    [CmdletBinding()]
-    param([AllowNull()][string]$Subject)
-
-    if ([string]::IsNullOrWhiteSpace($Subject)) { return $false }
-    return [regex]::IsMatch($Subject, '(?:^|,\s*)O=Microsoft Corporation(?:,|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-}
-
-function Assert-MicrosoftPowerShellExecutable {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
-
-    if (-not [IO.Path]::IsPathRooted($Path) -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "Le binaire PowerShell doit exister à un chemin absolu : $Path"
-    }
-
-    $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
-    $signature = Get-AuthenticodeSignature -FilePath $trustedPath
-    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Subject $signature.SignerCertificate.Subject)) {
-        throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
-    }
-
-    return [IO.Path]::GetFullPath($Path)
-}
-
 function Get-PowerShellMcpVersionStatus {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$VersionOutput)
@@ -593,76 +568,39 @@ function Get-PowerShellMcpCandidatePath {
 }
 function Resolve-PowerShellMcpExecutable {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][psobject]$Configuration,
-        [string[]]$CandidatePaths
-    )
-    if ($null -eq $Configuration) { throw "La configuration du tunnel est absente." }
-
-    $validCandidates = @()
+    param([Parameter(Mandatory)][psobject]$Configuration, [string[]]$CandidatePaths)
     if ($PSBoundParameters.ContainsKey("CandidatePaths")) { $detectedCandidatePaths = $CandidatePaths }
     else { $detectedCandidatePaths = Get-PowerShellMcpCandidatePath }
-    $trustedRoots = (Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))
 
+    # PowerShell can live anywhere, including a portable folder. Its location
+    # and Authenticode publisher are not policy checks for this owner-operated tool.
     foreach ($candidatePath in $detectedCandidatePaths) {
-        if ([string]::IsNullOrWhiteSpace($candidatePath)) {
-            Write-Information -MessageData "Un candidat PowerShell vide a été ignoré." -InformationAction Continue
-            continue
-        }
+        if ([string]::IsNullOrWhiteSpace($candidatePath)) { continue }
         try {
-            $fullCandidatePath = [IO.Path]::GetFullPath($candidatePath)
-            if (-not (Test-Path -LiteralPath $fullCandidatePath -PathType Leaf -ErrorAction Stop)) {
-                Write-Information -MessageData "PowerShell détecté à '$fullCandidatePath' ignoré : le fichier est absent." -InformationAction Continue
-                continue
+            $executable = [IO.Path]::GetFullPath($candidatePath)
+            if (-not (Test-Path -LiteralPath $executable -PathType Leaf -ErrorAction Stop)) { continue }
+            $versionOutput = (& $executable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null).Trim()
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($versionOutput)) {
+                Write-Information -MessageData "PowerShell sélectionné : $executable ($versionOutput)." -InformationAction Continue
+                return $executable
             }
-            if (-not (Test-PowerShellMcpPathWithinRoot -Path $fullCandidatePath -AllowedRoots $trustedRoots)) {
-                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : l'installation n'est pas située dans Program Files ou Windows." -InformationAction Continue
-                continue
-            }
-            $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $fullCandidatePath -AllowedRoots $trustedRoots
-            $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath -ErrorAction Stop
-            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Subject $signature.SignerCertificate.Subject)) {
-                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
-                continue
-            }
-            $executable = Assert-MicrosoftPowerShellExecutable -Path $trustedCandidatePath
-            $versionOutput = (& $executable --version).Trim()
-            if ($LASTEXITCODE -ne 0) {
-                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : impossible de lire sa version (code $LASTEXITCODE)." -InformationAction Continue
-                continue
-            }
-            $versionStatus = Get-PowerShellMcpVersionStatus -VersionOutput $versionOutput
-            if ($null -eq $versionStatus) {
-                Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : version antérieure à 7.0.0 ou format non reconnu." -InformationAction Continue
-                continue
-            }
-            $validCandidates += [pscustomobject]@{ Source = $executable; VersionStatus = $versionStatus }
         }
         catch {
-            Write-Information -MessageData "Candidat PowerShell '$candidatePath' rejeté après une erreur de validation ; les autres candidats restent examinés. Détail : $($_.Exception.Message)" -InformationAction Continue
+            Write-Information -MessageData "PowerShell '$candidatePath' indisponible : $($_.Exception.Message)" -InformationAction Continue
         }
     }
 
-    if ($validCandidates.Count -gt 0) {
-        $selectedCandidate = Select-PowerShellMcpVersion -Candidates $validCandidates
-        if ($selectedCandidate.VersionStatus.IsPrerelease) {
-            Write-Information -MessageData "Préversion PowerShell $($selectedCandidate.VersionStatus.Version) sélectionnée. Elle peut contenir des régressions." -InformationAction Continue
+    try {
+        $currentExecutable = [string](Get-Process -Id $PID -ErrorAction Stop).Path
+        if (-not [string]::IsNullOrWhiteSpace($currentExecutable) -and (Test-Path -LiteralPath $currentExecutable -PathType Leaf)) {
+            return [IO.Path]::GetFullPath($currentExecutable)
         }
-        else { Write-Information -MessageData "PowerShell $($selectedCandidate.VersionStatus.Version) sélectionné." -InformationAction Continue }
-        return [IO.Path]::GetFullPath($selectedCandidate.Source)
     }
+    catch { Write-Verbose "Le processus PowerShell courant n'a pas pu être identifié." }
 
-    if ([string]::IsNullOrWhiteSpace((Get-PowerShellMcpWindowsRoot))) {
-        throw "Aucune installation PowerShell 7 compatible n'a été détectée et SystemRoot est absent."
-    }
-    $windowsPowerShellExecutable = Join-Path (Get-PowerShellMcpWindowsRoot) "System32\WindowsPowerShell\v1.0\powershell.exe"
-    $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
-    $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
-    if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\.1\.") {
-        throw "Aucun PowerShell 7 compatible n'a été détecté et Windows PowerShell 5.1 n'a pas pu être validé."
-    }
-    Write-Information -MessageData "Aucun PowerShell 7 compatible et protégé n'a été retenu. Windows PowerShell 5.1 sera utilisé." -InformationAction Continue
-    return $legacyExecutable
+    $legacyExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    if (Test-Path -LiteralPath $legacyExecutable -PathType Leaf) { return [IO.Path]::GetFullPath($legacyExecutable) }
+    throw "Aucun exécutable PowerShell utilisable n'a été trouvé. Lancez Setup/Start depuis le moteur souhaité ou ajoutez powershell.exe/pwsh.exe au PATH."
 }
 function Get-McpCommandLine {
     [CmdletBinding()]
@@ -854,4 +792,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Test-MicrosoftPowerShellSigner, Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256

@@ -8,10 +8,6 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
-Assert-True (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US") "L'organisation exacte Microsoft du certificat a été rejetée."
-Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Publisher Microsoft Corporation Tools, O=Untrusted Publisher, C=US")) "Un certificat dont le nom contient Microsoft mais dont l'organisation est différente a été accepté."
-Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Corporation, O=Microsoft Corporation Ltd, C=US")) "Une organisation ressemblante mais différente a été acceptée."
-Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject $null)) "Un sujet de certificat absent a été accepté."
 
 $uacCancellation = [System.ComponentModel.Win32Exception]::new(1223)
 Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $uacCancellation) -eq 1223) "L'annulation de l'élévation UAC n'est pas identifiée."
@@ -585,3 +581,7 @@ finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:FAKE_TUNNEL_EMIT_LOGS, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# GitHub Actions propagates the last native-process exit code after a PowerShell script.
+# All assertions above throw on failure, so clear stale codes after successful completion.
+$global:LASTEXITCODE = 0

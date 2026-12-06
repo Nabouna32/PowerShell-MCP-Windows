@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## En préparation — liberté du moteur PowerShell
+
+- Supprime la vérification de signature Authenticode Microsoft et les restrictions d'emplacement pour le moteur PowerShell.
+- Accepte les installations PowerShell portables et les chemins personnalisés accessibles depuis PATH ou le moteur ayant lancé Setup/Start.
+- Ne traite plus l'éditeur Microsoft comme une condition d'exécution.
+
+
 ## 0.1.22 — 2026-12-06
 
 - Vérifie les Releases stables au démarrage et demande confirmation avant toute mise à jour.
