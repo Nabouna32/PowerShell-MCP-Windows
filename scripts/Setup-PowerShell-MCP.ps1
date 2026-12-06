@@ -124,6 +124,7 @@ if ($isInstalledRuntime) {
     Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "component-versions.json") -AllowedRoots @($runtimeRoot) | Out-Null
 }
 
 $hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath -ScriptArguments @("-WaitAtEnd")
@@ -186,13 +187,38 @@ try {
     $powerShellExecutable = Select-PowerShellExecutable
     Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/openai/tunnel-client/releases/latest" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
-    $assetName = "tunnel-client-$($release.tag_name)-windows-$assetArchitecture.zip"
-    $asset = @($release.assets | Where-Object { $_.name -eq $assetName })[0]
-    if ($null -eq $asset -or [string]::IsNullOrWhiteSpace($asset.digest)) {
-        throw "L'archive officielle $assetName ou son empreinte SHA-256 est introuvable."
+    $componentManifestPath = Join-Path $PSScriptRoot "component-versions.json"
+    if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
+        throw "Le manifeste de versions est absent : $componentManifestPath"
     }
+    if ($isInstalledRuntime) {
+        Assert-PowerShellMcpTrustedExecutable -Path $componentManifestPath -AllowedRoots @($runtimeRoot) | Out-Null
+    }
+    $componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
+    if ($componentManifest.schemaVersion -ne 1 -or $null -eq $componentManifest.tunnelClient) {
+        throw "Le schéma du manifeste de versions n'est pas pris en charge."
+    }
+    $tunnelManifest = $componentManifest.tunnelClient
+    if ([string]::IsNullOrWhiteSpace($tunnelManifest.tag) -or $tunnelManifest.tag -notmatch "^v\d+\.\d+\.\d+$") {
+        throw "La version du client tunnel dans le manifeste est invalide."
+    }
+    $expectedReleaseUrl = "https://github.com/openai/tunnel-client/releases/tag/$($tunnelManifest.tag)"
+    if ($tunnelManifest.releaseUrl -ne $expectedReleaseUrl) {
+        throw "L'URL de release du client tunnel ne correspond pas au dépôt officiel."
+    }
+    $asset = $tunnelManifest.assets.$assetArchitecture
+    if ($null -eq $asset) {
+        throw "Le manifeste ne contient pas d'archive tunnel pour l'architecture $assetArchitecture."
+    }
+    $assetName = "tunnel-client-$($tunnelManifest.tag)-windows-$assetArchitecture.zip"
+    $expectedDownloadUrl = "https://github.com/openai/tunnel-client/releases/download/$($tunnelManifest.tag)/$assetName"
+    if ($asset.fileName -ne $assetName -or $asset.url -ne $expectedDownloadUrl) {
+        throw "Le nom ou l'URL de l'archive tunnel ne correspond pas à la version et à l'architecture attendues."
+    }
+    if ([string]::IsNullOrWhiteSpace($asset.sha256) -or $asset.sha256 -notmatch "^[A-Fa-f0-9]{64}$") {
+        throw "Le SHA-256 épinglé de l'archive tunnel est absent ou invalide."
+    }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     $installationTemporaryRoot = Join-Path (Join-Path $runtimeRoot "temp") ("setup-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $installationTemporaryRoot -Force | Out-Null
@@ -201,10 +227,10 @@ try {
     $downloadPath = Join-Path $installationTemporaryRoot $assetName
     $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
+        Invoke-WebRequest -Uri $asset.url -OutFile $downloadPath -UseBasicParsing
         Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
         Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot -AllowedRoots @($runtimeRoot) | Out-Null
-        Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
+        Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.sha256 | Out-Null
         $expectedBinaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath -EntryName "tunnel-client.exe"
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem

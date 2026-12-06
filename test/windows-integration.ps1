@@ -7,6 +7,26 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$componentManifestPath = Join-Path $repositoryRoot "scripts\component-versions.json"
+$componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
+Assert-True ($componentManifest.schemaVersion -eq 1) "Le schéma du manifeste de versions est invalide."
+Assert-True ($componentManifest.tunnelClient.tag -match "^v\d+\.\d+\.\d+$") "Le tag du client tunnel est invalide."
+Assert-True ($componentManifest.tunnelClient.releaseUrl -eq "https://github.com/openai/tunnel-client/releases/tag/$($componentManifest.tunnelClient.tag)") "La release du client tunnel ne pointe pas vers le dépôt officiel."
+foreach ($architectureName in @("amd64", "arm64")) {
+    $manifestAsset = $componentManifest.tunnelClient.assets.$architectureName
+    $expectedAssetName = "tunnel-client-$($componentManifest.tunnelClient.tag)-windows-$architectureName.zip"
+    $expectedAssetUrl = "https://github.com/openai/tunnel-client/releases/download/$($componentManifest.tunnelClient.tag)/$expectedAssetName"
+    Assert-True ($manifestAsset.fileName -eq $expectedAssetName -and $manifestAsset.url -eq $expectedAssetUrl) "L'archive tunnel $architectureName ne correspond pas à sa version."
+    Assert-True ($manifestAsset.sha256 -match "^[A-Fa-f0-9]{64}$") "Le SHA-256 tunnel $architectureName est invalide."
+}
+foreach ($nodeLine in $componentManifest.node.latestLtsVersions) {
+    Assert-True ($componentManifest.node.ltsMajors -contains $nodeLine.major) "Une version Node.js suivie ne correspond pas à une ligne LTS active."
+    Assert-True ($nodeLine.version -match "^$($nodeLine.major)\.\d+\.\d+$") "Une version Node.js suivie est invalide."
+}
+Assert-True ($componentManifest.powershell.lts.version.StartsWith($componentManifest.powershell.lts.series + ".")) "La version PowerShell LTS ne correspond pas à sa série."
+Assert-True ($componentManifest.powershell.stable.version.StartsWith($componentManifest.powershell.stable.series + ".")) "La version PowerShell stable ne correspond pas à sa série."
+
 $versionCompatibilityCases = @(
     @{ Output = "PowerShell 7.0.0"; Expected = $true; Tested = $true }
     @{ Output = "PowerShell 7.6.5"; Expected = $true; Tested = $false }
