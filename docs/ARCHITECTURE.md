@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.8  
-Dernière mise à jour : 2026-12-06 07:30:21 (Europe/Paris)
+Version : 1.1.9  
+Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -39,7 +39,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 compatible et protégée n'est détectée. Les candidats situés dans le profil utilisateur, hors de Program Files ou de Windows, ou modifiables par le compte courant ou ses groupes, sont rejetés. Le binaire retenu doit aussi posséder une signature Microsoft valide.
 
-Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
+Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. La signature Authenticode doit être valide et l'attribut d'organisation `O` du certificat signataire doit être exactement `Microsoft Corporation` ; une simple présence de cette chaîne dans le sujet du certificat ne suffit pas. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
 
 La découverte est tolérante aux erreurs isolées : chaque entrée PATH, dossier d'installation et clé de registre est examinée séparément. Une source inaccessible ou un candidat qui échoue à la validation est signalé et rejeté sans interrompre l'examen des autres. La sélection conserve uniquement les moteurs signés et situés dans les emplacements protégés. Le recours à Windows PowerShell 5.1 n'a lieu qu'après examen de tous les candidats et annonce explicitement la raison.
 

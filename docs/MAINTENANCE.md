@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.6  
-Dernière mise à jour : 2026-12-06 01:43:25 (Europe/Paris)
+Version : 1.0.7  
+Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -28,7 +28,7 @@ Le calendrier Dependabot est défini dans [`.github/dependabot.yml`](../.github/
 
 ## Versions PowerShell
 
-La matrice CI mesure les versions effectivement testées ; elle ne doit jamais devenir une liste blanche d'exécution. Le minimum technique PowerShell 7 est 7.0.0, confirmé par les tests d'intégration Windows et MCP de la CI de la PR #32. Setup accepte toute version PowerShell 7 signée par Microsoft à partir de ce minimum, y compris les versions intermédiaires et les préversions plus récentes, en signalant celles qui ne figurent pas dans la matrice.
+La matrice CI mesure les versions effectivement testées ; elle ne doit jamais devenir une liste blanche d'exécution. Le minimum technique PowerShell 7 est 7.0.0, confirmé par les tests d'intégration Windows et MCP de la CI de la PR #32. Setup accepte toute version PowerShell 7 dont la signature Authenticode est valide et dont l'attribut d'organisation du certificat est exactement `O=Microsoft Corporation`, à partir de ce minimum, y compris les versions intermédiaires et les préversions plus récentes, en signalant celles qui ne figurent pas dans la matrice.
 
 Setup ne télécharge et n'installe aucune version PowerShell. Il sélectionne la version compatible la plus récente déjà installée dans un emplacement protégé, ou utilise Windows PowerShell 5.1 si aucun PowerShell 7 fiable n'est disponible.
 
