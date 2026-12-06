@@ -85,7 +85,7 @@ jobs:
           if (-not $moduleContent.Contains("Get-PowerShellMcpProgramFilesRoot") -or -not $moduleContent.Contains("Get-PowerShellMcpWindowsRoot") -or -not $moduleContent.Contains("DeleteSubdirectoriesAndFiles") -or -not $moduleContent.Contains("GetOwner") -or -not $moduleContent.Contains("Assert-PowerShellMcpTrustedTree") -or -not $moduleContent.Contains("S-1-1-0") -or -not $moduleContent.Contains("SSL_CERT_FILE")) {
             throw "Les racines système et les droits de modification du runtime doivent être vérifiés indépendamment de l'environnement utilisateur."
           }
-          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Protect-PowerShellMcpRuntime") -or -not $testContent.Contains("Initialize-PowerShellMcpNodeEnvironment") -or -not $testContent.Contains("Assert-PowerShellMcpTrustedTree")) {
+          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Protect-PowerShellMcpRuntime") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("Assert-PowerShellMcpTrustedTree")) {
             throw "Les tests Windows doivent couvrir les ACL et les environnements protégés."
           }
           if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {

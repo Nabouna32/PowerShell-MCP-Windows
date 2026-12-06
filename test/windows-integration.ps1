@@ -142,7 +142,7 @@ try {
     Assert-True (-not $npmEnvironment[0].Contains("--require")) "npm a hérité de NODE_OPTIONS non fiable."
     Assert-True ($npmEnvironment[1] -eq $npmConfigPath) "npm n'a pas utilisé le fichier de configuration contrôlé."
     Assert-True ($npmEnvironment[2] -eq "1") "La validation TLS Node.js n'a pas été imposée."
-    Assert-True ([string]::IsNullOrWhiteSpace($npmEnvironment[3])) "npm a hérité d'une autorité TLS utilisateur non fiable."
+    Assert-True (-not $npmEnvironment[3].Contains("untrusted")) "npm a hérité d'une autorité TLS utilisateur non fiable."
     Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
     Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
     Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."

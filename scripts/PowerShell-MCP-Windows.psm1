@@ -195,9 +195,26 @@ function Assert-PowerShellMcpTrustedPath {
 
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $writableSids = @($identity.User.Value)
-    foreach ($group in $identity.Groups) { $writableSids += $group.Value }
-    $writableSids += @("S-1-1-0", "S-1-5-11", "S-1-5-4", "S-1-5-2", "S-1-5-7")
+    $writableNames = @($identity.User.Translate([Security.Principal.NTAccount]).Value)
+    foreach ($group in $identity.Groups) {
+        $writableSids += $group.Value
+        try {
+            $writableNames += $group.Translate([Security.Principal.NTAccount]).Value
+        }
+        catch {
+        }
+    }
+    $wellKnownWritableIdentities = @{
+        "S-1-1-0" = "Everyone"
+        "S-1-5-11" = "NT AUTHORITY\Authenticated Users"
+        "S-1-5-4" = "NT AUTHORITY\INTERACTIVE"
+        "S-1-5-2" = "NT AUTHORITY\NETWORK"
+        "S-1-5-7" = "NT AUTHORITY\ANONYMOUS LOGON"
+    }
+    $writableSids += @($wellKnownWritableIdentities.Keys)
+    $writableNames += @($wellKnownWritableIdentities.Values)
     $writableSids = @($writableSids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544") } | Select-Object -Unique)
+    $writableNames = @($writableNames | Where-Object { $_ -notin @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators") } | Select-Object -Unique)
     $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor
         [Security.AccessControl.FileSystemRights]::AppendData -bor
         [Security.AccessControl.FileSystemRights]::WriteAttributes -bor
@@ -219,9 +236,10 @@ function Assert-PowerShellMcpTrustedPath {
             throw "Le chemin protégé appartient au compte courant ou à l'un de ses groupes : $currentPath."
         }
         foreach ($rule in $acl.Access) {
-            $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+            $ruleIdentity = $rule.IdentityReference.Value
             if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and
-                $sid -in $writableSids -and ($rule.FileSystemRights -band $writeRights) -ne 0) {
+                ($ruleIdentity -in $writableSids -or $ruleIdentity -in $writableNames) -and
+                ($rule.FileSystemRights -band $writeRights) -ne 0) {
                 throw "Le chemin protégé est modifiable par le compte courant ou l'un de ses groupes : $currentPath ($($rule.IdentityReference))."
             }
         }
