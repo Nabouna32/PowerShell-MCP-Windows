@@ -204,6 +204,7 @@ test("capture une erreur PowerShell non terminante sans interrompre le script", 
 
 test("capture une sortie stderr volumineuse sans la tronquer", async () => {
   const expectedBytes = 2 * 1024 * 1024;
+  const expectedOutput = "e".repeat(expectedBytes);
   const result = await executePowerShell({
     script: "[Console]::Error.Write('e' * " + expectedBytes + ")",
     timeoutSeconds: 15
@@ -211,7 +212,9 @@ test("capture une sortie stderr volumineuse sans la tronquer", async () => {
 
   assert.equal(result.exitCode, 0);
   assert.equal(result.stdout, "");
-  assert.equal(Buffer.byteLength(result.stderr, "utf8"), expectedBytes);
+  assert.ok(result.stderr.includes(expectedOutput));
+  assert.ok(Buffer.byteLength(result.stderr, "utf8") >= expectedBytes);
+  assert.equal(result.outputTruncated, false);
 });
 
 test("propage le code de sortie d'une commande native Windows", async () => {
