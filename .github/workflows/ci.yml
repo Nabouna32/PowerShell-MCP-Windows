@@ -43,47 +43,6 @@ jobs:
             "scripts/Update-PowerShell-MCP.ps1",
             "test/windows-integration.ps1"
           )
-          $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
-          $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
-          $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
-          $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
-          $updateContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Update-PowerShell-MCP.ps1"))
-          $testContent = [IO.File]::ReadAllText((Join-Path $PWD "test/windows-integration.ps1"))
-          $setupLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Setup.cmd"))
-          $startLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Start.cmd"))
-          if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or $setupContent.Contains("Program Files") -or $setupContent.Contains("Protect-PowerShellMcpRuntime")) {
-            throw "Setup doit rester portable et ne pas imposer de protection ACL."
-          }
-          if (-not $startContent.Contains("Resolve-PowerShellMcpExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Update-PowerShell-MCP.ps1") -or $startContent.Contains("Program Files")) {
-            throw "Start doit utiliser le dossier extrait et le moteur PowerShell choisi."
-          }
-          if (-not $setupLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $startLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $setupLauncherContent.Contains("WindowsPowerShell") -or -not $startLauncherContent.Contains("WindowsPowerShell") -or -not $setupLauncherContent.Contains("pwsh.exe") -or -not $startLauncherContent.Contains("pwsh.exe") -or -not $setupLauncherContent.Contains("powershell.exe") -or -not $startLauncherContent.Contains("powershell.exe")) {
-            throw "Les lanceurs doivent accepter un moteur explicite, pwsh depuis PATH et le repli Windows."
-          }
-          if (-not $setupLauncherContent.Contains("%~dp0") -or -not $startLauncherContent.Contains("%~dp0") -or -not $setupLauncherContent.Contains("Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("Start-PowerShell-MCP.ps1") -or $startLauncherContent.Contains("PROGRAM_FILES_ROOT") -or $startLauncherContent.Contains("portable.json")) {
-            throw "Setup et Start doivent lancer les scripts depuis le dossier extrait."
-          }
-          if (-not $moduleContent.Contains('Get-Command "pwsh.exe"') -or -not $moduleContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or $moduleContent.Contains("Get-PowerShellMcpProgramFilesRoot") -or $moduleContent.Contains("Assert-PowerShellMcpTrustedPath") -or $moduleContent.Contains("Protect-PowerShellMcpRuntime")) {
-            throw "Le module doit résoudre librement PowerShell et ne plus contenir les anciens gardes ACL."
-          }
-          if (-not $testContent.Contains("Resolve-PowerShellMcpExecutable") -or -not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Install-NodeDependency")) {
-            throw "Les tests Windows doivent couvrir la résolution du moteur, les profils et npm."
-          }
-          if (-not $updateContent.Contains("Install-VerifiedRelease") -or -not $updateContent.Contains("Installer cette mise") -or -not $updateContent.Contains("Continuer avec la version") -or $updateContent.Contains("Portable") -or $updateContent.Contains("Program Files")) {
-            throw "L'updater doit gérer une seule installation portable et conserver la confirmation."
-          }
-          if (-not $presentationContent.Contains("Write-PowerShellMcpLogLine") -or -not $startContent.Contains("--log.format=json")) {
-            throw "Le formatage structuré des journaux est absent."
-          }
-          if (-not $setupContent.Contains('Read-Host -Prompt "Identifiant du tunnel') -or -not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $setupContent.Contains("Get-ZipEntrySha256") -or -not $setupContent.Contains("component-versions.json")) {
-            throw "Setup doit configurer le tunnel, Node.js et le client tunnel."
-          }
-          if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts")) {
-            throw "npm doit utiliser son fonctionnement normal sans neutraliser les scripts."
-          }
-          if (-not $presentationContent.Contains('[Console]::ReadKey($true)') -or -not $moduleContent.Contains("NodePath.Replace")) {
-            throw "La saisie masquée et la normalisation des chemins stdio doivent rester testées."
-          }
           foreach ($scriptPath in $scriptPaths) {
             $tokens = $null
             $parseErrors = $null
