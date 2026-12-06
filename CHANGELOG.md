@@ -7,6 +7,7 @@
 - Place les profils, l'état, le client tunnel et les dépendances dans le dossier d'exécution du mode choisi.
 - Stocke la configuration et le secret DPAPI du mode portable dans un sous-dossier local ignoré par Git.
 - Ajoute des simulations CI des chemins et de l'environnement du mode portable.
+- Ajoute la publication des archives ZIP utilisateur et de leur somme SHA-256 dans les GitHub Releases, avec contrôle du tag et du contenu du paquet.
 
 ## 0.1.20 — 2026-12-06
 
