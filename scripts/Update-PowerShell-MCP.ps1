@@ -40,7 +40,9 @@ function Expand-VerifiedReleaseArchive {
             if ([string]::IsNullOrWhiteSpace($relativePath)) { continue }
             if ($relativePath.Contains("\") -or $relativePath.Contains(":") -or $relativePath.StartsWith("/") -or $relativePath.Split("/") -contains ".." -or $relativePath.Split("/") -contains ".") { throw "L'archive contient un chemin non sûr." }
             if (-not $seen.Add($relativePath)) { throw "L'archive contient des chemins en double." }
-            if ((($entry.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000) { throw "Les liens symboliques ne sont pas acceptés dans l'archive Release." }
+            $attributeBytes = [BitConverter]::GetBytes([int]$entry.ExternalAttributes)
+            $unixType = [BitConverter]::ToUInt16($attributeBytes, 2) -band 0xF000
+            if ($unixType -eq 0xA000) { throw "Les liens symboliques ne sont pas acceptés dans l'archive Release." }
             $totalLength += $entry.Length
             if ($entry.Length -gt 100MB -or $totalLength -gt 500MB) { throw "L'archive dépasse les limites de taille autorisées." }
             $destinationPath = [IO.Path]::GetFullPath((Join-Path $Destination ($relativePath.Replace("/", [IO.Path]::DirectorySeparatorChar))))
