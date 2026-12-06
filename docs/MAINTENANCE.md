@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.1.0  
-Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
+Version : 1.1.1  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -59,6 +59,22 @@ L'archive `PowerShell-MCP-Windows-VERSION.zip` contient les lanceurs, les script
 Le fichier `SHA256SUMS.txt` contient l'empreinte SHA-256 de l'archive publiée. Le workflow vérifie également la présence des fichiers requis et l'absence de répertoires interdits avant de créer la Release. Une publication échouée ne doit pas être considérée comme disponible.
 
 Cette empreinte détecte une corruption ou une altération de l'archive par rapport au fichier de sommes publié. Comme l'archive et sa somme proviennent du même dépôt et du même compte GitHub, elle ne constitue pas une preuve indépendante contre la compromission de ce compte ou du dépôt. La publication ne met pas encore à jour les installations existantes : le contrôle et l'application des mises à jour au lancement restent une étape distincte.
+
+## Mise à jour du runtime installé
+
+Le script `scripts/Update-PowerShell-MCP.ps1` est appelé par Start à chaque lancement. Il utilise l'API publique des Releases du dépôt, ne sélectionne que la dernière Release stable et exige un tag semver strict. Une version plus récente est proposée à l'utilisateur ; aucune mise à jour n'est appliquée sans confirmation.
+
+Le helper vérifie la présence et les URL exactes des deux assets attendus, télécharge `SHA256SUMS.txt` et l'archive, compare le SHA-256, contrôle la version interne du paquet et extrait uniquement les chemins attendus. Les entrées ZIP absolues, sortantes, dupliquées, symboliques ou trop volumineuses sont rejetées.
+
+Le paquet applicatif et les dépendances sont préparés dans le dossier temporaire du runtime. L'installation npm utilise `ci --ignore-scripts --no-audit --no-fund`. Le client tunnel est téléchargé séparément depuis le dépôt officiel OpenAI et contrôlé avec l'empreinte épinglée dans `scripts/component-versions.json`. Le remplacement conserve les dossiers de configuration et secrets, les profils, l'état et les données portables. En cas d'échec, les cibles remplacées sont restaurées depuis le staging ; une restauration non confirmée bloque le lancement.
+
+Le helper est copié dans `temp` avant son exécution pour ne pas déplacer son propre fichier pendant la mise à jour. Après succès, Start libère le verrou et se relance depuis les nouveaux scripts.
+
+Les installations antérieures à ce mécanisme ont besoin d'une transition manuelle unique :
+- Program Files : lancer le Setup d'une Release officielle plus récente ; il conserve le tunnel ID et le secret DPAPI existants.
+- Portable : extraire la Release dans le dossier existant sans supprimer `.powershell-mcp-data`.
+
+Le checksum SHA-256 de l'archive MCP est publié avec elle sur le même dépôt GitHub. Il ne protège pas contre une compromission complète de ce dépôt ou du compte propriétaire. La procédure utilisateur et les invites sont décrites dans [INSTALLATION.md](INSTALLATION.md).
 
 ## Parcours d'une mise à jour
 
