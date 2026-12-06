@@ -91,17 +91,6 @@ jobs:
           if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
             throw "L'installation npm élevée doit interdire l'exécution des scripts de dépendances."
           }
-          $lock = Get-Content -LiteralPath "package-lock.json" -Raw | ConvertFrom-Json
-          $scriptPackages = @($lock.packages.PSObject.Properties | Where-Object { $_.Value.hasInstallScript -eq $true })
-          if ($scriptPackages.Count -gt 0) {
-            throw "Une dépendance npm ajoute un script d'installation ; une revue de sécurité est requise avant l'installation élevée."
-          }
-          $package = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
-          $lifecycleHookNames = @("preinstall", "install", "postinstall", "prepare")
-          $lifecycleHooks = @($lifecycleHookNames | Where-Object { $package.scripts.PSObject.Properties.Name -contains $_ })
-          if ($lifecycleHooks.Count -gt 0) {
-            throw "Le projet ajoute un hook npm exécuté pendant l'installation élevée."
-          }
           if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot")) {
             throw "Le téléchargement et l'extraction doivent utiliser un dossier temporaire protégé."
           }
@@ -130,6 +119,13 @@ jobs:
             if ($scriptBytes.Length -lt 3 -or $scriptBytes[0] -ne 0xEF -or $scriptBytes[1] -ne 0xBB -or $scriptBytes[2] -ne 0xBF) {
               throw "Le fichier PowerShell $scriptPath doit être encodé en UTF-8 avec BOM."
             }
+          }
+      - name: Vérifier les hooks d'installation npm
+        shell: pwsh
+        run: |
+          node -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); const packages = Object.entries(lock.packages || {}).filter(([, item]) => item.hasInstallScript === true); const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); const hooks = ["preinstall", "install", "postinstall", "prepare"].filter(name => Object.prototype.hasOwnProperty.call(pkg.scripts || {}, name)); if (packages.length || hooks.length) { throw new Error("Un hook d'installation npm est présent ; une revue de sécurité est requise avant l'installation élevée."); }'
+          if ($LASTEXITCODE -ne 0) {
+            throw "La vérification des scripts d'installation npm a échoué."
           }
       - name: Analyser statiquement les scripts PowerShell
         shell: powershell
