@@ -46,7 +46,7 @@ function terminateProcessTree(pid) {
 export async function executePowerShell({
   script,
   workingDirectory,
-  timeoutSeconds = 90,
+  timeoutSeconds = 300,
   terminateProcessTree: terminateTree = terminateProcessTree
 }) {
   if (process.platform !== "win32") {
