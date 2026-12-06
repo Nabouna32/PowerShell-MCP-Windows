@@ -24,7 +24,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
 - Journaux colorés avec heure locale, niveau, composant et durée des appels MCP ; les diagnostics restent séparés du flux stdio.
 - Délai d'exécution configurable jusqu'à une heure par appel ; les sorties ne sont pas tronquées par une limite artificielle.
-- Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
+- Arrêt de l'arbre de processus demandé en cas de timeout, avec erreur explicite si Windows ne confirme pas l'arrêt.
 
 ## Prérequis
 
@@ -55,7 +55,7 @@ Pour les détails, les emplacements locaux, les contrôles et le dépannage, con
 | `workingDirectory` | chaîne facultative | Chemin facultatif ; s'il est fourni, il doit désigner un répertoire existant. Le répertoire courant du serveur est utilisé s'il est omis. |
 | `timeoutSeconds` | entier facultatif | Délai de 1 à 3600 secondes ; 90 par défaut. |
 
-La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul, un timeout ou une sortie tronquée est signalé comme une erreur d'exécution.
+La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul ou un timeout est signalé comme une erreur d'exécution.
 
 Aucune liste blanche de commandes n'est appliquée : cette capacité est volontaire et implique que chaque personne autorisée à appeler le tunnel doit être considérée comme autorisée à administrer la machine.
 
