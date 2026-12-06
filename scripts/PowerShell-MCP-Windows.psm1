@@ -419,4 +419,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpTunnelEnvironment, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpTunnelEnvironment, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256

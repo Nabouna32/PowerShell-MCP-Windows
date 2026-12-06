@@ -57,7 +57,7 @@ jobs:
           if (-not $startContent.Contains("Resolve-PowerShellMcpExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Update-PowerShell-MCP.ps1") -or $startContent.Contains("Program Files")) {
             throw "Start doit utiliser le dossier extrait et le moteur PowerShell choisi."
           }
-          if (-not $setupLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $startLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $setupLauncherContent.Contains("WindowsPowerShell") -or -not $startLauncherContent.Contains("WindowsPowerShell") -or -not $setupLauncherContent.Contains("pwsh.exe") -or -not $startLauncherContent.Contains("pwsh.exe")) {
+          if (-not $setupLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $startLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $setupLauncherContent.Contains("WindowsPowerShell") -or -not $startLauncherContent.Contains("WindowsPowerShell") -or -not $setupLauncherContent.Contains("pwsh.exe") -or -not $startLauncherContent.Contains("pwsh.exe") -or -not $setupLauncherContent.Contains("powershell.exe") -or -not $startLauncherContent.Contains("powershell.exe")) {
             throw "Les lanceurs doivent accepter un moteur explicite, pwsh depuis PATH et le repli Windows."
           }
           if (-not $setupLauncherContent.Contains("%~dp0") -or -not $startLauncherContent.Contains("%~dp0") -or -not $setupLauncherContent.Contains("Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("Start-PowerShell-MCP.ps1") -or $startLauncherContent.Contains("PROGRAM_FILES_ROOT") -or $startLauncherContent.Contains("portable.json")) {
