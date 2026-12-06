@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.2.0  
-Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
+Version : 1.2.1  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -22,7 +22,9 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 ## Réseau nécessaire
 
 - Pendant l'installation : accès HTTPS sortant à GitHub (API et releases) et au registre npm.
-- Pendant l'exécution : accès HTTPS sortant à `api.openai.com:443`.
+- Au démarrage : accès HTTPS sortant à l'API GitHub pour vérifier les Releases stables.
+- Pendant une mise à jour : accès HTTPS aux assets GitHub et au registre npm pour préparer les dépendances.
+- Pendant l'exécution du tunnel : accès HTTPS sortant à `api.openai.com:443`.
 - Aucun port entrant ne doit être ouvert sur le PC.
 
 ## Installation initiale
@@ -58,6 +60,28 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 4. Gardez la fenêtre ouverte pendant l'utilisation.
 
 Pour arrêter le tunnel et le serveur MCP, utilisez `Ctrl+C` dans cette fenêtre. Le serveur n'est pas installé comme service Windows et ne démarre pas automatiquement au démarrage du PC.
+
+## Mises à jour
+
+À chaque lancement de `Start.cmd`, le runtime consulte la dernière Release stable du dépôt GitHub officiel et compare sa version à celle qui est installée.
+
+- Si aucune version plus récente n'existe, le démarrage continue normalement.
+- Si une version est disponible, Start affiche les deux versions et demande si vous souhaitez l'installer maintenant. Répondre non reporte la mise à jour et démarre la version actuelle.
+- Si GitHub est inaccessible, Start affiche l'erreur et demande explicitement si vous souhaitez continuer sans vérification. Il ne masque pas cette panne.
+- Si l'installation échoue, le programme tente un retour arrière des fichiers remplacés et demande explicitement si vous souhaitez continuer avec la version précédente. Si le retour arrière lui-même échoue, le démarrage est interrompu.
+
+Lors d'une mise à jour acceptée, le programme télécharge l'archive de la Release et `SHA256SUMS.txt`, vérifie le tag, les assets attendus, l'empreinte SHA-256, la version du paquet et les chemins de l'archive. Il prépare les dépendances avec `npm ci --ignore-scripts`, puis remplace les fichiers applicatifs et le client tunnel épinglé par le manifeste de la Release. Les scripts ne sont pas exécutés depuis l'archive avant validation et extraction contrôlée.
+
+La mise à jour conserve la configuration, le secret DPAPI, l'identifiant du tunnel, les profils et l'état local. Le runtime Program Files reste protégé par ses ACL après remplacement. Le mode portable conserve son dossier `.powershell-mcp-data`, ses profils et son état ; le dossier portable reste toutefois modifiable par son propriétaire.
+
+### Première mise à jour depuis une ancienne installation
+
+Les installations créées avant l'introduction du vérificateur ne peuvent pas le télécharger elles-mêmes : leur ancien Start ne connaît pas encore ce mécanisme.
+
+- **Program Files :** téléchargez la Release officielle, extrayez-la, lancez son `Setup.cmd`, choisissez Program Files et confirmez la mise à jour initiale proposée. Le Setup de la Release est exécuté avec élévation, puis appelle le même updater transactionnel que Start après confirmation. Celui-ci remplace les fichiers applicatifs et tunnel-client sans lire ni réécrire la configuration locale ou le secret DPAPI : le tunnel ID et la clé sont donc conservés sans ressaisie.
+- **Portable :** extrayez d'abord la Release officielle dans un dossier temporaire. Ouvrez ensuite son sous-dossier `PowerShell-MCP-Windows-VERSION` et copiez son contenu dans le dossier portable existant en acceptant le remplacement des fichiers. Ne copiez pas le sous-dossier versionné lui-même et ne supprimez pas `.powershell-mcp-data`. Le prochain Start disposera du vérificateur de mises à jour.
+
+Pour cette première transition, utilisez uniquement une archive provenant des [Releases officielles](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases), pas un clone de développement. La somme SHA-256 est publiée par le même dépôt GitHub que l'archive : elle détecte une corruption ou une altération par rapport à cette somme, mais ne protège pas contre la compromission du compte ou du dépôt propriétaire. Aucune signature payante ni aucun service payant n'est utilisé.
 
 ## Emplacements locaux
 
@@ -110,7 +134,7 @@ Le mode portable ne copie pas le programme dans Program Files et n'applique pas 
 
 Dans les deux modes, Node.js doit provenir d'une installation machine sous Program Files et les commandes MCP sont lancées avec élévation administrateur. Les profils et l'état du tunnel sont stockés dans le dossier d'exécution du mode choisi. Les données locales ne doivent pas être ajoutées au dépôt Git ni partagées dans une issue.
 
-Le workflow quotidien peut proposer un nouveau manifeste tunnel-client par PR, mais ne modifie pas encore le runtime d'un PC. Le mécanisme de mise à jour validé dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39) sera livré dans une PR ultérieure.
+Le workflow quotidien peut proposer un nouveau manifeste tunnel-client par PR sans fusion automatique. Le runtime installé vérifie les Releases au démarrage et propose l'installation après confirmation ; le parcours et la première transition sont décrits dans la section « Mises à jour » ci-dessus.
 
 ## Variable d'environnement facultative
 

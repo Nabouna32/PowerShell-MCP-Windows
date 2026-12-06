@@ -171,6 +171,7 @@ if ($isInstalledRuntime) {
     Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1") -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "component-versions.json") -AllowedRoots @($runtimeRoot) | Out-Null
 }
 
@@ -184,6 +185,7 @@ if ($null -ne $hostExitCode) {
 }
 
 $script:portableMode = $false
+$script:upgradeExistingRuntime = $false
 if ($isInstalledRuntime) {
     Write-Information -MessageData "Mode actuel : installation classique dans Program Files." -InformationAction Continue
 }
@@ -207,9 +209,29 @@ else {
             Remove-Item -LiteralPath $portableMarkerPath -Force
         }
         if ($hasInstalledRuntime) {
-            $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
-            & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
-            exit $LASTEXITCODE
+            $sourcePackage = Get-Content -LiteralPath (Join-Path $sourceRoot "package.json") -Raw | ConvertFrom-Json
+            $installedPackagePath = Join-Path (Join-Path $runtimeRoot "app") "package.json"
+            if (-not (Test-Path -LiteralPath $installedPackagePath -PathType Leaf)) {
+                throw "Le manifeste de l'installation existante est absent : $installedPackagePath"
+            }
+            $installedPackage = Get-Content -LiteralPath $installedPackagePath -Raw | ConvertFrom-Json
+            if ($sourcePackage.version -notmatch "^\d+\.\d+\.\d+$" -or $installedPackage.version -notmatch "^\d+\.\d+\.\d+$") {
+                throw "La version de l'installation ou de l'archive source est invalide."
+            }
+            if ([version]$sourcePackage.version -gt [version]$installedPackage.version) {
+                Write-Information -MessageData "Une version plus récente a été détectée dans le dossier sélectionné : $($sourcePackage.version)." -InformationAction Continue
+                Write-Warning "Cette mise à jour initiale exécute le Setup de l'archive sélectionnée avec élévation. Utilisez uniquement une Release officielle téléchargée depuis GitHub."
+                $upgradeChoice = Read-Host -Prompt "Mettre à jour l'installation Program Files depuis cette Release ? (O/N)"
+                if ($upgradeChoice -notin @("O", "o", "Oui", "oui")) {
+                    throw "La mise à jour initiale a été annulée."
+                }
+                $script:upgradeExistingRuntime = $true
+            }
+            else {
+                $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+                & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
+                exit $LASTEXITCODE
+            }
         }
     }
     else {
@@ -236,6 +258,10 @@ try {
     if ($script:portableMode) {
         $appRoot = $runtimeRoot
     }
+    elseif ($script:upgradeExistingRuntime) {
+        Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
+        Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
+    }
     elseif (-not $isInstalledRuntime) {
         $appRoot = Install-PowerShellMcpRuntime -SourceRoot $sourceRoot -RuntimeRoot $runtimeRoot
     }
@@ -251,6 +277,22 @@ try {
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
+
+    if ($script:upgradeExistingRuntime) {
+        $updateScriptPath = Join-Path $sourceRoot "scripts/Update-PowerShell-MCP.ps1"
+        $updateModulePath = Join-Path $sourceRoot "scripts/PowerShell-MCP-Windows.psm1"
+        if (-not (Test-Path -LiteralPath $updateScriptPath -PathType Leaf) -or -not (Test-Path -LiteralPath $updateModulePath -PathType Leaf)) {
+            throw "Le helper de mise à jour est absent de la Release sélectionnée."
+        }
+        $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+        & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateModulePath -MinimumVersion $sourcePackage.version -Confirmed
+        $updateExitCode = $LASTEXITCODE
+        if ($updateExitCode -ne 10) {
+            throw "La mise à jour initiale n'a pas été appliquée (code $updateExitCode). L'installation précédente est conservée si le retour arrière a réussi."
+        }
+        Write-Information -MessageData "Mise à jour initiale terminée. La configuration et le secret DPAPI existants ont été conservés ; relancez Start.cmd." -InformationAction Continue
+        exit 0
+    }
 
     $npmConfigPath = Join-Path $appRoot ".npmrc"
     $npmCachePath = Join-Path $appRoot ".npm-cache"
@@ -272,7 +314,7 @@ try {
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -284,7 +326,7 @@ try {
     }
 
     $powerShellExecutable = Select-PowerShellExecutable
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
     $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
@@ -363,22 +405,19 @@ try {
         }
     }
 
-    $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
-    if ([string]::IsNullOrWhiteSpace($tunnelId)) {
-        $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
-    }
-    if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
-        throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
-    }
-
-    $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
     try {
+        $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
+        if ([string]::IsNullOrWhiteSpace($tunnelId)) {
+            $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
+        }
+        if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
+            throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
+        }
+        $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
         if ($secureKey.Length -eq 0) {
             throw "La clé runtime OpenAI est vide."
         }
-
         Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
-
         $config = [ordered]@{
             tunnelId = $tunnelId
             profile = $profileName
@@ -395,7 +434,6 @@ try {
                 Remove-Item -LiteralPath $configTemporaryPath -Force
             }
         }
-
         $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
         try {
             $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
@@ -451,7 +489,7 @@ try {
         Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser." -InformationAction Continue
     }
     finally {
-        $secureKey.Dispose()
+        if ($null -ne $secureKey) { $secureKey.Dispose() }
     }
 }
 finally {

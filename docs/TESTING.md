@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.10  
-Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
+Version : 1.2.11  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -93,6 +93,12 @@ Le workflow [CodeQL](../.github/workflows/codeql.yml) analyse le code JavaScript
 ## Publication des Releases
 
 Le workflow [release.yml](../.github/workflows/release.yml) est déclenché par un tag de version. Avant publication, il compare le tag à `package.json`, construit l'archive depuis les fichiers suivis par Git, vérifie la présence des lanceurs et composants requis, rejette les dossiers de test/données locales, puis calcule SHA-256. La création effective d'une Release n'est validée que par un run réussi déclenché sur un tag ; les tests CI ordinaires sur une PR ne publient aucune Release.
+
+## Mise à jour des Releases
+
+La CI analyse syntaxiquement le script `scripts/Update-PowerShell-MCP.ps1` et l'inclut dans PSScriptAnalyzer. Les tests Windows chargent ses fonctions sans déclencher d'accès réseau, construisent une archive Release de fixture et vérifient l'extraction d'un paquet valide ainsi que le rejet d'un chemin relatif sortant. Les contrôles statiques vérifient également que Start appelle le helper, que le Setup protégé le copie et que la mise à jour initiale réutilise la configuration et le secret DPAPI existants.
+
+La CI ne publie pas de Release et ne simule pas un remplacement complet dans Program Files avec UAC réel. Elle ne prouve pas non plus le comportement d'un téléchargement GitHub en production, la disponibilité réseau du PC ni la conservation réelle du profil tunnel sur la machine cible. La première mise à jour sur un PC reste à valider manuellement.
 
 ## Ce que la CI ne valide pas
 

@@ -40,12 +40,14 @@ jobs:
             "scripts/Start-PowerShell-MCP.ps1",
             "scripts/PowerShell-MCP-Windows.psm1",
             "scripts/PowerShell-MCP-Presentation.psm1",
+            "scripts/Update-PowerShell-MCP.ps1",
             "test/windows-integration.ps1"
           )
           $setupContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Setup-PowerShell-MCP.ps1"))
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
           $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
           $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
+          $updateContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Update-PowerShell-MCP.ps1"))
           $testContent = [IO.File]::ReadAllText((Join-Path $PWD "test/windows-integration.ps1"))
           $setupLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Setup.cmd"))
           $startLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Start.cmd"))
@@ -57,6 +59,21 @@ jobs:
           }
           if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
             throw "Setup doit sélectionner Node.js depuis un emplacement protégé."
+          }
+          if (-not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $moduleContent.Contains("Update-PowerShell-MCP.ps1")) {
+            throw "Le vérificateur de mises à jour doit être copié dans le runtime Program Files."
+          }
+          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
+            throw "Start doit appeler le vérificateur de mises à jour."
+          }
+          if (-not $updateContent.Contains("Installer cette mise")) {
+            throw "Le vérificateur doit proposer explicitement l'installation."
+          }
+          if (-not $updateContent.Contains("Continuer avec la version")) {
+            throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
+          }
+          if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("-Confirmed")) {
+            throw "La première transition Program Files doit utiliser le même updater transactionnel après confirmation."
           }
           if (-not $setupContent.Contains("Install-PowerShellMcpRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
             throw "Setup doit installer le runtime, neutraliser l'environnement Node et sélectionner les profils tunnel protégés."
@@ -157,6 +174,7 @@ jobs:
             "scripts/Start-PowerShell-MCP.ps1",
             "scripts/PowerShell-MCP-Windows.psm1",
             "scripts/PowerShell-MCP-Presentation.psm1",
+            "scripts/Update-PowerShell-MCP.ps1",
             "test/windows-integration.ps1"
           )
           $diagnostics = foreach ($scriptPath in $scriptPaths) { Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning }

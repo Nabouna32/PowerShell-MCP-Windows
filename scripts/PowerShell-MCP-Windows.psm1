@@ -408,7 +408,7 @@ function Install-PowerShellMcpRuntime {
     $destinationSrc = Join-Path $appRoot "src"
     New-Item -ItemType Directory -Path $destinationSrc -Force | Out-Null
     Copy-Item -Path (Join-Path $sourceSrc "*") -Destination $destinationSrc -Recurse -Force
-    foreach ($relativePath in @("Setup-PowerShell-MCP.ps1", "Start-PowerShell-MCP.ps1", "PowerShell-MCP-Windows.psm1", "PowerShell-MCP-Presentation.psm1", "component-versions.json")) {
+    foreach ($relativePath in @("Setup-PowerShell-MCP.ps1", "Start-PowerShell-MCP.ps1", "PowerShell-MCP-Windows.psm1", "PowerShell-MCP-Presentation.psm1", "Update-PowerShell-MCP.ps1", "component-versions.json")) {
         Copy-Item -LiteralPath (Join-Path $SourceRoot "scripts\$relativePath") -Destination $runtimeScripts -Force
     }
     foreach ($relativePath in @("Setup.cmd", "Start.cmd")) {

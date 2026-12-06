@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.21  
-Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
+Version : 0.1.22  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -16,6 +16,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 - Deux modes au choix dans `Setup.cmd` : portable dans le dossier choisi ou installation classique dans Program Files.
 - À chaque version publiée, une archive ZIP prête à utiliser et sa somme SHA-256 sont jointes aux [Releases GitHub](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases).
+- Au démarrage, vérifie les Releases stables et propose explicitement d'installer une mise à jour ou de la reporter.
 - Démarrage avec `Start.cmd` depuis le dossier portable ou depuis le dépôt pour rediriger vers l'installation classique.
 - L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
@@ -36,12 +37,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 ## Démarrage rapide
 
-1. Cloner le dépôt sur le PC Windows :
-
-   ```powershell
-   git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
-   Set-Location PowerShell-MCP-Windows
-   ```
+1. Téléchargez l'archive ZIP de la [dernière Release officielle](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/latest) et extrayez-la dans le dossier souhaité. Le clonage Git est réservé au développement.
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
 4. Lancez `Setup.cmd` et choisissez **Portable** pour rester dans ce dossier ou **Program Files** pour installer une copie classique. Acceptez la demande UAC nécessaire au démarrage administrateur.

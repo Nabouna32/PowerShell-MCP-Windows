@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.1.22 — 2026-12-06
+
+- Vérifie les Releases stables au démarrage et demande confirmation avant toute mise à jour.
+- Télécharge et valide l'archive de la Release, son SHA-256, sa version et ses chemins ZIP avant extraction.
+- Prépare les dépendances dans un dossier de staging avec npm ci --ignore-scripts et met à jour tunnel-client depuis le manifeste épinglé.
+- Préserve la configuration, le secret DPAPI, l'identifiant du tunnel, les profils et l'état ; restaure les cibles précédentes en cas d'échec de remplacement.
+- Ajoute une transition initiale depuis Setup pour les installations Program Files existantes, sans ressaisie de la clé runtime.
+- Ajoute des tests Windows de l'extraction valide et du rejet des chemins ZIP sortants.
+
 ## 0.1.21 — 2026-12-06
 
 - Ajoute le choix entre un mode portable exécuté depuis le dossier sélectionné et une installation classique dans Program Files.

@@ -101,8 +101,134 @@ function Convert-SecureStringToPlainText {
 
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
+. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -NodePath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -NpmPath (Join-Path $env:SystemRoot "System32\cmd.exe") -ModulePath (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -LoadFunctionsOnly
 try {
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $releaseRequiredEntries = @(
+        "Setup.cmd", "Start.cmd", "package.json", "package-lock.json",
+        "scripts/Setup-PowerShell-MCP.ps1", "scripts/Start-PowerShell-MCP.ps1",
+        "scripts/PowerShell-MCP-Windows.psm1", "scripts/PowerShell-MCP-Presentation.psm1",
+        "scripts/Update-PowerShell-MCP.ps1", "scripts/component-versions.json", "src/server.mjs"
+    )
+    $releasePrefix = "PowerShell-MCP-Windows-9.9.9/"
+    $releaseArchivePath = Join-Path $temporaryRoot "release-valid.zip"
+    $releaseStream = [IO.File]::Open($releaseArchivePath, [IO.FileMode]::CreateNew)
+    $releaseArchive = [IO.Compression.ZipArchive]::new($releaseStream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($entryName in $releaseRequiredEntries) {
+            $entry = $releaseArchive.CreateEntry($releasePrefix + $entryName)
+            $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
+            try {
+                if ($entryName -eq "package.json") { $writer.Write('{"version":"9.9.9"}') }
+                elseif ($entryName -eq "package-lock.json") { $writer.Write('{"name":"fixture","version":"9.9.9","lockfileVersion":3,"requires":true,"packages":{}}') }
+                else { $writer.Write("fixture") }
+            }
+            finally { $writer.Dispose() }
+        }
+    }
+    finally { $releaseArchive.Dispose(); $releaseStream.Dispose() }
+    $releaseExtractedRoot = Join-Path $temporaryRoot "release-extracted"
+    New-Item -ItemType Directory -Path $releaseExtractedRoot | Out-Null
+    Expand-VerifiedReleaseArchive -ArchivePath $releaseArchivePath -Destination $releaseExtractedRoot -Version "9.9.9"
+    Assert-True (Test-Path -LiteralPath (Join-Path $releaseExtractedRoot "scripts/Update-PowerShell-MCP.ps1") -PathType Leaf) "L'extraction contrôlée d'une Release valide a échoué."
+
+    $updateRuntimeRoot = Join-Path $temporaryRoot "portable-update-fixture"
+    New-Item -ItemType Directory -Path (Join-Path $updateRuntimeRoot "scripts"), (Join-Path $updateRuntimeRoot "src"), (Join-Path $updateRuntimeRoot "bin"), (Join-Path $updateRuntimeRoot "profiles"), (Join-Path $updateRuntimeRoot "state"), (Join-Path $updateRuntimeRoot "temp"), (Join-Path $updateRuntimeRoot ".powershell-mcp-data"), (Join-Path $updateRuntimeRoot "node_modules") -Force | Out-Null
+    foreach ($file in @(
+        @{ Path = "package.json"; Content = '{"version":"0.1.21"}' },
+        @{ Path = "package-lock.json"; Content = '{"name":"fixture","version":"0.1.21","lockfileVersion":3,"requires":true,"packages":{}}' },
+        @{ Path = ".npmrc"; Content = "old-config" },
+        @{ Path = "Setup.cmd"; Content = "old-setup" },
+        @{ Path = "Start.cmd"; Content = "old-start" },
+        @{ Path = "portable.json"; Content = '{"mode":"portable","version":"0.1.21"}' },
+        @{ Path = ".powershell-mcp-data/config.json"; Content = '{"tunnelId":"tunnel_fixture","profile":"powershell-recovery"}' },
+        @{ Path = ".powershell-mcp-data/secrets/control-plane-api-key.dpapi"; Content = "dpapi-fixture" },
+        @{ Path = "profiles/profile.fixture"; Content = "profile-fixture" },
+        @{ Path = "state/state.fixture"; Content = "state-fixture" },
+        @{ Path = "bin/tunnel-client.exe"; Content = "old-tunnel" },
+        @{ Path = "node_modules/old.fixture"; Content = "old-module" },
+        @{ Path = "scripts/old.fixture"; Content = "old-script" },
+        @{ Path = "src/old.fixture"; Content = "old-source" }
+    )) {
+        $targetPath = Join-Path $updateRuntimeRoot $file.Path
+        New-Item -ItemType Directory -Path (Split-Path -Parent $targetPath) -Force | Out-Null
+        [IO.File]::WriteAllText($targetPath, $file.Content)
+    }
+    New-Item -ItemType Directory -Path (Join-Path $releaseExtractedRoot "node_modules") -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $releaseExtractedRoot "node_modules/new.fixture"), "new-module")
+    $fakeNpmPath = Join-Path $temporaryRoot "npm-fixture.cmd"
+    [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + [Environment]::NewLine + "exit /b 0" + [Environment]::NewLine), [Text.Encoding]::ASCII)
+    function Initialize-PowerShellMcpNodeEnvironment {
+        param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable)
+        $null = $NodeDirectory
+        $null = $RuntimeRoot
+        $null = $Portable
+    }
+    function Assert-PowerShellMcpTrustedExecutable {
+        param([string]$Path, [string[]]$AllowedRoots)
+        $null = $AllowedRoots
+        return $Path
+    }
+    function Get-TunnelClientUpdateBinary {
+        param([string]$ExtractedRoot, [string]$StageRoot)
+        $null = $ExtractedRoot
+        $stagedBinary = Join-Path $StageRoot "tunnel-client.exe"
+        [IO.File]::WriteAllText($stagedBinary, "new-tunnel")
+        return $stagedBinary
+    }
+    try {
+        $RuntimeRoot = $updateRuntimeRoot
+        $NodePath = "C:\Fixture\node.exe"
+        $NpmPath = $fakeNpmPath
+        $null = $NpmPath
+        $Portable = $true
+        $updateStageRoot = Join-Path $updateRuntimeRoot "temp/update-stage"
+        New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null
+        Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot -Version "9.9.9"
+        $updatedPackage = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "package.json") -Raw | ConvertFrom-Json
+        $updatedMarker = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "portable.json") -Raw | ConvertFrom-Json
+        Assert-True ($updatedPackage.version -eq "9.9.9" -and $updatedMarker.version -eq "9.9.9") "Le runtime portable n'a pas reçu la version préparée."
+        Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/config.json") -Raw).Contains("tunnel_fixture")) "La mise à jour a modifié la configuration locale."
+        Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/secrets/control-plane-api-key.dpapi") -Raw) -eq "dpapi-fixture") "La mise à jour a modifié le secret DPAPI."
+        Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "profiles/profile.fixture") -Raw) -eq "profile-fixture") "La mise à jour a supprimé les profils."
+        Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "state/state.fixture") -Raw) -eq "state-fixture") "La mise à jour a supprimé l'état local."
+        Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "bin/tunnel-client.exe") -Raw) -eq "new-tunnel") "La mise à jour n'a pas remplacé tunnel-client."
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "scripts/old.fixture"))) "Un ancien fichier applicatif est resté dans le dossier scripts remplacé."
+        Assert-True (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "node_modules/new.fixture") -PathType Leaf) "Les dépendances préparées ne sont pas arrivées dans le runtime portable."
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "node_modules/old.fixture"))) "Les anciennes dépendances n'ont pas été remplacées."
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "src/old.fixture"))) "Un ancien fichier serveur est resté dans le dossier src remplacé."
+    }
+    finally {
+        Remove-Item Function:\Get-TunnelClientUpdateBinary -ErrorAction SilentlyContinue
+        Remove-Item Function:\Assert-PowerShellMcpTrustedExecutable -ErrorAction SilentlyContinue
+        Remove-Item Function:\Initialize-PowerShellMcpNodeEnvironment -ErrorAction SilentlyContinue
+        Import-Module -Name (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
+    }
+
+    $traversalArchivePath = Join-Path $temporaryRoot "release-traversal.zip"
+    $traversalStream = [IO.File]::Open($traversalArchivePath, [IO.FileMode]::CreateNew)
+    $traversalArchive = [IO.Compression.ZipArchive]::new($traversalStream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $traversalEntry = $traversalArchive.CreateEntry($releasePrefix + "../escape.txt")
+        $traversalWriter = [IO.StreamWriter]::new($traversalEntry.Open(), [Text.Encoding]::UTF8)
+        $traversalWriter.Write("escape")
+        $traversalWriter.Dispose()
+        foreach ($entryName in $releaseRequiredEntries) {
+            $entry = $traversalArchive.CreateEntry($releasePrefix + "safe/" + $entryName)
+            $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
+            $writer.Write("fixture")
+            $writer.Dispose()
+        }
+    }
+    finally { $traversalArchive.Dispose(); $traversalStream.Dispose() }
+    $traversalRejected = $false
+    try {
+        Expand-VerifiedReleaseArchive -ArchivePath $traversalArchivePath -Destination (Join-Path $temporaryRoot "release-traversal-extracted") -Version "9.9.9"
+    }
+    catch { $traversalRejected = $true }
+    Assert-True $traversalRejected "Une archive contenant un chemin relatif sortant a été acceptée."
+
     $zipSourceDirectory = Join-Path $temporaryRoot "zip-source"
     $zipReleaseDirectory = Join-Path $zipSourceDirectory "release"
     New-Item -ItemType Directory -Path $zipReleaseDirectory -Force | Out-Null

@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.2.1  
-Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
+Version : 1.2.2  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -82,7 +82,15 @@ Node.js et npm.cmd doivent provenir d'une installation machine sous Program File
 
 Les versions publiées sont distribuées sous forme d'une archive ZIP attachée à une GitHub Release. Le workflow refuse un tag qui ne correspond pas à la version de `package.json`, vérifie les fichiers attendus et publie une somme SHA-256 de l'archive. Cette somme permet de détecter une corruption du téléchargement, mais elle est distribuée par la même source GitHub que l'archive : elle ne protège pas contre une compromission du compte propriétaire ou du dépôt. Aucun certificat de signature payant ni service externe n'est requis.
 
-La publication d'une Release ne modifie aucun runtime déjà installé. Le mécanisme de vérification et d'application des mises à jour au démarrage doit rester une opération séparée, avec validation du paquet, préservation des données locales et stratégie de retour arrière.
+Au démarrage, le script Start appelle un helper temporaire copié depuis le runtime courant. Ce helper consulte l'API GitHub officielle, vérifie la Release stable, demande une confirmation avant téléchargement et valide le tag, les assets, SHA-256, version du paquet et chemins ZIP. L'extraction rejette les chemins sortants, les doublons, les liens symboliques et les archives dépassant les limites prévues.
+
+Le helper prépare les dépendances dans un dossier de staging avec `npm ci --ignore-scripts`. Il remplace uniquement les dossiers et fichiers applicatifs, ainsi que `tunnel-client.exe` après validation de son archive et de son empreinte épinglée dans le manifeste. La configuration, le secret DPAPI, les profils, l'état, les verrous et les données portables ne font pas partie des cibles de remplacement. En cas d'échec pendant le remplacement, les éléments précédents sont restaurés ; si le retour arrière ne peut pas être confirmé, le démarrage est bloqué.
+
+Le helper est exécuté depuis une copie temporaire afin de ne pas remplacer le fichier PowerShell actuellement chargé. Après une mise à jour réussie, Start libère le verrou local puis relance le script mis à jour. La vérification est manuelle : aucun téléchargement ni remplacement silencieux n'est effectué.
+
+Une ancienne installation Program Files nécessite une transition initiale depuis le Setup d'une Release officielle ; une installation portable doit recevoir une première extraction de la Release sur son dossier existant. Cette étape initiale est documentée dans `docs/INSTALLATION.md`.
+
+Le SHA-256 de l'archive Release et celui du client tunnel servent à vérifier l'intégrité par rapport aux valeurs publiées ou épinglées. La somme de l'archive MCP provient du même compte GitHub que le paquet et ne constitue donc pas une racine de confiance indépendante contre la compromission complète du dépôt.
 
 ### Privilèges Windows
 
@@ -124,4 +132,4 @@ Le protocole MCP utilise stdout. Les messages de diagnostic du serveur doivent r
 
 ## Surveillance des versions
 
-Le workflow quotidien suit tunnel-client, les lignes LTS Node.js et les séries PowerShell stable/LTS. Il met à jour le manifeste par PR après vérification des releases et des empreintes ; il ne fusionne rien et ne met pas à jour un PC. Le Setup installé utilise sa copie locale protégée du manifeste. Le mécanisme de mise à jour manuelle de cette copie reste à définir dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
+Le workflow quotidien suit tunnel-client, les lignes LTS Node.js et les séries PowerShell stable/LTS. Il met à jour le manifeste par PR après vérification des releases et des empreintes ; il ne fusionne rien et ne met pas à jour un PC. Le Setup installé utilise sa copie locale protégée du manifeste. Le helper de mise à jour remplace ce manifeste depuis une Release validée et met à jour tunnel-client avec les empreintes épinglées ; il ne consulte pas directement une release « latest » du dépôt OpenAI.

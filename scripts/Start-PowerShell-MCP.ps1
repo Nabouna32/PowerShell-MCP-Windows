@@ -129,7 +129,7 @@ try {
     if ([string]::IsNullOrWhiteSpace([string]$config.nodeExecutable)) {
         throw "La configuration ne référence pas un Node.js protégé. Relancer Setup.cmd pour migrer l'installation."
     }
-    $nodePath = Assert-PowerShellMcpTrustedExecutable -Path ([string]$config.nodeExecutable) -AllowedRoots (Get-PowerShellMcpProgramFilesRoots)
+    $nodePath = Assert-PowerShellMcpTrustedExecutable -Path ([string]$config.nodeExecutable) -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection)
     $nodeVersion = (& $nodePath --version).Trim()
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch "^v(?<version>\d+\.\d+\.\d+)$" -or [version]$Matches.version -lt [version]"22.0.0") {
         throw "Le Node.js configuré n'est pas disponible ou n'est plus compatible : $nodePath"
@@ -140,8 +140,37 @@ try {
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable:$isPortableRuntime
 
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
-    $env:POWERSHELL_MCP_EXECUTABLE = $powerShellExecutable
+    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
+    $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
+    Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
+    $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
+    $updateModulePath = Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1"
+    Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateScriptPath | Out-Null
+    Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateModulePath | Out-Null
+    $updateHelperId = [guid]::NewGuid().ToString("N")
+    $updateHelperPath = Join-Path (Join-Path $runtimeRoot "temp") ("update-helper-" + $updateHelperId + ".ps1")
+    $updateHelperModulePath = Join-Path (Join-Path $runtimeRoot "temp") ("update-module-" + $updateHelperId + ".psm1")
+    $updateApplied = $false
+    try {
+        Copy-Item -LiteralPath $updateScriptPath -Destination $updateHelperPath
+        Copy-Item -LiteralPath $updateModulePath -Destination $updateHelperModulePath
+        Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperPath | Out-Null
+        Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateHelperModulePath | Out-Null
+        & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateHelperPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateHelperModulePath -Portable:$isPortableRuntime
+        $updateExitCode = $LASTEXITCODE
+    }
+    finally {
+        if (Test-Path -LiteralPath $updateHelperPath -PathType Leaf) { Remove-Item -LiteralPath $updateHelperPath -Force }
+        if (Test-Path -LiteralPath $updateHelperModulePath -PathType Leaf) { Remove-Item -LiteralPath $updateHelperModulePath -Force }
+    }
+    if ($updateExitCode -eq 10) {
+        $updateApplied = $true
+    }
+    elseif ($updateExitCode -ne 0) {
+        throw "Le contrôle des mises à jour a échoué avec le code $updateExitCode."
+    }
+    if (-not $updateApplied) {
+        $env:POWERSHELL_MCP_EXECUTABLE = $powerShellExecutable
     $env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
 
     $env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
@@ -178,7 +207,13 @@ try {
         Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "state")
         Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "state") | Out-Null
     }
+    }
 }
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
+}
+
+if ($updateApplied) {
+    & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath
+    exit $LASTEXITCODE
 }
