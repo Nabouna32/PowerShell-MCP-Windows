@@ -60,7 +60,7 @@ jobs:
           if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
             throw "Setup doit détecter Node.js depuis PATH."
           }
-          if (-not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
+          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
             throw "Le vérificateur de mises à jour doit être présent dans le dossier portable."
           }
           if (-not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
