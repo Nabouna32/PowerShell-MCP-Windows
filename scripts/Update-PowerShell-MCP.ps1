@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$AppRoot,
     [Parameter(Mandatory)][string]$NodePath,
     [Parameter(Mandatory)][string]$NpmPath,
-    [switch]$Portable
+    [switch]$Portable,
+    [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
@@ -150,6 +151,8 @@ function Install-VerifiedRelease {
     }
 }
 
+if ($LoadFunctionsOnly) { return }
+
 $currentPackagePath = Join-Path $AppRoot "package.json"
 if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
 $currentMetadata = Get-Content -LiteralPath $currentPackagePath -Raw | ConvertFrom-Json
@@ -212,7 +215,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot (Join-Path $extractedRoot "PowerShell-MCP-Windows-$latestVersionText") -StageRoot $updateWorkRoot -Version $latestVersionText
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Version $latestVersionText
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }
