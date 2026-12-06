@@ -96,8 +96,7 @@ $binaryDirectory = Join-Path $runtimeRoot "bin"
 $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
 $configPath = Join-Path $localRoot "config.json"
-New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory, (Join-Path $runtimeRoot "profiles"), (Join-Path $runtimeRoot "state"), (Join-Path $runtimeRoot "temp") | Out-Null
-New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
     Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
@@ -136,7 +135,7 @@ try {
 
     $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
-        throw "Le manifeste de versions est absent du runtime protégé : $componentManifestPath"
+        throw "Le manifeste de versions est absent du dossier extrait : $componentManifestPath"
     }
     $componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
     if ($componentManifest.schemaVersion -ne 1 -or $null -eq $componentManifest.tunnelClient) {
