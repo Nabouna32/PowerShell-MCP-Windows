@@ -215,8 +215,7 @@ try {
     }
     catch {
         Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
-        $continueChoice = Read-Host -Prompt "Continuer avec la version actuelle sans vérification ? (O/N)"
-        if ($continueChoice -notin @("O", "o", "Oui", "oui")) { exit 1 }
+        Write-UpdateMessage "Le démarrage continue avec la version actuelle."
         return
     }
 
@@ -275,12 +274,8 @@ try {
 catch {
     if ($_.Exception.Message.StartsWith("ÉCHEC RETOUR ARRIÈRE :")) { throw }
     Write-UpdateMessage "La mise à jour n'a pas été appliquée : $($_.Exception.Message)"
-    $continueChoice = Read-Host -Prompt "Continuer avec la version précédente ? (O/N)"
-    if ($continueChoice -in @("O", "o", "Oui", "oui")) {
-        Write-UpdateMessage "La version précédente sera utilisée."
-        exit 0
-    }
-    throw
+    Write-UpdateMessage "Le démarrage continue avec la version précédente."
+    return
 }
 finally {
     if (Test-Path -LiteralPath $updateWorkRoot) {
