@@ -8,9 +8,10 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
-Assert-True (Test-MicrosoftPowerShellSigner -SimpleName "Microsoft Corporation") "Le nom simple exact du signataire Microsoft a été rejeté."
-Assert-True (-not (Test-MicrosoftPowerShellSigner -SimpleName "Publisher Microsoft Corporation Tools")) "Un nom de signataire contenant seulement le texte Microsoft Corporation a été accepté."
-Assert-True (-not (Test-MicrosoftPowerShellSigner -SimpleName $null)) "Un nom simple de signataire absent a été accepté."
+Assert-True (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US") "L'organisation exacte Microsoft du certificat a été rejetée."
+Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Publisher Microsoft Corporation Tools, O=Untrusted Publisher, C=US")) "Un certificat dont le nom contient Microsoft mais dont l'organisation est différente a été accepté."
+Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Corporation, O=Microsoft Corporation Ltd, C=US")) "Une organisation ressemblante mais différente a été acceptée."
+Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject $null)) "Un sujet de certificat absent a été accepté."
 
 $uacCancellation = [System.ComponentModel.Win32Exception]::new(1223)
 Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $uacCancellation) -eq 1223) "L'annulation de l'élévation UAC n'est pas identifiée."
