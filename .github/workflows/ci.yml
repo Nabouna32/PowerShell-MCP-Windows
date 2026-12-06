@@ -88,6 +88,19 @@ jobs:
           if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Protect-PowerShellMcpRuntime") -or -not $testContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
             throw "Les tests Windows doivent couvrir les ACL et les environnements protégés."
           }
+          if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund")) {
+            throw "L'installation npm élevée doit interdire l'exécution des scripts de dépendances."
+          }
+          $lock = Get-Content -LiteralPath "package-lock.json" -Raw | ConvertFrom-Json
+          $scriptPackages = @($lock.packages.PSObject.Properties | Where-Object { $_.Value.hasInstallScript -eq $true })
+          if ($scriptPackages.Count -gt 0) {
+            throw "Une dépendance npm ajoute un script d'installation ; une revue de sécurité est requise avant l'installation élevée."
+          }
+          $package = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
+          $lifecycleHooks = @("preinstall", "install", "postinstall", "prepare" | Where-Object { $package.scripts.PSObject.Properties.Name -contains $_ })
+          if ($lifecycleHooks.Count -gt 0) {
+            throw "Le projet ajoute un hook npm exécuté pendant l'installation élevée."
+          }
           if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot")) {
             throw "Le téléchargement et l'extraction doivent utiliser un dossier temporaire protégé."
           }
