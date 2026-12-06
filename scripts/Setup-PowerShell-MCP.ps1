@@ -294,7 +294,7 @@ try {
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -306,7 +306,7 @@ try {
     }
 
     $powerShellExecutable = Select-PowerShellExecutable
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
     $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
