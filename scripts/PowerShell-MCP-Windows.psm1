@@ -141,7 +141,7 @@ function Get-PowerShellMcpProgramFilesRoot {
     return [IO.Path]::GetFullPath($root)
 }
 
-function Get-PowerShellMcpProgramFilesRoots {
+function Get-PowerShellMcpProgramFilesRootCollection {
     [CmdletBinding()]
     param()
     $roots = @([Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles), [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86))
@@ -340,7 +340,7 @@ function Initialize-PowerShellMcpNodeEnvironment {
         [Parameter(Mandatory)][string]$RuntimeRoot
     )
 
-    Assert-PowerShellMcpTrustedPath -Path $NodeDirectory -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $NodeDirectory -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
     $windowsRoot = Get-PowerShellMcpWindowsRoot
     $system32Path = Join-Path $windowsRoot "System32"
@@ -410,7 +410,7 @@ function Resolve-PowerShellMcpNodeRuntime {
         [string[]]$CandidatePaths
     )
 
-    $programFilesRoots = Get-PowerShellMcpProgramFilesRoots
+    $programFilesRoots = Get-PowerShellMcpProgramFilesRootCollection
     if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
         $detectedPaths = $CandidatePaths
     }
@@ -447,7 +447,7 @@ function Assert-MicrosoftPowerShellExecutable {
         throw "Le binaire PowerShell doit exister à un chemin absolu : $Path"
     }
 
-    $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot)))
+    $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
     $signature = Get-AuthenticodeSignature -FilePath $trustedPath
     if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
         throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
@@ -497,7 +497,7 @@ function Get-PowerShellMcpCandidatePath {
     }
 
     $installationRoots = @()
-    foreach ($programFilesRoot in (Get-PowerShellMcpProgramFilesRoots)) {
+    foreach ($programFilesRoot in (Get-PowerShellMcpProgramFilesRootCollection)) {
         $installationRoots += (Join-Path $programFilesRoot "PowerShell")
     }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
@@ -554,12 +554,12 @@ function Resolve-PowerShellMcpExecutable {
         if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
             continue
         }
-        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))))) {
+        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))))) {
             Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : l'installation n'est pas située dans Program Files ou Windows." -InformationAction Continue
             continue
         }
 
-        $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot)))
+        $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
         $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath
         if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
             Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
@@ -801,4 +801,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRoots, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
