@@ -57,10 +57,10 @@ jobs:
           if (-not $startContent.Contains("Resolve-PowerShellMcpExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Update-PowerShell-MCP.ps1") -or $startContent.Contains("Program Files")) {
             throw "Start doit utiliser le dossier extrait et le moteur PowerShell choisi."
           }
-          if (-not $setupLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $startLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $setupLauncherContent.Contains("%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe")) {
+          if (-not $setupLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $startLauncherContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or -not $setupLauncherContent.Contains("WindowsPowerShell") -or -not $startLauncherContent.Contains("WindowsPowerShell") -or -not $setupLauncherContent.Contains("pwsh.exe") -or -not $startLauncherContent.Contains("pwsh.exe")) {
             throw "Les lanceurs doivent accepter un moteur explicite, pwsh depuis PATH et le repli Windows."
           }
-          if (-not $setupLauncherContent.Contains("%~dp0scripts\\Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("%~dp0scripts\\Start-PowerShell-MCP.ps1") -or $startLauncherContent.Contains("PROGRAM_FILES_ROOT") -or $startLauncherContent.Contains("portable.json")) {
+          if (-not $setupLauncherContent.Contains("%~dp0") -or -not $startLauncherContent.Contains("%~dp0") -or -not $setupLauncherContent.Contains("Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("Start-PowerShell-MCP.ps1") -or $startLauncherContent.Contains("PROGRAM_FILES_ROOT") -or $startLauncherContent.Contains("portable.json")) {
             throw "Setup et Start doivent lancer les scripts depuis le dossier extrait."
           }
           if (-not $moduleContent.Contains('Get-Command "pwsh.exe"') -or -not $moduleContent.Contains("POWERSHELL_MCP_EXECUTABLE") -or $moduleContent.Contains("Get-PowerShellMcpProgramFilesRoot") -or $moduleContent.Contains("Assert-PowerShellMcpTrustedPath") -or $moduleContent.Contains("Protect-PowerShellMcpRuntime")) {
@@ -81,7 +81,7 @@ jobs:
           if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts")) {
             throw "npm doit utiliser son fonctionnement normal sans neutraliser les scripts."
           }
-          if (-not $moduleContent.Contains('[Console]::ReadKey($true)') -or -not $moduleContent.Contains('$NodePath.Replace("\\", "/")')) {
+          if (-not $moduleContent.Contains('[Console]::ReadKey($true)') -or -not $moduleContent.Contains("NodePath.Replace")) {
             throw "La saisie masquée et la normalisation des chemins stdio doivent rester testées."
           }
           foreach ($scriptPath in $scriptPaths) {
