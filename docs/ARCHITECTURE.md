@@ -39,7 +39,7 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 Setup propose deux modes indépendants :
 
-- **Program Files** : les fichiers applicatifs, dépendances, client tunnel, profils, état et fichiers temporaires sont copiés sous `%ProgramFiles%\\PowerShell-MCP-Windows`. Les ACL limitent la modification aux administrateurs et à SYSTEM. La configuration et le secret DPAPI restent dans le profil Windows.
+- **Program Files** : les fichiers applicatifs, dépendances, client tunnel, profils, état et fichiers temporaires sont copiés sous `%ProgramFiles%\PowerShell-MCP-Windows`. Les ACL limitent la modification aux administrateurs et à SYSTEM. La configuration et le secret DPAPI restent dans le profil Windows.
 - **Portable** : le même code est exécuté depuis le dossier où se trouvent `Setup.cmd`, `Start.cmd`, `src/` et `scripts/`. Setup ne copie pas le programme dans Program Files. Les dépendances, le binaire tunnel, les profils, l'état, les fichiers temporaires, la configuration et le secret DPAPI sont conservés dans ce dossier, notamment sous `.powershell-mcp-data/` pour les données locales. Le dossier n'est pas protégé par les ACL du mode Program Files et reste modifiable par son propriétaire.
 
 Les deux modes utilisent Node.js et PowerShell provenant d'emplacements système de confiance et lancent le MCP avec élévation administrateur. Le mode portable n'est pas une installation sans privilèges : il conserve volontairement les capacités d'administration et assume que le code exécuté provient d'un dossier modifiable. Le secret DPAPI CurrentUser reste lié au compte Windows qui l'a créé ; déplacer le dossier vers un autre compte ou une autre machine nécessite une nouvelle configuration de la clé.
