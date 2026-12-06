@@ -167,7 +167,11 @@ function Resolve-PowerShellMcpNodeRuntime {
         if ([string]::IsNullOrWhiteSpace($candidatePath) -or -not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { continue }
         $nodePath = [IO.Path]::GetFullPath($candidatePath)
         $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
-        if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { continue }
+        if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) {
+            $npmCommands = @(Get-Command "npm.cmd" -CommandType Application -All -ErrorAction SilentlyContinue)
+            $npmPath = [string]($npmCommands | Select-Object -First 1 -ExpandProperty Source)
+        }
+        if ([string]::IsNullOrWhiteSpace($npmPath) -or -not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { continue }
         $versionOutput = (& $nodePath --version).Trim()
         if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") { continue }
         $version = [version]$Matches.version
@@ -198,7 +202,10 @@ function Resolve-PowerShellMcpExecutable {
         $currentExecutable = $null
         try { $currentExecutable = [string](Get-Process -Id $PID -ErrorAction Stop).Path } catch { }
         $detectedPaths = @()
-        if (-not [string]::IsNullOrWhiteSpace($currentExecutable)) { $detectedPaths += $currentExecutable }
+        if (-not [string]::IsNullOrWhiteSpace($currentExecutable)) {
+            $currentName = [IO.Path]::GetFileName($currentExecutable)
+            if ($currentName -ieq "pwsh.exe" -or $currentName -ieq "powershell.exe") { $detectedPaths += $currentExecutable }
+        }
         $commands = @(Get-Command "pwsh.exe", "powershell.exe" -CommandType Application -All -ErrorAction SilentlyContinue)
         $detectedPaths += @($commands | ForEach-Object { $_.Source })
     }
