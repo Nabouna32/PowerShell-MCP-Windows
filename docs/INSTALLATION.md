@@ -9,7 +9,7 @@ Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../R
 
 - Windows 10 ou 11, x64 ou ARM64.
 - Windows PowerShell 5.1, inclus dans Windows 10/11, comme moteur de compatibilité si aucun PowerShell 7 compatible n'est installé.
-- PowerShell 7 est automatiquement préféré lorsqu'il est disponible. Toute version PowerShell 7 ou ultérieure dont la signature Authenticode est valide, dont le nom simple du signataire est exactement `Microsoft Corporation` et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
+- PowerShell 7 est automatiquement préféré lorsqu'il est disponible. Toute version PowerShell 7 ou ultérieure dont la signature Authenticode est valide, dont l'attribut d'organisation `O` du certificat signataire est exactement `Microsoft Corporation` et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
 - Node.js 22 ou supérieur installé pour tous les utilisateurs sous Program Files, avec npm.cmd dans le même dossier. Une installation Node.js limitée au profil utilisateur n'est pas acceptée pour l'exécution élevée.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
