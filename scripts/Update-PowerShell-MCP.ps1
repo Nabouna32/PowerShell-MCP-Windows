@@ -71,6 +71,62 @@ function Expand-VerifiedReleaseArchive {
     if ($metadata.version -cne $Version) { throw "La version du paquet extrait ne correspond pas au tag de la Release." }
 }
 
+function Get-ZipEntrySha256 {
+    param([string]$ArchivePath)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        $entries = @($archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -ceq "tunnel-client.exe" })
+        if ($entries.Count -ne 1) { throw "L'archive tunnel doit contenir exactement une entrée tunnel-client.exe." }
+        $stream = $entries[0].Open()
+        $algorithm = [Security.Cryptography.SHA256]::Create()
+        try { return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace("-", "").ToLowerInvariant() }
+        finally { $algorithm.Dispose(); $stream.Dispose() }
+    }
+    finally { $archive.Dispose() }
+}
+
+function Prepare-TunnelClientUpdate {
+    param([string]$ExtractedRoot, [string]$StageRoot)
+    $manifestPath = Join-Path $ExtractedRoot "scripts/component-versions.json"
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.schemaVersion -ne 1 -or $null -eq $manifest.tunnelClient) { throw "Le manifeste tunnel de la Release est invalide." }
+    $tunnel = $manifest.tunnelClient
+    if ($tunnel.tag -notmatch "^v\d+\.\d+\.\d+$" -or $tunnel.version -cne $tunnel.tag.Substring(1)) { throw "La version tunnel du manifeste est invalide." }
+    $releaseUrl = "https://github.com/openai/tunnel-client/releases/tag/$($tunnel.tag)"
+    if ($tunnel.releaseUrl -cne $releaseUrl) { throw "L'URL de release tunnel ne pointe pas vers le dépôt officiel." }
+    $architecture = $env:PROCESSOR_ARCHITEW6432
+    if ([string]::IsNullOrWhiteSpace($architecture)) { $architecture = $env:PROCESSOR_ARCHITECTURE }
+    $assetArchitecture = switch ($architecture.ToUpperInvariant()) {
+        "AMD64" { "amd64" }
+        "ARM64" { "arm64" }
+        default { throw "Architecture Windows non prise en charge pour tunnel-client : $architecture" }
+    }
+    $asset = $tunnel.assets.$assetArchitecture
+    $assetName = "tunnel-client-$($tunnel.tag)-windows-$assetArchitecture.zip"
+    $assetUrl = "https://github.com/openai/tunnel-client/releases/download/$($tunnel.tag)/$assetName"
+    if ($null -eq $asset -or $asset.fileName -cne $assetName -or $asset.url -cne $assetUrl -or $asset.sha256 -notmatch "^[A-Fa-f0-9]{64}$") {
+        throw "L'asset tunnel $assetArchitecture du manifeste est absent ou invalide."
+    }
+    $downloadPath = Join-Path $StageRoot $assetName
+    Invoke-WebRequest -Uri $assetUrl -OutFile $downloadPath -UseBasicParsing
+    if ((Get-Item -LiteralPath $downloadPath).Length -gt 100MB) { throw "L'archive tunnel dépasse la taille maximale autorisée." }
+    Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.sha256 | Out-Null
+    $binaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($downloadPath)
+    try {
+        $entry = @($archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -ceq "tunnel-client.exe" })[0]
+        $entryStream = $entry.Open()
+        $binaryPath = Join-Path $StageRoot "tunnel-client.exe"
+        $outputStream = [IO.File]::Open($binaryPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $entryStream.CopyTo($outputStream) }
+        finally { $outputStream.Dispose(); $entryStream.Dispose() }
+    }
+    finally { $archive.Dispose() }
+    Assert-FileSha256 -Path $binaryPath -ExpectedDigest $binaryDigest | Out-Null
+    return $binaryPath
+}
+
 function Install-VerifiedRelease {
     param([string]$ExtractedRoot, [string]$StageRoot, [string]$Version)
     $stageApp = Join-Path $StageRoot "application"
@@ -100,9 +156,11 @@ function Install-VerifiedRelease {
     }
     finally { Pop-Location }
 
+    $tunnelBinaryStagePath = Prepare-TunnelClientUpdate -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
     $backupRoot = Join-Path $StageRoot "backup"
     New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
     $replacements = [Collections.Generic.List[object]]::new()
+    $replacements.Add([pscustomobject]@{ Source = $tunnelBinaryStagePath; Target = (Join-Path $RuntimeRoot "bin/tunnel-client.exe"); Name = "tunnel-client.exe" })
     if ($Portable) {
         foreach ($name in @("scripts", "src", "node_modules")) {
             $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
