@@ -14,11 +14,11 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 ## Fonctionnalités
 
-- Deux modes au choix dans `Setup.cmd` : portable dans le dossier choisi ou installation classique dans Program Files.
+- Distribution portable unique : extrayez l'archive et lancez le programme directement depuis le dossier choisi.
 - À chaque version publiée, une archive ZIP prête à utiliser et sa somme SHA-256 sont jointes aux [Releases GitHub](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases).
 - Au démarrage, vérifie les Releases stables et propose explicitement d'installer une mise à jour ou de la reporter.
-- Démarrage avec `Start.cmd` depuis le dossier portable ou depuis le dépôt pour rediriger vers l'installation classique.
-- L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
+- Démarrage avec `Start.cmd` depuis le même dossier que l'archive extraite ; aucun déplacement vers Program Files.
+- Setup et Start utilisent PowerShell depuis PATH ou le chemin défini par POWERSHELL_MCP_EXECUTABLE. Aucune signature Microsoft ni aucun emplacement système n'est exigé.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
@@ -31,7 +31,7 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 - Windows 10 ou 11.
 - Setup et Start utilisent PowerShell depuis PATH ou réutilisent le moteur qui les a lancés. Les installations portables et les chemins personnalisés sont acceptés ; aucune vérification de signature Microsoft ni d'emplacement n'est appliquée.
-- Node.js 22 ou supérieur installé pour tous les utilisateurs sous Program Files, avec npm.cmd dans le même dossier. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour l'exécution élevée.
+- Node.js 22 ou supérieur avec node.exe et npm.cmd accessibles depuis PATH ; les installations utilisateur et portables sont acceptées.
 - Un tunnel OpenAI dédié et une clé runtime autorisée à l'utiliser.
 - Un compte Windows autorisé à effectuer l'élévation UAC.
 
@@ -40,9 +40,9 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 1. Téléchargez l'archive ZIP de la [dernière Release officielle](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/latest) et extrayez-la dans le dossier souhaité. Le clonage Git est réservé au développement.
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
-4. Lancez `Setup.cmd` et choisissez **Portable** pour rester dans ce dossier ou **Program Files** pour installer une copie classique. Acceptez la demande UAC nécessaire au démarrage administrateur.
-5. Suivez les invites pour configurer le tunnel et saisir la clé runtime masquée. Node.js doit être installé pour tous les utilisateurs sous Program Files ; les dépendances MCP sont installées dans le dossier du mode choisi.
-6. Lancez `Start.cmd` depuis le dossier portable, ou depuis le dépôt pour démarrer la copie installée dans Program Files. Les deux modes conservent les privilèges administrateur et l'exécution PowerShell arbitraire.
+4. Lancez Setup.cmd depuis ce dossier. Le programme reste à cet emplacement ; il n'existe plus de choix d'installation Program Files. Acceptez la demande UAC nécessaire au démarrage administrateur.
+5. Suivez les invites pour configurer le tunnel et saisir la clé runtime masquée. Node.js doit être accessible depuis PATH ; les dépendances MCP sont installées dans le dossier extrait.
+6. Lancez Start.cmd depuis ce même dossier. Le serveur conserve les privilèges administrateur et l'exécution PowerShell arbitraire.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).
 
