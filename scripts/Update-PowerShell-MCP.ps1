@@ -99,7 +99,7 @@ function Get-ZipEntrySha256 {
 }
 
 function Get-TunnelClientUpdateBinary {
-    param([string]$ExtractedRoot, [string]$StageRoot, [switch]$Portable)
+    param([string]$ExtractedRoot, [string]$StageRoot)
     $manifestPath = Join-Path $ExtractedRoot "scripts/component-versions.json"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($manifest.schemaVersion -ne 1 -or $null -eq $manifest.tunnelClient) { throw "Le manifeste tunnel de la Release est invalide." }
