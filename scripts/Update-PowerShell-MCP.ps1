@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory)][string]$NpmPath,
     [Parameter(Mandatory)][string]$ModulePath,
     [switch]$Portable,
+    [switch]$Confirmed,
     [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = "Stop"
@@ -293,10 +294,15 @@ try {
     }
 
     Write-UpdateMessage "Une nouvelle version est disponible : $latestVersionText (version installée : $($currentMetadata.version))."
-    $installChoice = Read-Host -Prompt "Installer cette mise à jour maintenant ? (O/N)"
-    if ($installChoice -notin @("O", "o", "Oui", "oui")) {
-        Write-UpdateMessage "Mise à jour reportée. La version actuelle sera démarrée."
-        return
+    if (-not $Confirmed) {
+        $installChoice = Read-Host -Prompt "Installer cette mise à jour maintenant ? (O/N)"
+        if ($installChoice -notin @("O", "o", "Oui", "oui")) {
+            Write-UpdateMessage "Mise à jour reportée. La version actuelle sera démarrée."
+            return
+        }
+    }
+    else {
+        Write-UpdateMessage "La mise à jour a déjà été confirmée dans Setup."
     }
 
     $archiveName = "PowerShell-MCP-Windows-$latestVersionText.zip"
