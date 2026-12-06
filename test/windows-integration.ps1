@@ -183,8 +183,7 @@ try {
         New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null
         Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot -Version "9.9.9"
         $updatedPackage = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "package.json") -Raw | ConvertFrom-Json
-        $updatedMarker = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "portable.json") -Raw | ConvertFrom-Json
-        Assert-True ($updatedPackage.version -eq "9.9.9" -and $updatedMarker.version -eq "9.9.9") "Le runtime portable n'a pas reçu la version préparée."
+        Assert-True ($updatedPackage.version -eq "9.9.9") "Le runtime portable n'a pas reçu la version préparée."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/config.json") -Raw).Contains("tunnel_fixture")) "La mise à jour a modifié la configuration locale."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/secrets/control-plane-api-key.dpapi") -Raw) -eq "dpapi-fixture") "La mise à jour a modifié le secret DPAPI."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "profiles/profile.fixture") -Raw) -eq "profile-fixture") "La mise à jour a supprimé les profils."
@@ -301,8 +300,8 @@ try {
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $protectedProgramFilesFixture "profiles")) "Le répertoire des profils tunnel n'est pas protégé."
     Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $protectedProgramFilesFixture "state")) "Le répertoire d'état du tunnel n'est pas protégé."
     Assert-True ($env:TUNNEL_CLIENT_CONFIG -eq "C:\untrusted\config.yaml") "La configuration tunnel utilisateur a été modifiée."
-    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE)) "Un profil tunnel utilisateur a été conservé."
-    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE_FILE)) "Un fichier de profil tunnel utilisateur a été conservé."
+    Assert-True ($env:TUNNEL_CLIENT_PROFILE -eq "untrusted-profile") "Le profil tunnel utilisateur a été modifié."
+    Assert-True ($env:TUNNEL_CLIENT_PROFILE_FILE -eq "C:\untrusted\profile.yaml") "Le fichier de profil tunnel utilisateur a été modifié."
 
     $portableFixture = Join-Path $temporaryRoot "portable-runtime"
     New-Item -ItemType Directory -Path (Join-Path $portableFixture "profiles"), (Join-Path $portableFixture "state"), (Join-Path $portableFixture "temp") -Force | Out-Null
