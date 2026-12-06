@@ -30,7 +30,7 @@ function Expand-VerifiedReleaseArchive {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $prefix = "PowerShell-MCP-Windows-$Version/"
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
-    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $seen = [Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $totalLength = [long]0
     try {
         if ($archive.Entries.Count -lt 10 -or $archive.Entries.Count -gt 5000) { throw "Le nombre d'entrées de l'archive Release est inattendu." }
