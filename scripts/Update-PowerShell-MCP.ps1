@@ -70,7 +70,8 @@ function Expand-VerifiedReleaseArchive {
     }
     $metadata = Get-Content -LiteralPath (Join-Path $Destination "package.json") -Raw | ConvertFrom-Json
     $lockMetadata = Get-Content -LiteralPath (Join-Path $Destination "package-lock.json") -Raw | ConvertFrom-Json
-    if ($metadata.version -cne $Version -or $lockMetadata.version -cne $Version -or $lockMetadata.packages[""].version -cne $Version) { throw "Les versions du paquet et du verrou npm ne correspondent pas au tag de la Release." }
+    $rootLockPackage = $lockMetadata.packages.PSObject.Properties | Where-Object { $_.Name -ceq "" } | Select-Object -First 1
+    if ($metadata.version -cne $Version -or $lockMetadata.version -cne $Version -or $null -eq $rootLockPackage -or $rootLockPackage.Value.version -cne $Version) { throw "Les versions du paquet et du verrou npm ne correspondent pas au tag de la Release." }
 }
 
 function Get-ZipEntrySha256 {
