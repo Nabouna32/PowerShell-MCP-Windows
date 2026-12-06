@@ -79,6 +79,36 @@ function Install-NodeDependency {
     }
 }
 
+
+function Get-ZipEntrySha256 {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ArchivePath,
+        [Parameter(Mandatory)][string]$EntryName
+    )
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        $entries = @($archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -eq $EntryName })
+        if ($entries.Count -ne 1) {
+            throw "L'archive doit contenir exactement une entrée $EntryName."
+        }
+        $entryStream = $entries[0].Open()
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            return ([BitConverter]::ToString($sha256.ComputeHash($entryStream))).Replace("-", "").ToLowerInvariant()
+        }
+        finally {
+            $entryStream.Dispose()
+            $sha256.Dispose()
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+}
+
 function Select-PowerShellExecutable {
     [CmdletBinding()]
     param()
@@ -124,6 +154,7 @@ try {
     $npmCachePath = Join-Path $appRoot ".npm-cache"
     $npmConfigContent = "registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine
     [IO.File]::WriteAllText($npmConfigPath, $npmConfigContent, [Text.UTF8Encoding]::new($false))
+    Protect-PowerShellMcpRuntime -Path $appRoot
     Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
     Push-Location $appRoot
     try {
@@ -132,6 +163,7 @@ try {
     finally {
         Pop-Location
     }
+    Protect-PowerShellMcpRuntime -Path $appRoot
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
@@ -168,16 +200,26 @@ try {
     $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
+        Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
+        Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot -AllowedRoots @($runtimeRoot) | Out-Null
         Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
+        $expectedBinaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath -EntryName "tunnel-client.exe"
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
-        $binary = Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse | Select-Object -First 1
-        if ($null -eq $binary) {
-            throw "tunnel-client.exe est absent de l'archive officielle."
+        Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
+        $binaries = @(Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse)
+        if ($binaries.Count -ne 1) {
+            throw "L'archive doit contenir exactement un fichier tunnel-client.exe."
         }
+        $binary = $binaries[0]
+        Assert-FileSha256 -Path $binary.FullName -ExpectedDigest $expectedBinaryDigest | Out-Null
         Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
+        Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
+        Assert-FileSha256 -Path $binaryTemporaryPath -ExpectedDigest $expectedBinaryDigest | Out-Null
         Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
+        Protect-PowerShellMcpRuntime -Path $binaryDirectory
+        Assert-FileSha256 -Path (Join-Path $binaryDirectory "tunnel-client.exe") -ExpectedDigest $expectedBinaryDigest | Out-Null
         Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $binaryDirectory "tunnel-client.exe") -AllowedRoots @($runtimeRoot) | Out-Null
     }
     finally {
@@ -237,11 +279,15 @@ try {
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
 
         $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
         if ($doctorExitCode -ne 0) {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
 
         Write-Information -MessageData "" -InformationAction Continue
         Write-Information -MessageData "Installation terminée dans Program Files. Start.cmd peut être lancé depuis le dépôt ou l'installation protégée." -InformationAction Continue
