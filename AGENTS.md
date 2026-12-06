@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.1.5  
-Dernière mise à jour : 2026-12-06 08:55:57 (Europe/Paris)
+Version : 1.1.6  
+Dernière mise à jour : 2026-12-06 10:02:00 (Europe/Paris)
 
 ## Objectif
 
@@ -52,7 +52,7 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 - Tests automatisés via GitHub Actions sur Windows, avec vérification Node.js 22, 24 et 26.
 - `npm run check` doit découvrir automatiquement tous les fichiers `.js` et `.mjs` des répertoires `src/`, `test/`, `fixtures/` et `scripts/` ; ne pas maintenir une liste de fichiers en dur.
 - PSScriptAnalyzer 1.25.0, version épinglée, analyse les scripts PowerShell ; tous les diagnostics Error et Warning bloquent la CI sans exception.
-- Les quatre fichiers PowerShell ciblés doivent être en UTF-8 avec BOM.
+- Les cinq scripts et modules PowerShell du runtime, ainsi que le harness d'intégration Windows, doivent être en UTF-8 avec BOM.
 - Messages d'erreur explicites ; aucun fallback silencieux. Si la terminaison d'un processus échoue, l'appel doit échouer explicitement et signaler que le processus peut rester actif, jamais attendre indéfiniment.
 - Préserver la sortie stdout du protocole MCP : les journaux du serveur vont sur stderr.
 - Le workflow CI exécute `npm audit --audit-level=high` et la revue des dépendances des PR.
