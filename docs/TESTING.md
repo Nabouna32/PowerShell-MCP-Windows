@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.9  
-Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
+Version : 1.2.10  
+Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -89,6 +89,10 @@ Un succès CI démontre que les parcours couverts fonctionnent sur la version te
 Le workflow [CodeQL](../.github/workflows/codeql.yml) analyse le code JavaScript/TypeScript sur les PR, les changements de `main` et selon un calendrier hebdomadaire.
 
 **Limite importante : CodeQL n'analyse pas les scripts PowerShell de ce dépôt.** Leur contrôle repose sur l'analyse syntaxique, PSScriptAnalyzer et les tests exécutés sur Windows.
+
+## Publication des Releases
+
+Le workflow [release.yml](../.github/workflows/release.yml) est déclenché par un tag de version. Avant publication, il compare le tag à `package.json`, construit l'archive depuis les fichiers suivis par Git, vérifie la présence des lanceurs et composants requis, rejette les dossiers de test/données locales, puis calcule SHA-256. La création effective d'une Release n'est validée que par un run réussi déclenché sur un tag ; les tests CI ordinaires sur une PR ne publient aucune Release.
 
 ## Ce que la CI ne valide pas
 

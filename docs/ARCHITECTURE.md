@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.2.0  
-Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
+Version : 1.2.1  
+Dernière mise à jour : 2026-12-06 09:28:14 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -77,6 +77,12 @@ Le premier lancement de Setup.cmd exécute le programme d'installation depuis le
 Après l'installation initiale, les lanceurs redirigent vers les scripts et modules protégés sous Program Files. Le runtime, les profils et l'état du client tunnel sont contrôlés par SYSTEM et Administrateurs ; le groupe Utilisateurs ne dispose que de lecture et d'exécution. Les chemins d'exécution sont vérifiés dans la chaîne des répertoires, le propriétaire et les permissions accordées au compte courant et à ses groupes sont examinés, les droits de suppression des sous-répertoires sont inclus, et les liens/points de réanalyse sont rejetés.
 
 Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Le chemin du Node.js utilisé est enregistré dans la configuration locale et revérifié au démarrage. Les variables NODE_ et NPM_CONFIG_ héritées ainsi que les variables de surcharge des autorités TLS (`SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `GIT_SSL_NO_VERIFY`) sont neutralisées avant l'exécution ; `NODE_TLS_REJECT_UNAUTHORIZED=1` est imposé. npm utilise une configuration et un cache dans le runtime protégé et est installé avec `--ignore-scripts` ; la CI refuse tout hook d'installation non examiné. PATH, COMSPEC, TEMP et TMP sont redéfinis vers des emplacements système ou runtime vérifiés. Les arbres du serveur et des dépendances sont contrôlés récursivement avant exécution. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour le processus administrateur.
+
+### Distribution des versions
+
+Les versions publiées sont distribuées sous forme d'une archive ZIP attachée à une GitHub Release. Le workflow refuse un tag qui ne correspond pas à la version de `package.json`, vérifie les fichiers attendus et publie une somme SHA-256 de l'archive. Cette somme permet de détecter une corruption du téléchargement, mais elle est distribuée par la même source GitHub que l'archive : elle ne protège pas contre une compromission du compte propriétaire ou du dépôt. Aucun certificat de signature payant ni service externe n'est requis.
+
+La publication d'une Release ne modifie aucun runtime déjà installé. Le mécanisme de vérification et d'application des mises à jour au démarrage doit rester une opération séparée, avec validation du paquet, préservation des données locales et stratégie de retour arrière.
 
 ### Privilèges Windows
 
