@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.1.15 — 2026-12-06
+
+- Installe le runtime MCP, ses dépendances et le client tunnel dans Program Files avec des ACL protégées.
+- Redirige Setup et Start vers les copies protégées après le premier lancement.
+- Refuse les moteurs PowerShell et Node.js exécutés depuis des emplacements modifiables par l'utilisateur.
+- Protège également les profils et l'état du client tunnel contre les modifications depuis le profil utilisateur.
+- Résout Program Files et Windows depuis les dossiers système .NET, sans faire confiance aux variables d'environnement utilisateur.
+- Utilise un dossier temporaire protégé pour les téléchargements, extractions et processus Node/npm élevés.
+- Neutralise les variables d'environnement Node.js/npm susceptibles de charger du code ou une configuration utilisateur en mode administrateur.
+- Documente la confiance explicite acceptée pour le premier Setup et sa limite cryptographique.
+
 ## 0.1.14 — 2026-12-06
 
 - Fait exécuter Setup et Start avec la version PowerShell compatible la plus récente déjà installée ; Windows PowerShell 5.1 ne sert que d'amorçage ou de moteur de compatibilité.

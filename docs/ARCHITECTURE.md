@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.0.8  
-Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
+Version : 1.1.1  
+Dernière mise à jour : 2026-12-06 01:02:16 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -25,23 +25,23 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 
 ## Cycle de vie
 
-1. `Setup.cmd` lance un amorçage compatible Windows PowerShell 5.1 ; le script détecte le moteur le plus récent, puis relance Setup avec ce moteur et demande l'élévation UAC.
-2. Le script installe les dépendances avec `npm.cmd` (jamais `npm.ps1`), détecte les installations PowerShell 7 dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre, puis vérifie leur signature Microsoft et leur version. Il ne télécharge pas PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste utilisé. Toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0 reste acceptée, préversion comprise et même hors matrice CI.
-3. Le script télécharge `tunnel-client`, vérifie son empreinte et crée le profil local.
-4. La clé runtime est saisie sans écho, convertie en `SecureString`, puis protégée avec DPAPI CurrentUser. `config.json` ne contient pas de chemin de moteur PowerShell.
-5. `Setup.cmd` détient un verrou exclusif sur `%LOCALAPPDATA%\PowerShell-MCP-Windows\runtime.lock` pendant toute l'installation ; `Start.cmd` utilise le même verrou pendant toute la durée du tunnel.
-6. `Start.cmd` utilise le même amorçage court, puis relance Start avec le moteur PowerShell compatible le plus récent avant l'élévation UAC.
-7. Le script déchiffre la clé pour le processus `tunnel-client`, redétecte le moteur PowerShell compatible le plus récent et définit `POWERSHELL_MCP_EXECUTABLE`. Les préversions sont acceptées et comparées à leur version complète ; une stable est préférée à une préversion de même numéro. Le client lance ensuite le serveur MCP Node.js en stdio. Si le lanceur est interrompu avant la fin normale du client, le module demande l'arrêt de son arbre de processus avant de libérer le verrou local.
-8. Le serveur MCP retire `CONTROL_PLANE_API_KEY` de son environnement avant de traiter les appels.
-9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par `POWERSHELL_MCP_EXECUTABLE`. La clé runtime ne doit pas être héritée par ce processus.
+1. Setup.cmd lance Windows PowerShell 5.1 depuis son chemin système explicite. Le script détecte le moteur PowerShell compatible le plus récent dans un emplacement protégé, puis effectue un seul transfert vers ce moteur avec élévation UAC. Il n'y a pas de relancement intermédiaire pour changer de moteur.
+2. Lors du premier lancement seulement, le script issu du dépôt officiel accepté par le propriétaire installe les fichiers nécessaires dans %ProgramFiles%\PowerShell-MCP-Windows. Le runtime contient les scripts, modules, serveur Node.js, manifestes npm, dépendances, lanceurs, binaire tunnel, profils, état et dossier temporaire du client tunnel. Les ACL donnent le contrôle total à SYSTEM et Administrateurs et la lecture/exécution au groupe Utilisateurs.
+3. Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Les installations par utilisateur ou situées dans des répertoires modifiables sont rejetées. Les dépendances sont installées dans le répertoire applicatif protégé.
+4. Le client télécharge tunnel-client dans le répertoire protégé et crée le profil ainsi que son état sous Program Files, jamais dans le profil utilisateur. TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR sont forcés vers ces dossiers protégés ; les variables de configuration utilisateur sont ignorées. La vérification de version et d'empreinte indépendante sera renforcée dans l'étape dédiée de l'issue #35.
+5. La clé runtime est saisie sans écho, convertie en SecureString, puis protégée avec DPAPI CurrentUser. config.json et le secret restent dans %LOCALAPPDATA%\PowerShell-MCP-Windows ; le chemin du Node.js sélectionné est enregistré pour vérifier le profil tunnel au démarrage.
+6. Setup.cmd et Start.cmd redirigent vers leurs copies protégées après l'installation. Le démarrage ne charge aucun script, module, serveur Node, dépendance ou binaire depuis le dépôt de développement.
+7. Start.cmd lance le script protégé, qui sélectionne à nouveau le PowerShell compatible le plus récent dans un emplacement de confiance et conserve l'élévation administrateur.
+8. Le serveur MCP retire CONTROL_PLANE_API_KEY de son environnement avant de traiter les appels.
+9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par POWERSHELL_MCP_EXECUTABLE. La clé runtime ne doit pas être héritée par ce processus.
 
 ## Moteur PowerShell
 
-Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 compatible n'est détectée. Si PowerShell 7 est présent, Setup et Start s'exécutent avec la version signée Microsoft la plus récente compatible. Toute version PowerShell 7 ou ultérieure signée par Microsoft et au moins égale à 7.0.0 est acceptée, préversion comprise. Les versions hors matrice CI ne sont pas garanties.
+Windows PowerShell 5.1 n'est utilisé que si aucune installation PowerShell 7 compatible et protégée n'est détectée. Les candidats situés dans le profil utilisateur, hors de Program Files ou de Windows, ou modifiables par le compte courant ou ses groupes, sont rejetés. Le binaire retenu doit aussi posséder une signature Microsoft valide.
 
 Le moteur est redétecté à chaque démarrage et transmis au serveur Node.js par `POWERSHELL_MCP_EXECUTABLE`. Les anciennes configurations contenant `powerShellExecutable` continuent d'être lues pour le tunnel, mais ce champ historique est ignoré pour la sélection du moteur.
 
-Setup ne télécharge ni n'installe PowerShell. Les installations existantes sont examinées depuis leur chemin d'origine ; la plus récente qui respecte le minimum et la signature Microsoft est sélectionnée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
+Setup ne télécharge ni n'installe PowerShell. Les installations existantes sont examinées depuis leur chemin d'origine ; la plus récente qui respecte le minimum, la signature Microsoft et la vérification des ACL est sélectionnée. Les chemins de réanalyse (jonctions et liens symboliques) ne sont pas acceptés dans la chaîne vérifiée. La matrice CI indique les versions testées ; elle ne constitue pas une liste blanche.
 
 ## Présentation et journaux
 
@@ -55,9 +55,17 @@ Ce verrou est local au profil Windows ; il ne coordonne pas plusieurs comptes Wi
 
 ## Frontières de sécurité
 
+### Premier lancement et confiance initiale
+
+Le premier lancement de Setup.cmd exécute le programme d'installation depuis le dépôt officiel que le propriétaire a choisi de cloner et dont il accepte explicitement l'élévation UAC. Les chemins Program Files et Windows sont résolus via .NET, pas depuis des variables d'environnement modifiables par l'utilisateur. Aucun certificat de signature de code payant n'est requis. Cette confiance initiale n'est pas une authentification cryptographique indépendante : elle ne protège pas contre une compromission préalable du dépôt GitHub, du compte propriétaire ou de la copie clonée. Un hash ou une clé publique conservés dans le même dépôt ne changeraient pas cette limite.
+
+Après l'installation initiale, les lanceurs redirigent vers les scripts et modules protégés sous Program Files. Le runtime, les profils et l'état du client tunnel sont contrôlés par SYSTEM et Administrateurs ; le groupe Utilisateurs ne dispose que de lecture et d'exécution. Les chemins d'exécution sont vérifiés dans la chaîne des répertoires, le propriétaire et les permissions accordées au compte courant et à ses groupes sont examinés, les droits de suppression des sous-répertoires sont inclus, et les liens/points de réanalyse sont rejetés.
+
+Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Le chemin du Node.js utilisé est enregistré dans la configuration locale et revérifié au démarrage. Les variables NODE_ et NPM_CONFIG_ héritées sont neutralisées avant l'exécution ; npm utilise une configuration et un cache dans le runtime protégé. PATH, COMSPEC, TEMP et TMP sont redéfinis vers des emplacements système ou runtime vérifiés. Les installations Node.js propres à un profil utilisateur ne sont pas acceptées pour le processus administrateur.
+
 ### Privilèges Windows
 
-Les scripts PowerShell s'exécutent avec le jeton du processus MCP. Comme le lanceur démarre le tunnel avec élévation UAC, les commandes exécutées via `powershell_execute` disposent des privilèges administrateur.
+Les scripts PowerShell s'exécutent avec le jeton du processus MCP. Comme le lanceur démarre le tunnel avec élévation UAC, les commandes exécutées via powershell_execute disposent des privilèges administrateur.
 
 Il n'existe volontairement aucune liste blanche de commandes. Toute personne pouvant appeler l'outil doit être considérée comme ayant un accès d'administration complet à la machine.
 
@@ -65,14 +73,14 @@ Il n'existe volontairement aucune liste blanche de commandes. Toute personne pou
 
 Le contrôle d'accès dépend de l'association du tunnel à l'organisation Platform et au workspace ChatGPT cible, ainsi que des permissions attribuées aux principaux. Créer ou modifier un tunnel nécessite Tunnels Read + Manage ; l'exécution avec la clé runtime nécessite Tunnels Read + Use. L'accès aux serveurs MCP personnalisés dans ChatGPT est un contrôle distinct. Une mauvaise association ou un partage trop large du tunnel élargit directement l'accès à la machine.
 
-Le client de tunnel a besoin d'un accès HTTPS sortant vers `api.openai.com:443` ; aucun port entrant n'est requis.
+Le client de tunnel a besoin d'un accès HTTPS sortant vers api.openai.com:443 ; aucun port entrant n'est requis.
 
 Ne publiez jamais ce serveur sur un endpoint HTTP public non authentifié et ne partagez pas son accès avec des utilisateurs non fiables.
 
 ### Protection des secrets
 
 - La clé runtime est stockée hors du dépôt, protégée par DPAPI CurrentUser.
-- La clé est fournie au processus de tunnel par la variable `CONTROL_PLANE_API_KEY`, jamais dans ses arguments.
+- La clé est fournie au processus de tunnel par la variable CONTROL_PLANE_API_KEY, jamais dans ses arguments.
 - Le serveur MCP supprime cette variable de son propre environnement avant d'accepter des appels.
 - Les processus PowerShell enfants ne doivent pas recevoir cette clé.
 - Les fichiers locaux, les secrets et les journaux sensibles ne doivent jamais être ajoutés au dépôt.

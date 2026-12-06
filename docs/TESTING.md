@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.1.1  
-Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
+Version : 1.1.4  
+Dernière mise à jour : 2026-12-06 01:02:16 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -48,7 +48,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 |---|---|
 | Analyse PowerShell | Analyse syntaxique des cinq scripts ciblés et vérification de leur encodage UTF-8 avec BOM. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
-| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de `npm.cmd` et propagation de son code de sortie, rejet de `npm.ps1`, sélection dynamique du moteur PowerShell, relancement de Setup/Start avec le moteur sélectionné, formatage coloré des journaux et expurgation des secrets, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif et libération, arrêt de l'arbre tunnel-client, empreinte SHA-256, arguments du client de tunnel et propagation de ses codes d'erreur. |
+| Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de npm.cmd et propagation de son code de sortie, rejet de npm.ps1, sélection du moteur PowerShell, vérification des chemins de confiance, rejet d'un exécutable hors Program Files, application des ACL du runtime, neutralisation des variables Node/npm utilisateur, redirection des profils/états tunnel vers Program Files, vérification des racines système .NET et isolement du dossier temporaire, formatage et expurgation des journaux, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif, arrêt de l'arbre tunnel-client, empreinte SHA-256 et propagation des codes d'erreur. |
 | Syntaxe JavaScript | `npm run check` découvre récursivement tous les fichiers `.js` et `.mjs` sous `src/`, `test/`, `fixtures/` et `scripts/`, puis vérifie leur syntaxe. |
 | Tests Node.js | `npm test`, sous Node.js 22 et 24 : négociation MCP stdio, découverte et appel de l'outil, protection de la clé runtime, sorties standard/erreur, répertoire de travail, codes de sortie, Unicode, limite combinée stdout/stderr de 4 Mio, arrêt après timeout des processus enfants et petits-enfants, et échec de terminaison borné. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
@@ -70,7 +70,7 @@ La CI valide le moteur fourni par le runner au moment du run ; elle ne constitue
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
-Le paramètre `POWERSHELL_MCP_EXECUTABLE` sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Setup et Start se relancent avec le moteur compatible le plus récent ; seul l'amorçage initial reste compatible Windows PowerShell 5.1. Les anciens champs `powerShellExecutable` sont ignorés.
+Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
 Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle vérifie Node.js 22 et 24 sous Windows PowerShell 5.1 et exécute aussi les tests sous le PowerShell 7 fourni par le runner. L'architecture ARM64 n'est pas encore couverte par la CI.
 

@@ -1,30 +1,81 @@
 ﻿#requires -Version 5.1
 param([switch]$WaitAtEnd, [switch]$LoadFunctionsOnly)
 $ErrorActionPreference = "Stop"
+$programFilesRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+if ([string]::IsNullOrWhiteSpace($programFilesRoot)) {
+    throw "Le chemin système Program Files est introuvable ; l'installation protégée ne peut pas continuer."
+}
+$programFilesRoot = [IO.Path]::GetFullPath($programFilesRoot)
+$runtimeRoot = Join-Path $programFilesRoot "PowerShell-MCP-Windows"
+$runtimeScripts = Join-Path $runtimeRoot "scripts"
+$installedSetupScript = Join-Path $runtimeScripts "Setup-PowerShell-MCP.ps1"
+$isInstalledRuntime = [IO.Path]::GetFullPath($PSScriptRoot).Equals([IO.Path]::GetFullPath($runtimeScripts), [StringComparison]::OrdinalIgnoreCase)
+if (-not $LoadFunctionsOnly -and (Test-Path -LiteralPath $installedSetupScript -PathType Leaf) -and -not $isInstalledRuntime) {
+    throw "Une installation protégée existe déjà. Relancez Setup.cmd pour utiliser son programme de configuration protégé."
+}
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -Force
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
+$appRoot = Join-Path $runtimeRoot "app"
+$sourceRoot = Split-Path -Parent $PSScriptRoot
+if ($isInstalledRuntime) {
+    $sourceRoot = $appRoot
+}
 $localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
 $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
 $configPath = Join-Path $localRoot "config.json"
-$binaryDirectory = Join-Path $localRoot "bin"
+$binaryDirectory = Join-Path $runtimeRoot "bin"
 $profileName = "powershell-recovery"
 
 function Install-NodeDependency {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$NpmCommandPath)
+    param(
+        [Parameter(Mandatory)][string]$NpmCommandPath,
+        [Parameter(Mandatory)][string]$NodeDirectory,
+        [Parameter(Mandatory)][string]$RuntimeRoot,
+        [Parameter(Mandatory)][string]$NpmConfigPath,
+        [Parameter(Mandatory)][string]$NpmCachePath
+    )
 
     if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) {
         throw 'Le lanceur npm doit être npm.cmd ou npm.exe. Le script npm.ps1 ne doit pas être exécuté depuis Setup.'
     }
+    if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) {
+        throw "La configuration npm protégée est absente : $NpmConfigPath"
+    }
 
-    & $NpmCommandPath ci --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) {
-        throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE."
+    $originalEnvironment = @{}
+    foreach ($variable in Get-ChildItem Env:) {
+        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP")) {
+            $originalEnvironment[$variable.Name] = $variable.Value
+        }
+    }
+
+    try {
+        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory $NodeDirectory -RuntimeRoot $RuntimeRoot
+        $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
+        $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
+        $env:NPM_CONFIG_CACHE = $NpmCachePath
+        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
+        $env:NPM_CONFIG_STRICT_SSL = "true"
+        $env:NPM_CONFIG_AUDIT = "false"
+        $env:NPM_CONFIG_FUND = "false"
+
+        & $NpmCommandPath ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) {
+            throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE."
+        }
+    }
+    finally {
+        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP") })) {
+            Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
+        }
+        foreach ($name in $originalEnvironment.Keys) {
+            Set-Item -Path ("Env:" + $name) -Value $originalEnvironment[$name] -ErrorAction Stop
+        }
     }
 }
 
@@ -37,6 +88,13 @@ function Select-PowerShellExecutable {
 if ($LoadFunctionsOnly) {
     return
 }
+if ($isInstalledRuntime) {
+    Assert-PowerShellMcpTrustedPath -Path $runtimeRoot -AllowedRoots @($programFilesRoot) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+}
 
 $hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath -ScriptArguments @("-WaitAtEnd")
 if ($null -ne $hostExitCode) {
@@ -48,22 +106,38 @@ $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runti
 try {
     Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
-    $nodeCommand = Get-Command "node.exe" -CommandType Application -ErrorAction Stop
-    $npmCommand = Get-Command "npm.cmd" -CommandType Application -ErrorAction Stop
-    $nodeVersion = (& $nodeCommand.Source --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or [version]($nodeVersion.TrimStart("v")) -lt [version]"22.0") {
-        throw "Node.js 22 ou supérieur est requis. Version détectée : $nodeVersion"
+    if (-not $isInstalledRuntime) {
+        $appRoot = Install-PowerShellMcpRuntime -SourceRoot $sourceRoot -RuntimeRoot $runtimeRoot
+    }
+    else {
+        Assert-PowerShellMcpTrustedPath -Path $runtimeRoot -AllowedRoots @($programFilesRoot) | Out-Null
+        Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+        Assert-PowerShellMcpTrustedPath -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     }
 
-    Push-Location $repoRoot
+    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime
+    $nodePath = $nodeRuntime.NodePath
+    $npmPath = $nodeRuntime.NpmPath
+    $nodeVersion = $nodeRuntime.Version
+
+    $npmConfigPath = Join-Path $appRoot ".npmrc"
+    $npmCachePath = Join-Path $appRoot ".npm-cache"
+    $npmConfigContent = "registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine
+    [IO.File]::WriteAllText($npmConfigPath, $npmConfigContent, [Text.UTF8Encoding]::new($false))
+    Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+    Push-Location $appRoot
     try {
-        Install-NodeDependency -NpmCommandPath $npmCommand.Source
+        Install-NodeDependency -NpmCommandPath $npmPath -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot -NpmConfigPath $npmConfigPath -NpmCachePath $npmCachePath
     }
     finally {
         Pop-Location
     }
+    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -75,6 +149,7 @@ try {
     }
 
     $powerShellExecutable = Select-PowerShellExecutable
+    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/openai/tunnel-client/releases/latest" -Headers @{ "User-Agent" = "PowerShell-MCP-Windows" }
@@ -84,9 +159,13 @@ try {
         throw "L'archive officielle $assetName ou son empreinte SHA-256 est introuvable."
     }
 
-    $downloadPath = Join-Path ([IO.Path]::GetTempPath()) $assetName
-    $extractPath = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-" + [guid]::NewGuid().ToString("N"))
-    $binaryTemporaryPath = Join-Path $binaryDirectory ("tunnel-client-" + [guid]::NewGuid().ToString("N") + ".tmp")
+    $installationTemporaryRoot = Join-Path (Join-Path $runtimeRoot "temp") ("setup-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $installationTemporaryRoot -Force | Out-Null
+    Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
+    Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot -AllowedRoots @($runtimeRoot) | Out-Null
+    $downloadPath = Join-Path $installationTemporaryRoot $assetName
+    $extractPath = Join-Path $installationTemporaryRoot "extract"
+    $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
         Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.digest | Out-Null
@@ -99,12 +178,11 @@ try {
         }
         Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
         Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
+        Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $binaryDirectory "tunnel-client.exe") -AllowedRoots @($runtimeRoot) | Out-Null
     }
     finally {
-        foreach ($temporaryPath in @($downloadPath, $extractPath, $binaryTemporaryPath)) {
-            if (Test-Path -LiteralPath $temporaryPath) {
-                Remove-Item -LiteralPath $temporaryPath -Recurse -Force
-            }
+        if (Test-Path -LiteralPath $installationTemporaryRoot) {
+            Remove-Item -LiteralPath $installationTemporaryRoot -Recurse -Force
         }
     }
 
@@ -127,6 +205,7 @@ try {
         $config = [ordered]@{
             tunnelId = $tunnelId
             profile = $profileName
+            nodeExecutable = $nodePath
             updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
         }
         $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
@@ -149,8 +228,8 @@ try {
         }
         $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
 
-        $serverPath = Join-Path $repoRoot "src\server.mjs"
-        $nodePath = $nodeCommand.Source
+        $serverPath = Join-Path $appRoot "src\server.mjs"
+        Assert-PowerShellMcpTrustedExecutable -Path $serverPath -AllowedRoots @($runtimeRoot) | Out-Null
         $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
@@ -165,7 +244,9 @@ try {
         }
 
         Write-Information -MessageData "" -InformationAction Continue
-        Write-Information -MessageData "Installation terminée. Double-cliquer sur Start.cmd pour démarrer le tunnel et le MCP." -InformationAction Continue
+        Write-Information -MessageData "Installation terminée dans Program Files. Start.cmd peut être lancé depuis le dépôt ou l'installation protégée." -InformationAction Continue
+        Write-Information -MessageData "Runtime protégé : $runtimeRoot" -InformationAction Continue
+        Write-Information -MessageData "Node.js : $nodeVersion" -InformationAction Continue
         Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
         Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
         Write-Information -MessageData "Moteur PowerShell détecté : $powerShellExecutable" -InformationAction Continue
