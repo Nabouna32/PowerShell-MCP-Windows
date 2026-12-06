@@ -31,7 +31,7 @@ function createServer() {
       inputSchema: z.object({
         script: z.string().min(1).describe("Script PowerShell complet à exécuter."),
         workingDirectory: z.string().min(1).optional().describe("Chemin facultatif vers un répertoire existant ; un fichier ou un chemin absent est refusé."),
-        timeoutSeconds: z.number().int().min(1).max(100).default(90).describe("Délai maximal en secondes, entre 1 et 100.")
+        timeoutSeconds: z.number().int().min(1).max(3600).default(90).describe("Délai maximal en secondes, entre 1 et 3600.")
       }),
       annotations: {
         destructiveHint: true,
