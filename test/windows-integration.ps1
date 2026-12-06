@@ -120,6 +120,7 @@ try {
             $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
             try {
                 if ($entryName -eq "package.json") { $writer.Write('{"version":"9.9.9"}') }
+                elseif ($entryName -eq "package-lock.json") { $writer.Write('{"version":"9.9.9","packages":{"":{"version":"9.9.9"}}}') }
                 else { $writer.Write("fixture") }
             }
             finally { $writer.Dispose() }
