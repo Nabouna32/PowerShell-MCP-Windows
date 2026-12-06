@@ -88,7 +88,6 @@ if ($null -ne $hostExitCode) {
     exit $hostExitCode
 }
 
-$script:portableMode = $true
 $runtimeRoot = $sourceRoot
 $appRoot = $sourceRoot
 $localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"

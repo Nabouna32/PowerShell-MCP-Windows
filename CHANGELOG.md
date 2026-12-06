@@ -7,6 +7,7 @@
 - Préserve PATH, TEMP, TMP, PATHEXT et les variables utilisateur ; les commandes npm ne neutralisent plus l'environnement.
 - Supprime la signature Microsoft comme condition d'exécution PowerShell et retire le marqueur portable.
 - Simplifie Setup, Start et les mises à jour pour le dossier portable unique.
+- Supprime les anciens helpers ACL/Program Files, la sélection automatique de versions PowerShell et la surveillance quotidienne des releases PowerShell.
 
 
 ## 0.1.22 — 2026-12-06
