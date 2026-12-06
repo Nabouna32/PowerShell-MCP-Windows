@@ -290,7 +290,7 @@ try {
     $latestVersionText = $Matches.version
     $latestVersion = [version]$latestVersionText
     if (-not [string]::IsNullOrWhiteSpace($MinimumVersion)) {
-        if ($MinimumVersion -notmatch "^\\d+\\.\\d+\\.\\d+$" -or $latestVersion -lt [version]$MinimumVersion) {
+        if ($MinimumVersion -notmatch "^\d+\.\d+\.\d+$" -or $latestVersion -lt [version]$MinimumVersion) {
             throw "La dernière Release officielle est plus ancienne que la version minimale demandée par Setup."
         }
     }
