@@ -154,6 +154,8 @@ try {
         New-Item -ItemType Directory -Path (Split-Path -Parent $targetPath) -Force | Out-Null
         [IO.File]::WriteAllText($targetPath, $file.Content)
     }
+    New-Item -ItemType Directory -Path (Join-Path $releaseExtractedRoot "node_modules") -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $releaseExtractedRoot "node_modules/new.fixture"), "new-module")
     $fakeNpmPath = Join-Path $temporaryRoot "npm-fixture.cmd"
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + [Environment]::NewLine + "exit /b 0" + [Environment]::NewLine), [Text.Encoding]::ASCII)
     function Initialize-PowerShellMcpNodeEnvironment { param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable) }
