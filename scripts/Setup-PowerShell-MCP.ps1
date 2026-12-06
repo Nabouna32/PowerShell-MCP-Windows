@@ -145,6 +145,8 @@ try {
         Assert-PowerShellMcpTrustedPath -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     }
 
+    Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+    Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
     $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
@@ -281,8 +283,6 @@ try {
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
         Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
         Assert-PowerShellMcpTrustedPath -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
-        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }

@@ -38,6 +38,8 @@ if ($null -ne $hostExitCode) {
 
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
+    Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+    Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
     if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
         throw "La configuration locale est absente. Lancer Setup.cmd."
     }
