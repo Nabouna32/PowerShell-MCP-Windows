@@ -71,7 +71,7 @@ Le paquet applicatif et les dépendances sont préparés dans le dossier tempora
 Le helper est copié dans `temp` avant son exécution pour ne pas déplacer son propre fichier pendant la mise à jour. Après succès, Start libère le verrou et se relance depuis les nouveaux scripts.
 
 Les installations antérieures à ce mécanisme ont besoin d'une transition manuelle unique :
-- Program Files : lancer le Setup d'une Release officielle plus récente ; il conserve le tunnel ID et le secret DPAPI existants.
+- Program Files : lancer le Setup d'une Release officielle plus récente ; après confirmation, il appelle le même updater transactionnel et conserve le tunnel ID et le secret DPAPI sans les déchiffrer ni les réécrire.
 - Portable : extraire la Release dans un dossier temporaire, puis copier le contenu de son sous-dossier `PowerShell-MCP-Windows-VERSION` dans le dossier portable existant. Ne pas copier le sous-dossier versionné lui-même et ne pas supprimer `.powershell-mcp-data`.
 
 Le checksum SHA-256 de l'archive MCP est publié avec elle sur le même dépôt GitHub. Il ne protège pas contre une compromission complète de ce dépôt ou du compte propriétaire. La procédure utilisateur et les invites sont décrites dans [INSTALLATION.md](INSTALLATION.md).
