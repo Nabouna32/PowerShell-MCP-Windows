@@ -155,10 +155,9 @@ try {
     $fakeNpmPath = Join-Path $temporaryRoot "npm-fixture.cmd"
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + [Environment]::NewLine + "exit /b 0" + [Environment]::NewLine), [Text.Encoding]::ASCII)
     function Initialize-PowerShellMcpNodeEnvironment {
-        param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable)
+        param([string]$NodeDirectory, [string]$RuntimeRoot)
         $null = $NodeDirectory
         $null = $RuntimeRoot
-        $null = $Portable
     }
     function Assert-PowerShellMcpTrustedExecutable {
         param([string]$Path, [string[]]$AllowedRoots)
@@ -302,7 +301,7 @@ try {
 
     $portableFixture = Join-Path $temporaryRoot "portable-runtime"
     New-Item -ItemType Directory -Path (Join-Path $portableFixture "profiles"), (Join-Path $portableFixture "state"), (Join-Path $portableFixture "temp") -Force | Out-Null
-    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture -Portable
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $portableFixture "profiles")) "Le mode portable n'a pas placé les profils tunnel dans le dossier choisi."
     Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $portableFixture "state")) "Le mode portable n'a pas placé l'état tunnel dans le dossier choisi."
     $portableOriginalEnvironment = @{}

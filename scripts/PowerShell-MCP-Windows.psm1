@@ -327,11 +327,10 @@ function Initialize-PowerShellMcpTunnelEnvironment {
 
 function Initialize-PowerShellMcpNodeEnvironment {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot, [switch]$Portable)
+    param([Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot)
     # Keep the user's normal Windows environment unchanged.
     $null = $NodeDirectory
     $null = $RuntimeRoot
-    $null = $Portable
     return
 }
 
