@@ -195,13 +195,20 @@ function Assert-PowerShellMcpTrustedPath {
 
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $writableSids = @($identity.User.Value)
-    $writableNames = @($identity.User.Translate([Security.Principal.NTAccount]).Value)
+    $writableNames = @($identity.User.Value)
+    try {
+        $writableNames += $identity.User.Translate([Security.Principal.NTAccount]).Value
+    }
+    catch {
+        $writableNames += $identity.User.Value
+    }
     foreach ($group in $identity.Groups) {
         $writableSids += $group.Value
         try {
             $writableNames += $group.Translate([Security.Principal.NTAccount]).Value
         }
         catch {
+            $writableNames += $group.Value
         }
     }
     $wellKnownWritableIdentities = @{
