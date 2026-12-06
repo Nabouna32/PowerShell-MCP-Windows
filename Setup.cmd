@@ -1,7 +1,9 @@
 @echo off
 chcp 65001 >nul
-set "POWERSHELL_EXE=%POWERSHELL_MCP_EXECUTABLE%"
+set "POWERSHELL_EXE=%POWERSHELL_MCP_EXECUTABLE:"=%"
+if defined POWERSHELL_EXE if not exist "%POWERSHELL_EXE%" for %%P in ("%POWERSHELL_EXE%") do if not "%%~$PATH:P"=="" set "POWERSHELL_EXE=%%~$PATH:P"
 if not defined POWERSHELL_EXE for %%P in (pwsh.exe) do if not "%%~$PATH:P"=="" set "POWERSHELL_EXE=%%~$PATH:P"
+if not defined POWERSHELL_EXE for %%P in (powershell.exe) do if not "%%~$PATH:P"=="" set "POWERSHELL_EXE=%%~$PATH:P"
 if not defined POWERSHELL_EXE (
   set "POWERSHELL_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
   if defined PROCESSOR_ARCHITEW6432 set "POWERSHELL_EXE=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
