@@ -46,14 +46,29 @@ jobs:
           $moduleContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Windows.psm1"))
           $presentationContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/PowerShell-MCP-Presentation.psm1"))
           $startContent = [IO.File]::ReadAllText((Join-Path $PWD "scripts/Start-PowerShell-MCP.ps1"))
+          $testContent = [IO.File]::ReadAllText((Join-Path $PWD "test/windows-integration.ps1"))
+          $setupLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Setup.cmd"))
+          $startLauncherContent = [IO.File]::ReadAllText((Join-Path $PWD "Start.cmd"))
           if (-not $setupContent.Contains("Invoke-PowerShellMcpHostSelection")) {
             throw "Setup doit sélectionner le même moteur PowerShell récent que Start."
           }
           if (-not $setupContent.Contains('Read-Host -Prompt "Identifiant du tunnel')) {
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
           }
-          if (-not $setupContent.Contains('Get-Command "npm.cmd"')) {
-            throw "Setup doit appeler directement npm.cmd."
+          if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
+            throw "Setup doit sélectionner Node.js depuis un emplacement protégé."
+          }
+          if (-not $setupContent.Contains("Install-PowerShellMcpRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
+            throw "Setup doit installer le runtime, neutraliser l'environnement Node et sélectionner les profils tunnel protégés."
+          }
+          if (-not $startContent.Contains("Assert-PowerShellMcpTrustedExecutable") -or -not $startContent.Contains("nodeExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
+            throw "Start doit vérifier les exécutables et utiliser les environnements et profils protégés."
+          }
+          if (-not $setupLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")) {
+            throw "Les lanceurs CMD doivent appeler Windows PowerShell par son chemin système explicite."
+          }
+          if (-not $setupLauncherContent.Contains("%PROGRAM_FILES_ROOT%\PowerShell-MCP-Windows") -or -not $startLauncherContent.Contains("%PROGRAM_FILES_ROOT%\PowerShell-MCP-Windows") -or -not $setupLauncherContent.Contains("ProgramW6432") -or -not $startLauncherContent.Contains("ProgramW6432")) {
+            throw "Les lanceurs CMD doivent déléguer au runtime protégé dans le vrai répertoire Program Files."
           }
           if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
             throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
@@ -66,6 +81,18 @@ jobs:
           }
           if (-not $moduleContent.Contains('Get-Command "pwsh.exe"')) {
             throw "La détection dynamique du moteur PowerShell est absente."
+          }
+          if (-not $moduleContent.Contains("Get-PowerShellMcpProgramFilesRoot") -or -not $moduleContent.Contains("Get-PowerShellMcpWindowsRoot") -or -not $moduleContent.Contains("DeleteSubdirectoriesAndFiles") -or -not $moduleContent.Contains("GetOwner") -or -not $moduleContent.Contains("Assert-PowerShellMcpTrustedTree") -or -not $moduleContent.Contains("S-1-1-0") -or -not $moduleContent.Contains("SSL_CERT_FILE")) {
+            throw "Les racines système et les droits de modification du runtime doivent être vérifiés indépendamment de l'environnement utilisateur."
+          }
+          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Protect-PowerShellMcpRuntime") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("Assert-PowerShellMcpTrustedTree")) {
+            throw "Les tests Windows doivent couvrir les ACL et les environnements protégés."
+          }
+          if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
+            throw "L'installation npm élevée doit interdire l'exécution des scripts de dépendances."
+          }
+          if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot")) {
+            throw "Le téléchargement et l'extraction doivent utiliser un dossier temporaire protégé."
           }
           if (-not $setupContent.Contains('-AsSecureString')) {
             throw "La clé runtime doit être conservée en SecureString."
@@ -92,6 +119,13 @@ jobs:
             if ($scriptBytes.Length -lt 3 -or $scriptBytes[0] -ne 0xEF -or $scriptBytes[1] -ne 0xBB -or $scriptBytes[2] -ne 0xBF) {
               throw "Le fichier PowerShell $scriptPath doit être encodé en UTF-8 avec BOM."
             }
+          }
+      - name: Vérifier les hooks d'installation npm
+        shell: pwsh
+        run: |
+          node -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); const packages = Object.entries(lock.packages || {}).filter(([, item]) => item.hasInstallScript === true); const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); const hooks = ["preinstall", "install", "postinstall", "prepublish", "prepare"].filter(name => Object.prototype.hasOwnProperty.call(pkg.scripts || {}, name)); if (packages.length || hooks.length) { throw new Error("Un hook npm est present ; revue de securite requise."); }'
+          if ($LASTEXITCODE -ne 0) {
+            throw "La vérification des scripts d'installation npm a échoué."
           }
       - name: Analyser statiquement les scripts PowerShell
         shell: powershell

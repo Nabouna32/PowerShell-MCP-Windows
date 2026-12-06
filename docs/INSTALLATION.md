@@ -1,7 +1,7 @@
 # Installation et démarrage
 
-Version : 1.0.9  
-Dernière mise à jour : 2026-12-06 00:02:09 (Europe/Paris)
+Version : 1.1.5  
+Dernière mise à jour : 2026-12-06 01:24:25 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -10,7 +10,7 @@ Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../R
 - Windows 10 ou 11, x64 ou ARM64.
 - Windows PowerShell 5.1, inclus dans Windows 10/11, comme moteur de compatibilité si aucun PowerShell 7 compatible n'est installé.
 - PowerShell 7 est automatiquement préféré lorsqu'il est disponible. Toute version PowerShell 7 ou ultérieure signée par Microsoft et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
-- Node.js 22 ou supérieur ; `node.exe` et `npm` doivent être accessibles dans le `PATH`.
+- Node.js 22 ou supérieur installé pour tous les utilisateurs sous Program Files, avec npm.cmd dans le même dossier. Une installation Node.js limitée au profil utilisateur n'est pas acceptée pour l'exécution élevée.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
 - Une clé runtime disposant des droits Tunnels Read + Use sur ce tunnel. La création ou la modification du tunnel nécessite Tunnels Read + Manage.
@@ -27,32 +27,27 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 ## Installation initiale
 
-1. Clonez le dépôt dans un dossier local :
-
-   ```powershell
-   git clone https://github.com/Nabouna32/PowerShell-MCP-Windows.git
-   Set-Location PowerShell-MCP-Windows
-   ```
-2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel : [Paramètres des tunnels](https://platform.openai.com/settings/organization/tunnels). Associez-le aussi à l'espace de travail ChatGPT cible.
+1. Clonez le dépôt dans un dossier local.
+2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
-4. Ouvrez le dossier du dépôt et lancez `Setup.cmd`.
-5. Acceptez l'élévation UAC. L'installation s'exécute dans la fenêtre PowerShell élevée ; cette fenêtre reste ouverte à la fin et attend une touche. Le lanceur transmet ensuite son code de sortie.
-6. Le programme vérifie Node.js, puis installe les dépendances verrouillées en appelant directement `npm.cmd ci`. Il n'exécute jamais le wrapper `npm.ps1`, qui peut terminer le processus PowerShell appelant.
-7. Le lanceur d'amorçage détecte les installations PowerShell 7 accessibles dans le `PATH`, les emplacements Windows usuels et les entrées App Paths du registre. Il vérifie la signature Microsoft et la version, puis relance immédiatement Setup avec le moteur compatible le plus récent. La fenêtre de travail et l'affichage utilisent donc ce même moteur. Il ne télécharge et n'installe aucune version PowerShell. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 reste le moteur utilisé.
-8. Il télécharge la dernière version Windows officielle de `tunnel-client` depuis les releases OpenAI et vérifie l'empreinte SHA-256 fournie par les métadonnées de release.
-9. Il utilise `CONTROL_PLANE_TUNNEL_ID` si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
-10. La clé runtime est protégée avec DPAPI .NET en portée `CurrentUser`. La configuration et le secret sont enregistrés hors du dépôt, dans le profil Windows courant. Le fichier `config.json` contient uniquement le tunnel, le profil et la date de mise à jour ; il ne fige pas le moteur PowerShell.
-11. Le programme crée ou met à jour le profil local `powershell-recovery`, puis vérifie sa configuration avec `tunnel-client doctor`.
-12. À la fin, la fenêtre PowerShell qui a réellement exécuté l'installation affiche le résultat et attend une touche avant de se fermer. Le code de sortie du programme d'installation est conservé.
-
-En cas d'erreur, l'installation s'arrête avec un message explicite. Corrigez la cause indiquée avant de relancer `Setup.cmd`.
+4. Ouvrez le dossier du dépôt et lancez Setup.cmd.
+5. Le premier lancement démarre sans élévation, détecte le PowerShell compatible le plus récent dans un emplacement protégé, puis demande une seule élévation UAC avec ce moteur. En acceptant l'UAC, vous accordez votre confiance au dépôt officiel cloné pour cette première installation. Cette confiance n'est pas une signature cryptographique indépendante et ne protège pas contre une compromission préalable du dépôt ou du compte GitHub.
+6. Setup copie les scripts, modules, serveur Node.js, manifestes et dépendances, lanceurs, client tunnel, profils, état et dossier temporaire du tunnel dans %ProgramFiles%\PowerShell-MCP-Windows. Les permissions sont réglées pour que SYSTEM et Administrateurs puissent modifier le runtime, tandis que les utilisateurs ordinaires disposent uniquement de lecture/exécution.
+7. Le programme sélectionne Node.js 22 ou supérieur depuis une installation machine sous Program Files, vérifie les permissions de node.exe et de npm.cmd, puis exécute `npm.cmd ci --ignore-scripts --no-audit --no-fund` dans le dossier applicatif protégé. La CI bloque l'ajout de hooks d'installation aux dépendances ou au projet. Les installations Node.js du profil utilisateur sont rejetées.
+8. Il ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible et protégé n'est détecté, Windows PowerShell 5.1 est utilisé.
+9. Il télécharge la dernière version Windows officielle de tunnel-client depuis les releases OpenAI dans le dossier protégé. La vérification de l'empreinte indépendante est traitée dans l'étape dédiée de l'issue #35.
+10. Il utilise CONTROL_PLANE_TUNNEL_ID si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
+11. La clé runtime est protégée avec DPAPI .NET en portée CurrentUser. La configuration et le secret restent hors du dépôt, dans le profil Windows courant. La configuration mémorise le chemin du Node.js utilisé pour vérifier la commande MCP du profil.
+12. Le programme crée ou met à jour le profil local powershell-recovery, puis vérifie sa configuration avec tunnel-client doctor. À la fin, la fenêtre d'installation affiche le résultat et attend une touche avant de se fermer.
 
 ## Moteur PowerShell utilisé
 
-- Setup et Start commencent par un très court amorçage compatible Windows PowerShell 5.1, puis se relancent automatiquement avec le moteur PowerShell compatible le plus récent. L'élévation UAC est effectuée avec ce moteur sélectionné.
-- Les commandes exécutées par `powershell_execute` utilisent le même moteur détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucune version 7 compatible n'est détectée, Windows PowerShell 5.1 est utilisé.
-- La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions 7.0.0, 7.6.6 et 7.7.0 ont été testées historiquement ; la matrice actuelle ne les épingle plus individuellement.
-- Le champ `powerShellExecutable` des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage ; une mise à jour, une installation ou une désinstallation de PowerShell est donc prise en compte sans relancer Setup.
+- Le lanceur CMD utilise le chemin système explicite de Windows PowerShell 5.1 pour charger le script de confiance initiale. Celui-ci détecte le moteur compatible le plus récent dans un emplacement protégé, puis effectue un seul transfert vers ce moteur avec élévation UAC. Il n'y a pas de relancement intermédiaire pour changer de moteur.
+- Après installation, les lanceurs redirigent vers les copies protégées de Setup et Start sous Program Files. Les scripts lancés avec élévation ne sont plus chargés depuis le dépôt de développement.
+- Les commandes exécutées par powershell_execute utilisent le moteur compatible protégé le plus récent détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucun PowerShell 7 compatible n'est détecté, Windows PowerShell 5.1 est utilisé.
+- La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions hors matrice CI ne sont pas garanties.
+- Le champ powerShellExecutable des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage.
+
 ## Démarrage
 
 1. Double-cliquez sur `Start.cmd`.
@@ -66,17 +61,36 @@ Pour arrêter le tunnel et le serveur MCP, utilisez `Ctrl+C` dans cette fenêtre
 
 Les données locales sont stockées dans :
 
-```text
-%LOCALAPPDATA%\PowerShell-MCP-Windows\
-├── bin\tunnel-client.exe
-├── config.json
-├── runtime.lock
-└── secrets\control-plane-api-key.dpapi
-```
+    %LOCALAPPDATA%\PowerShell-MCP-Windows\
+    ├── config.json
+    ├── runtime.lock
+    └── secrets\control-plane-api-key.dpapi
 
-Le fichier `runtime.lock` est un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que `Setup.cmd` ou `Start.cmd` est actif.
+Le runtime applicatif est installé dans :
+
+    %ProgramFiles%\PowerShell-MCP-Windows\
+    ├── Setup.cmd
+    ├── Start.cmd
+    ├── bin\tunnel-client.exe
+    ├── profiles\
+    ├── state\
+    ├── profiles\
+    ├── state\
+    ├── temp\
+    ├── app\
+    │   ├── .npm-cache\
+    │   ├── .npmrc
+    │   ├── node_modules\
+    │   ├── package.json
+    │   ├── package-lock.json
+    │   └── src\
+    └── scripts\
+
+Le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le programme copie uniquement l'entrée `tunnel-client.exe` de l'archive ZIP, vérifie son SHA-256 puis revérifie le fichier après déplacement dans le dossier protégé. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
 
 Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
+
+Les fichiers exécutables et scripts privilégiés sont installés sous %ProgramFiles%\PowerShell-MCP-Windows. Les lanceurs du dépôt délèguent vers les copies protégées après la première installation. Le compte courant ne doit pas pouvoir modifier ce runtime sans élévation.
 
 ## Variable d'environnement facultative
 
@@ -89,7 +103,11 @@ La clé runtime est toujours demandée dans l'invite masquée. Ne la placez pas 
 Le lanceur affiche les diagnostics de `tunnel-client` sous forme structurée et colorée : heure locale, niveau, composant, message et durée lorsqu'elle est disponible. Pour demander un diagnostic détaillé :
 
 ```powershell
-& "$env:LOCALAPPDATA\PowerShell-MCP-Windows\bin\tunnel-client.exe" doctor --profile powershell-recovery --explain
+$env:TUNNEL_CLIENT_PROFILE_DIR = "$env:ProgramFiles\PowerShell-MCP-Windows\profiles"
+$env:TUNNEL_CLIENT_STATE_DIR = "$env:ProgramFiles\PowerShell-MCP-Windows\state"
+$env:TUNNEL_CLIENT_PROFILE_DIR = "$env:ProgramFiles\PowerShell-MCP-Windows\profiles"
+$env:TUNNEL_CLIENT_STATE_DIR = "$env:ProgramFiles\PowerShell-MCP-Windows\state"
+& "$env:ProgramFiles\PowerShell-MCP-Windows\bin\tunnel-client.exe" doctor --profile powershell-recovery --explain
 ```
 
 Si le tunnel n'est pas visible dans le client MCP :

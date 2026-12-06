@@ -131,6 +131,314 @@ function Read-TunnelConfiguration {
     return $configuration
 }
 
+
+
+function Get-PowerShellMcpProgramFilesRoot {
+    [CmdletBinding()]
+    param()
+    $root = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+    if ([string]::IsNullOrWhiteSpace($root)) { throw "Le chemin système Program Files est introuvable." }
+    return [IO.Path]::GetFullPath($root)
+}
+
+function Get-PowerShellMcpProgramFilesRootCollection {
+    [CmdletBinding()]
+    param()
+    $roots = @([Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles), [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86))
+    $roots = @($roots | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
+    if ($roots.Count -eq 0) { throw "Aucun répertoire système Program Files n'a été trouvé." }
+    return $roots
+}
+
+function Get-PowerShellMcpWindowsRoot {
+    [CmdletBinding()]
+    param()
+    $root = [Environment]::GetFolderPath([Environment+SpecialFolder]::Windows)
+    if ([string]::IsNullOrWhiteSpace($root)) { throw "Le répertoire Windows système est introuvable." }
+    return [IO.Path]::GetFullPath($root)
+}
+
+function Test-PowerShellMcpPathWithinRoot {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$AllowedRoots)
+
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    foreach ($root in $AllowedRoots) {
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        $fullRoot = [IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar)
+        if ($fullPath.Equals($fullRoot, [StringComparison]::OrdinalIgnoreCase) -or
+            $fullPath.StartsWith($fullRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Assert-PowerShellMcpTrustedPath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$AllowedRoots)
+
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    if (-not (Test-Path -LiteralPath $fullPath)) { throw "Le chemin protégé est absent : $fullPath" }
+
+    $matchedRoot = $null
+    foreach ($root in $AllowedRoots) {
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        $fullRoot = [IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar)
+        if ($fullPath.Equals($fullRoot, [StringComparison]::OrdinalIgnoreCase) -or
+            $fullPath.StartsWith($fullRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            $matchedRoot = $fullRoot
+            break
+        }
+    }
+    if ($null -eq $matchedRoot) { throw "Le chemin $fullPath ne se trouve dans aucun emplacement système autorisé." }
+
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $writableSids = @($identity.User.Value)
+    $writableNames = @($identity.User.Value)
+    try {
+        $writableNames += $identity.User.Translate([Security.Principal.NTAccount]).Value
+    }
+    catch {
+        $writableNames += $identity.User.Value
+    }
+    foreach ($group in $identity.Groups) {
+        $writableSids += $group.Value
+        try {
+            $writableNames += $group.Translate([Security.Principal.NTAccount]).Value
+        }
+        catch {
+            $writableNames += $group.Value
+        }
+    }
+    $wellKnownWritableIdentities = @{
+        "S-1-1-0" = "Everyone"
+        "S-1-5-11" = "NT AUTHORITY\Authenticated Users"
+        "S-1-5-4" = "NT AUTHORITY\INTERACTIVE"
+        "S-1-5-2" = "NT AUTHORITY\NETWORK"
+        "S-1-5-7" = "NT AUTHORITY\ANONYMOUS LOGON"
+    }
+    $writableSids += @($wellKnownWritableIdentities.Keys)
+    $writableNames += @($wellKnownWritableIdentities.Values)
+    $writableSids = @($writableSids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544") } | Select-Object -Unique)
+    $writableNames = @($writableNames | Where-Object { $_ -notin @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators") } | Select-Object -Unique)
+    $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor
+        [Security.AccessControl.FileSystemRights]::AppendData -bor
+        [Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+        [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+        [Security.AccessControl.FileSystemRights]::Delete -bor
+        [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+        [Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+        [Security.AccessControl.FileSystemRights]::TakeOwnership
+
+    $currentPath = $fullPath
+    while ($true) {
+        $item = Get-Item -LiteralPath $currentPath -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Le chemin protégé contient un lien ou point de réanalyse non accepté : $currentPath"
+        }
+        $acl = Get-Acl -LiteralPath $currentPath -ErrorAction Stop
+        $ownerSid = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+        if ($ownerSid -in $writableSids) {
+            throw "Le chemin protégé appartient au compte courant ou à l'un de ses groupes : $currentPath."
+        }
+        foreach ($rule in $acl.Access) {
+            $ruleIdentity = $rule.IdentityReference.Value
+            if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and
+                ($ruleIdentity -in $writableSids -or $ruleIdentity -in $writableNames) -and
+                ($rule.FileSystemRights -band $writeRights) -ne 0) {
+                throw "Le chemin protégé est modifiable par le compte courant ou l'un de ses groupes : $currentPath ($($rule.IdentityReference))."
+            }
+        }
+        if ($currentPath.Equals($matchedRoot, [StringComparison]::OrdinalIgnoreCase)) { break }
+        $parentPath = Split-Path -Parent $currentPath
+        if ([string]::IsNullOrWhiteSpace($parentPath) -or
+            -not (Test-PowerShellMcpPathWithinRoot -Path $parentPath -AllowedRoots @($matchedRoot))) {
+            throw "Impossible de vérifier toute la chaîne de répertoires protégés pour $fullPath."
+        }
+        $currentPath = $parentPath
+    }
+    return $fullPath
+}
+
+function Assert-PowerShellMcpTrustedExecutable {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$AllowedRoots)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "L'exécutable attendu est absent : $Path" }
+    return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots $AllowedRoots
+}
+
+
+function Assert-PowerShellMcpTrustedTree {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string[]]$AllowedRoots
+    )
+
+    $rootPath = Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots $AllowedRoots
+    $pendingPaths = New-Object 'System.Collections.Generic.Stack[string]'
+    $pendingPaths.Push($rootPath)
+    while ($pendingPaths.Count -gt 0) {
+        $currentPath = $pendingPaths.Pop()
+        foreach ($child in @(Get-ChildItem -LiteralPath $currentPath -Force -ErrorAction Stop)) {
+            $childPath = Assert-PowerShellMcpTrustedPath -Path $child.FullName -AllowedRoots $AllowedRoots
+            if ($child.PSIsContainer) {
+                $pendingPaths.Push($childPath)
+            }
+        }
+    }
+    return $rootPath
+}
+
+function Protect-PowerShellMcpRuntime {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    $windowsRoot = Get-PowerShellMcpWindowsRoot
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw "La protection du runtime exige un processus administrateur."
+    }
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { throw "Le dossier du runtime à protéger est absent : $Path" }
+    $icaclsPath = Join-Path $windowsRoot "System32\icacls.exe"
+    if (-not (Test-Path -LiteralPath $icaclsPath -PathType Leaf)) { throw "icacls.exe est absent ; impossible de protéger le runtime." }
+
+    & $icaclsPath $Path "/setowner" "*S-1-5-32-544" "/T" "/C" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "La définition du propriétaire Administrateurs a échoué pour le runtime (code $LASTEXITCODE)." }
+    & $icaclsPath $Path "/reset" "/T" "/C" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "La remise à zéro des permissions du runtime a échoué (code $LASTEXITCODE)." }
+    & $icaclsPath $Path "/inheritance:r" "/grant:r" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" "/T" "/C" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "L'application des permissions protégées du runtime a échoué (code $LASTEXITCODE)." }
+}
+
+
+
+function Initialize-PowerShellMcpTunnelEnvironment {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$RuntimeRoot)
+
+    $profileDirectory = Join-Path $RuntimeRoot "profiles"
+    $stateDirectory = Join-Path $RuntimeRoot "state"
+    Assert-PowerShellMcpTrustedPath -Path $profileDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $stateDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+
+    foreach ($name in @("TUNNEL_CLIENT_CONFIG", "TUNNEL_CLIENT_PROFILE", "TUNNEL_CLIENT_PROFILE_FILE")) {
+        if (Test-Path -LiteralPath ("Env:" + $name)) {
+            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction Stop
+        }
+    }
+    $env:TUNNEL_CLIENT_PROFILE_DIR = $profileDirectory
+    $env:TUNNEL_CLIENT_STATE_DIR = $stateDirectory
+}
+
+function Initialize-PowerShellMcpNodeEnvironment {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$NodeDirectory,
+        [Parameter(Mandatory)][string]$RuntimeRoot
+    )
+
+    Assert-PowerShellMcpTrustedPath -Path $NodeDirectory -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    $windowsRoot = Get-PowerShellMcpWindowsRoot
+    $system32Path = Join-Path $windowsRoot "System32"
+    $commandProcessor = Join-Path $system32Path "cmd.exe"
+    Assert-PowerShellMcpTrustedExecutable -Path $commandProcessor -AllowedRoots @($windowsRoot) | Out-Null
+    $temporaryDirectory = Join-Path $RuntimeRoot "temp"
+    Assert-PowerShellMcpTrustedPath -Path $temporaryDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+
+    $powerShellDirectory = Join-Path $system32Path "WindowsPowerShell\v1.0"
+    Assert-PowerShellMcpTrustedPath -Path $powerShellDirectory -AllowedRoots @($windowsRoot) | Out-Null
+    $env:PATH = [string]::Join(";", @($NodeDirectory, $system32Path, $powerShellDirectory, $windowsRoot))
+    $env:TEMP = $temporaryDirectory
+    $env:TMP = $temporaryDirectory
+    $env:COMSPEC = $commandProcessor
+    $env:PATHEXT = ".COM;.EXE;.BAT;.CMD"
+    $environmentVariables = @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY") })
+    foreach ($environmentVariable in $environmentVariables) {
+        Remove-Item -LiteralPath ("Env:" + $environmentVariable.Name) -ErrorAction Stop
+    }
+    $env:NODE_TLS_REJECT_UNAUTHORIZED = "1"
+}
+
+function Install-PowerShellMcpRuntime {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$SourceRoot, [Parameter(Mandatory)][string]$RuntimeRoot)
+
+    foreach ($relativePath in @("package.json", "package-lock.json", "Setup.cmd", "Start.cmd")) {
+        $sourcePath = Join-Path $SourceRoot $relativePath
+        if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Un fichier nécessaire à l'installation protégée est absent : $sourcePath" }
+    }
+    foreach ($relativePath in @("src", "scripts")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $SourceRoot $relativePath) -PathType Container)) {
+            throw "Un dossier nécessaire à l'installation protégée est absent : $(Join-Path $SourceRoot $relativePath)"
+        }
+    }
+
+    New-Item -ItemType Directory -Path $RuntimeRoot -Force | Out-Null
+    Protect-PowerShellMcpRuntime -Path $RuntimeRoot
+    $appRoot = Join-Path $RuntimeRoot "app"
+    $runtimeScripts = Join-Path $RuntimeRoot "scripts"
+    $profileDirectory = Join-Path $RuntimeRoot "profiles"
+    $stateDirectory = Join-Path $RuntimeRoot "state"
+    New-Item -ItemType Directory -Path $appRoot, $runtimeScripts, (Join-Path $RuntimeRoot "bin"), $profileDirectory, $stateDirectory, (Join-Path $RuntimeRoot "temp") -Force | Out-Null
+    foreach ($relativePath in @("package.json", "package-lock.json")) {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot $relativePath) -Destination $appRoot -Force
+    }
+    $sourceSrc = Join-Path $SourceRoot "src"
+    $destinationSrc = Join-Path $appRoot "src"
+    New-Item -ItemType Directory -Path $destinationSrc -Force | Out-Null
+    Copy-Item -Path (Join-Path $sourceSrc "*") -Destination $destinationSrc -Recurse -Force
+    foreach ($relativePath in @("Setup-PowerShell-MCP.ps1", "Start-PowerShell-MCP.ps1", "PowerShell-MCP-Windows.psm1", "PowerShell-MCP-Presentation.psm1")) {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot "scripts\$relativePath") -Destination $runtimeScripts -Force
+    }
+    foreach ($relativePath in @("Setup.cmd", "Start.cmd")) {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot $relativePath) -Destination $RuntimeRoot -Force
+    }
+    Protect-PowerShellMcpRuntime -Path $RuntimeRoot
+    Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($RuntimeRoot) | Out-Null
+    return $appRoot
+}
+
+function Resolve-PowerShellMcpNodeRuntime {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$RuntimeRoot,
+        [string[]]$CandidatePaths
+    )
+
+    $programFilesRoots = Get-PowerShellMcpProgramFilesRootCollection
+    if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
+        $detectedPaths = $CandidatePaths
+    }
+    else {
+        $nodeCommands = @(Get-Command "node.exe" -CommandType Application -All -ErrorAction Stop)
+        $detectedPaths = @($nodeCommands | ForEach-Object { $_.Source })
+    }
+    foreach ($candidatePath in $detectedPaths) {
+        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots $programFilesRoots)) {
+            Write-Information -MessageData "Node.js détecté à $candidatePath ignoré : l'installation n'est pas située sous Program Files." -InformationAction Continue
+            continue
+        }
+        $nodePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots $programFilesRoots
+        $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
+        if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { throw "npm.cmd est absent du dossier du Node.js protégé : $npmPath" }
+        Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots $programFilesRoots | Out-Null
+        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $RuntimeRoot
+        $versionOutput = (& $nodePath --version).Trim()
+        if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") {
+            throw "La version du Node.js protégé n'a pas pu être vérifiée : $nodePath"
+        }
+        $version = [version]$Matches.version
+        if ($version -lt [version]"22.0.0") { throw "Node.js 22 ou supérieur est requis dans Program Files. Version détectée : $versionOutput" }
+        return [pscustomobject]@{ NodePath = $nodePath; NpmPath = $npmPath; Version = $versionOutput }
+    }
+    throw "Aucun Node.js 22 ou supérieur dans un emplacement protégé sous Program Files n'a été détecté. Installez Node.js pour tous les utilisateurs, puis relancez Setup.cmd."
+}
+
 function Assert-MicrosoftPowerShellExecutable {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
@@ -139,7 +447,8 @@ function Assert-MicrosoftPowerShellExecutable {
         throw "Le binaire PowerShell doit exister à un chemin absolu : $Path"
     }
 
-    $signature = Get-AuthenticodeSignature -FilePath $Path
+    $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
+    $signature = Get-AuthenticodeSignature -FilePath $trustedPath
     if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
         throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
     }
@@ -188,11 +497,8 @@ function Get-PowerShellMcpCandidatePath {
     }
 
     $installationRoots = @()
-    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
-        $installationRoots += (Join-Path $env:ProgramFiles "PowerShell")
-    }
-    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
-        $installationRoots += (Join-Path ${env:ProgramFiles(x86)} "PowerShell")
+    foreach ($programFilesRoot in (Get-PowerShellMcpProgramFilesRootCollection)) {
+        $installationRoots += (Join-Path $programFilesRoot "PowerShell")
     }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
         $installationRoots += (Join-Path $env:LOCALAPPDATA "Programs\PowerShell")
@@ -248,14 +554,19 @@ function Resolve-PowerShellMcpExecutable {
         if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
             continue
         }
+        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))))) {
+            Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : l'installation n'est pas située dans Program Files ou Windows." -InformationAction Continue
+            continue
+        }
 
-        $signature = Get-AuthenticodeSignature -FilePath $candidatePath
+        $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
+        $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath
         if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
             Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
             continue
         }
 
-        $executable = Assert-MicrosoftPowerShellExecutable -Path $candidatePath
+        $executable = Assert-MicrosoftPowerShellExecutable -Path $trustedCandidatePath
         $versionOutput = (& $executable --version).Trim()
         if ($LASTEXITCODE -ne 0) {
             Write-Information -MessageData "PowerShell détecté à $candidatePath ignoré : impossible de lire sa version." -InformationAction Continue
@@ -285,11 +596,11 @@ function Resolve-PowerShellMcpExecutable {
         return [IO.Path]::GetFullPath($selectedCandidate.Source)
     }
 
-    if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+    if ([string]::IsNullOrWhiteSpace((Get-PowerShellMcpWindowsRoot))) {
         throw "Aucune installation PowerShell 7 compatible n'a été détectée et SystemRoot est absent."
     }
 
-    $windowsPowerShellExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    $windowsPowerShellExecutable = Join-Path (Get-PowerShellMcpWindowsRoot) "System32\WindowsPowerShell\v1.0\powershell.exe"
     $legacyExecutable = Assert-MicrosoftPowerShellExecutable -Path $windowsPowerShellExecutable
     $legacyVersion = (& $legacyExecutable -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
     if ($LASTEXITCODE -ne 0 -or $legacyVersion -notmatch "^5\.1\.") {
@@ -347,12 +658,12 @@ function Stop-PowerShellMcpProcessTree {
     param([Parameter(Mandatory)][int]$ProcessId)
 
     if ($PSCmdlet.ShouldProcess("l'arbre de processus $ProcessId", "Arrêter")) {
-        if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+        if ([string]::IsNullOrWhiteSpace((Get-PowerShellMcpWindowsRoot))) {
             throw "La variable Windows SystemRoot est absente ; l'arbre de processus ne peut pas être arrêté."
         }
 
         $startInfo = [Diagnostics.ProcessStartInfo]::new()
-        $startInfo.FileName = Join-Path $env:SystemRoot "System32\taskkill.exe"
+        $startInfo.FileName = Join-Path (Get-PowerShellMcpWindowsRoot) "System32\taskkill.exe"
         $startInfo.Arguments = "/PID $ProcessId /T /F"
         $startInfo.UseShellExecute = $false
         $startInfo.CreateNoWindow = $true
@@ -490,4 +801,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256

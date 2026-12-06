@@ -62,17 +62,141 @@ function Convert-SecureStringToPlainText {
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
 try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipSourceDirectory = Join-Path $temporaryRoot "zip-source"
+    $zipReleaseDirectory = Join-Path $zipSourceDirectory "release"
+    New-Item -ItemType Directory -Path $zipReleaseDirectory -Force | Out-Null
+    $zipEntryPath = Join-Path $zipReleaseDirectory "tunnel-client.exe"
+    [IO.File]::WriteAllText($zipEntryPath, "tunnel-client-fixture")
+    $zipArchivePath = Join-Path $temporaryRoot "tunnel-client.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($zipSourceDirectory, $zipArchivePath)
+    $expectedZipEntryDigest = (Get-FileHash -LiteralPath $zipEntryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $actualZipEntryDigest = Get-ZipEntrySha256 -ArchivePath $zipArchivePath -EntryName "tunnel-client.exe"
+    Assert-True ($actualZipEntryDigest -eq $expectedZipEntryDigest) "Le SHA-256 de l'entrée tunnel-client.exe dans le ZIP est incorrect."
+
+    $missingZipSource = Join-Path $temporaryRoot "zip-missing-source"
+    New-Item -ItemType Directory -Path $missingZipSource | Out-Null
+    [IO.File]::WriteAllText((Join-Path $missingZipSource "other.txt"), "other")
+    $missingZipPath = Join-Path $temporaryRoot "missing-tunnel.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($missingZipSource, $missingZipPath)
+    $missingZipEntryRejected = $false
+    try { Get-ZipEntrySha256 -ArchivePath $missingZipPath -EntryName "tunnel-client.exe" | Out-Null }
+    catch { $missingZipEntryRejected = $true }
+    Assert-True $missingZipEntryRejected "Une archive sans tunnel-client.exe a été acceptée."
+
+    $duplicateZipSource = Join-Path $temporaryRoot "zip-duplicate-source"
+    New-Item -ItemType Directory -Path (Join-Path $duplicateZipSource "first") -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $duplicateZipSource "second") -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $duplicateZipSource "first\tunnel-client.exe"), "first")
+    [IO.File]::WriteAllText((Join-Path $duplicateZipSource "second\tunnel-client.exe"), "second")
+    $duplicateZipPath = Join-Path $temporaryRoot "duplicate-tunnel.zip"
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($duplicateZipSource, $duplicateZipPath)
+    $duplicateZipEntryRejected = $false
+    try { Get-ZipEntrySha256 -ArchivePath $duplicateZipPath -EntryName "tunnel-client.exe" | Out-Null }
+    catch { $duplicateZipEntryRejected = $true }
+    Assert-True $duplicateZipEntryRejected "Une archive avec plusieurs tunnel-client.exe a été acceptée."
+
+    $untrustedExecutablePath = Join-Path $temporaryRoot "untrusted.exe"
+    [IO.File]::WriteAllText($untrustedExecutablePath, "untrusted")
+    $untrustedExecutableRejected = $false
+    try {
+        Assert-PowerShellMcpTrustedExecutable -Path $untrustedExecutablePath -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    }
+    catch {
+        $untrustedExecutableRejected = $true
+    }
+    Assert-True $untrustedExecutableRejected "Un exécutable situé hors de Program Files a été considéré comme fiable."
+
+    $protectedFixture = Join-Path $temporaryRoot "protected-runtime"
+    New-Item -ItemType Directory -Path $protectedFixture | Out-Null
+    Protect-PowerShellMcpRuntime -Path $protectedFixture
+    $protectedAcl = Get-Acl -LiteralPath $protectedFixture
+    $usersSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-32-545")
+    $usersRules = @($protectedAcl.Access | Where-Object {
+        $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq $usersSid.Value -and
+        $_.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow
+    })
+    Assert-True ($usersRules.Count -gt 0) "Le groupe Utilisateurs ne possède aucune règle explicite sur le runtime protégé."
+    foreach ($usersRule in $usersRules) {
+        Assert-True (($usersRule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::Write) -eq 0) "Le groupe Utilisateurs peut modifier le runtime protégé."
+    }
+
+
+    $protectedProgramFilesFixture = Join-Path (Get-PowerShellMcpProgramFilesRoot) ("PowerShell-MCP-Windows-CI-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $protectedProgramFilesFixture -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $protectedProgramFilesFixture "profiles"), (Join-Path $protectedProgramFilesFixture "state"), (Join-Path $protectedProgramFilesFixture "temp"), (Join-Path $protectedProgramFilesFixture "npm-cache") -Force | Out-Null
+    Protect-PowerShellMcpRuntime -Path $protectedProgramFilesFixture
+    foreach ($name in $tunnelEnvironmentNames) {
+        if (Test-Path -LiteralPath ("Env:" + $name)) { $originalTunnelEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value }
+    }
+    $env:TUNNEL_CLIENT_CONFIG = "C:\untrusted\config.yaml"
+    $env:TUNNEL_CLIENT_PROFILE = "untrusted-profile"
+    $env:TUNNEL_CLIENT_PROFILE_FILE = "C:\untrusted\profile.yaml"
+    $env:TUNNEL_CLIENT_PROFILE_DIR = "C:\untrusted\profiles"
+    $env:TUNNEL_CLIENT_STATE_DIR = "C:\untrusted\state"
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $protectedProgramFilesFixture
+    Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $protectedProgramFilesFixture "profiles")) "Le répertoire des profils tunnel n'est pas protégé."
+    Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $protectedProgramFilesFixture "state")) "Le répertoire d'état du tunnel n'est pas protégé."
+    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_CONFIG)) "Une configuration tunnel utilisateur a été conservée."
+    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE)) "Un profil tunnel utilisateur a été conservé."
+    Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE_FILE)) "Un fichier de profil tunnel utilisateur a été conservé."
+    foreach ($name in $tunnelEnvironmentNames) {
+        if ($originalTunnelEnvironment.ContainsKey($name)) {
+            Set-Item -Path ("Env:" + $name) -Value $originalTunnelEnvironment[$name]
+        }
+        else {
+            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
+        }
+    }
+
     $fakeNpmPath = Join-Path $temporaryRoot "npm.cmd"
+    $npmConfigPath = Join-Path $protectedProgramFilesFixture "npmrc"
+    $nodeOptionsLog = Join-Path $temporaryRoot "node-options.txt"
+    $npmConfigLog = Join-Path $temporaryRoot "npm-config.txt"
+    $nodeTlsLog = Join-Path $temporaryRoot "node-tls.txt"
+    $sslCertLog = Join-Path $temporaryRoot "ssl-cert.txt"
     $lineBreak = [string][char]13 + [char]10
-    [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 0" + $lineBreak), [Text.Encoding]::ASCII)
-    Install-NodeDependency -NpmCommandPath $fakeNpmPath
+    [IO.File]::WriteAllText($npmConfigPath, "registry=https://registry.npmjs.org/")
+    Protect-PowerShellMcpRuntime -Path $protectedProgramFilesFixture
+    Assert-PowerShellMcpTrustedPath -Path $npmConfigPath -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
+    Assert-PowerShellMcpTrustedPath -Path (Join-Path $protectedProgramFilesFixture "npm-cache") -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
+    Assert-PowerShellMcpTrustedTree -Path $protectedProgramFilesFixture -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    $fakeNpmContent = "@echo off" + $lineBreak +
+        "set NODE_OPTIONS>" + '"' + $nodeOptionsLog + '"' + $lineBreak +
+        "set NPM_CONFIG_USERCONFIG>" + '"' + $npmConfigLog + '"' + $lineBreak +
+        "set NODE_TLS_REJECT_UNAUTHORIZED>" + '"' + $nodeTlsLog + '"' + $lineBreak +
+        "set SSL_CERT_FILE>" + '"' + $sslCertLog + '"' + $lineBreak +
+        "exit /b 0" + $lineBreak
+    [IO.File]::WriteAllText($fakeNpmPath, $fakeNpmContent, [Text.Encoding]::ASCII)
+    $originalNodeOptions = $env:NODE_OPTIONS
+    $originalNpmUserConfig = $env:NPM_CONFIG_USERCONFIG
+    $originalSslCertFile = $env:SSL_CERT_FILE
+    $env:NODE_OPTIONS = "--require C:\untrusted.js"
+    $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
+    $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
+    Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache")
+    $nodeOptionsEnvironment = Get-Content -LiteralPath $nodeOptionsLog
+    $npmConfigEnvironment = Get-Content -LiteralPath $npmConfigLog
+    $nodeTlsEnvironment = Get-Content -LiteralPath $nodeTlsLog
+    $sslCertEnvironment = Get-Content -LiteralPath $sslCertLog
+    Assert-True (-not ($nodeOptionsEnvironment -match "--require")) "npm a hérité de NODE_OPTIONS non fiable."
+    Assert-True ($npmConfigEnvironment -eq "NPM_CONFIG_USERCONFIG=$npmConfigPath") "npm n'a pas utilisé le fichier de configuration contrôlé."
+    Assert-True ($nodeTlsEnvironment -eq "NODE_TLS_REJECT_UNAUTHORIZED=1") "La validation TLS Node.js n'a pas été imposée."
+    Assert-True (-not ($sslCertEnvironment -match "untrusted")) "npm a hérité d'une autorité TLS utilisateur non fiable."
+    Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
+    Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
+    Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."
+    if ($null -eq $originalSslCertFile) { Remove-Item Env:SSL_CERT_FILE -ErrorAction SilentlyContinue } else { $env:SSL_CERT_FILE = $originalSslCertFile }
+    if ($null -eq $originalNodeOptions) { Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue } else { $env:NODE_OPTIONS = $originalNodeOptions }
+    if ($null -eq $originalNpmUserConfig) { Remove-Item Env:NPM_CONFIG_USERCONFIG -ErrorAction SilentlyContinue } else { $env:NPM_CONFIG_USERCONFIG = $originalNpmUserConfig }
+
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 23" + $lineBreak), [Text.Encoding]::ASCII)
     $npmFailureRejected = $false
-    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath }
+    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
     catch { $npmFailureRejected = $true }
     Assert-True $npmFailureRejected "Un échec de npm.cmd a été ignoré."
     $npmPowerShellRejected = $false
-    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") }
+    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache") }
     catch { $npmPowerShellRejected = $true }
     Assert-True $npmPowerShellRejected "Setup a accepté le lanceur npm.ps1 qui peut terminer son processus PowerShell."
     $identifierKeys = @(
@@ -144,7 +268,7 @@ try {
     }
     else {
         $selectedEngine = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) -CandidatePaths @()
-        $expectedLegacyEngine = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $expectedLegacyEngine = Join-Path (Get-PowerShellMcpWindowsRoot) "System32\WindowsPowerShell\v1.0\powershell.exe"
         Assert-True ($selectedEngine -eq [IO.Path]::GetFullPath($expectedLegacyEngine)) "Windows PowerShell 5.1 n'est pas utilisé lorsqu'aucun moteur 7 n'est détecté."
     }
     $processToStop = Start-Process -FilePath $powerShellExecutable -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 30") -WindowStyle Hidden -PassThru
