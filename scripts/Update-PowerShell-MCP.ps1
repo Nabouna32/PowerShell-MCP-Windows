@@ -23,6 +23,7 @@ function Get-ReleaseAsset {
     if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $ExpectedUrl) {
         throw "La Release ne contient pas exactement l'asset officiel attendu : $Name"
     }
+    return $assets[0]
 }
 
 function Expand-VerifiedReleaseArchive {
@@ -281,8 +282,11 @@ try {
     $archiveName = "PowerShell-MCP-Windows-$latestVersionText.zip"
     $archiveUrl = "https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/download/$($release.tag_name)/$archiveName"
     $checksumUrl = "https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/download/$($release.tag_name)/SHA256SUMS.txt"
-    Get-ReleaseAsset -Release $release -Name $archiveName -ExpectedUrl $archiveUrl
-    Get-ReleaseAsset -Release $release -Name "SHA256SUMS.txt" -ExpectedUrl $checksumUrl
+    $archiveAsset = Get-ReleaseAsset -Release $release -Name $archiveName -ExpectedUrl $archiveUrl
+    $checksumAsset = Get-ReleaseAsset -Release $release -Name "SHA256SUMS.txt" -ExpectedUrl $checksumUrl
+    if ($archiveAsset.size -le 0 -or $archiveAsset.size -gt 250MB -or $checksumAsset.size -le 0 -or $checksumAsset.size -gt 1MB) {
+        throw "La taille déclarée des assets de la Release dépasse les limites autorisées."
+    }
 
     $checksumPath = Join-Path $updateWorkRoot "SHA256SUMS.txt"
     $archivePath = Join-Path $updateWorkRoot $archiveName
