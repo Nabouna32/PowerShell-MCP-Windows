@@ -141,7 +141,18 @@ try {
 
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
     Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
-    $env:POWERSHELL_MCP_EXECUTABLE = $powerShellExecutable
+    $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
+    Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateScriptPath | Out-Null
+    $updateApplied = $false
+    & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath (Join-Path (Split-Path -Parent $nodePath) "npm.cmd") -Portable:$isPortableRuntime
+    if ($LASTEXITCODE -eq 10) {
+        $updateApplied = $true
+    }
+    elseif ($LASTEXITCODE -ne 0) {
+        throw "Le contrôle des mises à jour a échoué avec le code $LASTEXITCODE."
+    }
+    if (-not $updateApplied) {
+        $env:POWERSHELL_MCP_EXECUTABLE = $powerShellExecutable
     $env:CONTROL_PLANE_TUNNEL_ID = $config.tunnelId
 
     $env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
@@ -178,7 +189,13 @@ try {
         Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "state")
         Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "state") | Out-Null
     }
+    }
 }
 finally {
     Exit-PowerShellMcpRuntimeLock -Lock $runtimeLock
+}
+
+if ($updateApplied) {
+    & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath
+    exit $LASTEXITCODE
 }
