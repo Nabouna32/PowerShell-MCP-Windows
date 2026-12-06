@@ -94,6 +94,9 @@ jobs:
           if (-not $setupContent.Contains("component-versions.json") -or $setupContent.Contains("releases/latest") -or $setupContent.Contains("asset.digest")) {
             throw "Setup doit utiliser le manifeste épinglé et ne pas sélectionner une release tunnel non vérifiée."
           }
+          if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"')) {
+            throw "Setup doit lire le manifeste depuis sa copie protégée, jamais depuis le dépôt source."
+          }
           if (-not $moduleContent.Contains('scripts\component-versions.json') -or -not $moduleContent.Contains('"component-versions.json"')) {
             throw "Le manifeste de versions doit être requis et copié dans le runtime protégé."
           }

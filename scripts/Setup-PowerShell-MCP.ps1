@@ -187,13 +187,11 @@ try {
     $powerShellExecutable = Select-PowerShellExecutable
     Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
-    $componentManifestPath = Join-Path $PSScriptRoot "component-versions.json"
+    $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
-        throw "Le manifeste de versions est absent : $componentManifestPath"
+        throw "Le manifeste de versions est absent du runtime protégé : $componentManifestPath"
     }
-    if ($isInstalledRuntime) {
-        Assert-PowerShellMcpTrustedExecutable -Path $componentManifestPath -AllowedRoots @($runtimeRoot) | Out-Null
-    }
+    Assert-PowerShellMcpTrustedExecutable -Path $componentManifestPath -AllowedRoots @($runtimeRoot) | Out-Null
     $componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
     if ($componentManifest.schemaVersion -ne 1 -or $null -eq $componentManifest.tunnelClient) {
         throw "Le schéma du manifeste de versions n'est pas pris en charge."
