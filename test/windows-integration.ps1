@@ -581,3 +581,7 @@ finally {
     Remove-Item Env:FAKE_TUNNEL_LOG, Env:FAKE_TUNNEL_EXIT_CODE, Env:FAKE_TUNNEL_EMIT_LOGS, Env:CONTROL_PLANE_API_KEY, Env:CONTROL_PLANE_TUNNEL_ID -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# GitHub Actions propagates the last native-process exit code after a PowerShell script.
+# All assertions above throw on failure, so clear stale codes after successful completion.
+$global:LASTEXITCODE = 0
