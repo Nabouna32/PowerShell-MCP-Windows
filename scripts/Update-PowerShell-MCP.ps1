@@ -1,0 +1,230 @@
+﻿#requires -Version 5.1
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$RuntimeRoot,
+    [Parameter(Mandatory)][string]$AppRoot,
+    [Parameter(Mandatory)][string]$NodePath,
+    [Parameter(Mandatory)][string]$NpmPath,
+    [switch]$Portable
+)
+$ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
+
+function Write-UpdateMessage {
+    param([Parameter(Mandatory)][string]$Message)
+    Write-Information -MessageData $Message -InformationAction Continue
+}
+
+function Get-ReleaseAsset {
+    param([Parameter(Mandatory)][object]$Release, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$ExpectedUrl)
+    $assets = @($Release.assets | Where-Object { $_.name -ceq $Name })
+    if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $ExpectedUrl) {
+        throw "La Release ne contient pas exactement l'asset officiel attendu : $Name"
+    }
+}
+
+function Expand-VerifiedReleaseArchive {
+    param([string]$ArchivePath, [string]$Destination, [string]$Version)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $prefix = "PowerShell-MCP-Windows-$Version/"
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $totalLength = [long]0
+    try {
+        if ($archive.Entries.Count -lt 10 -or $archive.Entries.Count -gt 5000) { throw "Le nombre d'entrées de l'archive Release est inattendu." }
+        foreach ($entry in $archive.Entries) {
+            if (-not $entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { throw "L'archive contient un chemin hors du dossier de version attendu." }
+            $relativePath = $entry.FullName.Substring($prefix.Length)
+            if ([string]::IsNullOrWhiteSpace($relativePath)) { continue }
+            if ($relativePath.Contains("\") -or $relativePath.Contains(":") -or $relativePath.StartsWith("/") -or $relativePath.Split("/") -contains ".." -or $relativePath.Split("/") -contains ".") { throw "L'archive contient un chemin non sûr." }
+            if (-not $seen.Add($relativePath)) { throw "L'archive contient des chemins en double." }
+            if ((($entry.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000) { throw "Les liens symboliques ne sont pas acceptés dans l'archive Release." }
+            $totalLength += $entry.Length
+            if ($entry.Length -gt 100MB -or $totalLength -gt 500MB) { throw "L'archive dépasse les limites de taille autorisées." }
+            $destinationPath = [IO.Path]::GetFullPath((Join-Path $Destination ($relativePath.Replace("/", [IO.Path]::DirectorySeparatorChar))))
+            $destinationRoot = [IO.Path]::GetFullPath($Destination).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            if (-not $destinationPath.StartsWith($destinationRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "Une entrée de l'archive sort du dossier d'extraction." }
+            if ($entry.FullName.EndsWith("/")) {
+                New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
+                continue
+            }
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destinationPath) -Force | Out-Null
+            $inputStream = $entry.Open()
+            $outputStream = [IO.File]::Open($destinationPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            try { $inputStream.CopyTo($outputStream) }
+            finally { $outputStream.Dispose(); $inputStream.Dispose() }
+        }
+    }
+    finally { $archive.Dispose() }
+
+    $requiredFiles = @(
+        "Setup.cmd", "Start.cmd", "package.json", "package-lock.json",
+        "scripts/Setup-PowerShell-MCP.ps1", "scripts/Start-PowerShell-MCP.ps1",
+        "scripts/PowerShell-MCP-Windows.psm1", "scripts/PowerShell-MCP-Presentation.psm1",
+        "scripts/Update-PowerShell-MCP.ps1", "scripts/component-versions.json", "src/server.mjs"
+    )
+    foreach ($requiredFile in $requiredFiles) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Destination $requiredFile) -PathType Leaf)) { throw "Un fichier requis est absent de l'archive Release : $requiredFile" }
+    }
+    $metadata = Get-Content -LiteralPath (Join-Path $Destination "package.json") -Raw | ConvertFrom-Json
+    if ($metadata.version -cne $Version) { throw "La version du paquet extrait ne correspond pas au tag de la Release." }
+}
+
+function Install-VerifiedRelease {
+    param([string]$ExtractedRoot, [string]$StageRoot, [string]$Version)
+    $stageApp = Join-Path $StageRoot "application"
+    if (-not $Portable) {
+        New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
+        foreach ($fileName in @("package.json", "package-lock.json")) { Copy-Item -LiteralPath (Join-Path $ExtractedRoot $fileName) -Destination $stageApp }
+        Copy-Item -LiteralPath (Join-Path $ExtractedRoot "src") -Destination $stageApp -Recurse
+    }
+    else { $stageApp = $ExtractedRoot }
+
+    $npmConfigPath = Join-Path $stageApp ".npmrc"
+    $npmCachePath = Join-Path $stageApp ".npm-cache"
+    [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
+    New-Item -ItemType Directory -Path $npmCachePath -Force | Out-Null
+    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $NodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
+    $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
+    $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
+    $env:NPM_CONFIG_CACHE = $npmCachePath
+    $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
+    $env:NPM_CONFIG_STRICT_SSL = "true"
+    $env:NPM_CONFIG_AUDIT = "false"
+    $env:NPM_CONFIG_FUND = "false"
+    Push-Location $stageApp
+    try {
+        & $NpmPath ci --ignore-scripts --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
+    }
+    finally { Pop-Location }
+
+    $backupRoot = Join-Path $StageRoot "backup"
+    New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+    $replacements = [Collections.Generic.List[object]]::new()
+    if ($Portable) {
+        foreach ($name in @("scripts", "src", "node_modules")) {
+            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
+        }
+        foreach ($name in @("package.json", "package-lock.json", ".npmrc", "Setup.cmd", "Start.cmd")) {
+            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
+        }
+    }
+    else {
+        $replacements.Add([pscustomobject]@{ Source = $stageApp; Target = $AppRoot; Name = "app" })
+        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot "scripts"); Target = (Join-Path $RuntimeRoot "scripts"); Name = "scripts" })
+        foreach ($name in @("Setup.cmd", "Start.cmd")) {
+            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
+        }
+    }
+
+    $completed = [Collections.Generic.List[object]]::new()
+    try {
+        foreach ($replacement in $replacements) {
+            $backupPath = Join-Path $backupRoot $replacement.Name
+            $hadBackup = Test-Path -LiteralPath $replacement.Target
+            if ($hadBackup) { Move-Item -LiteralPath $replacement.Target -Destination $backupPath }
+            $completed.Add([pscustomobject]@{ Target = $replacement.Target; Backup = $backupPath; HadBackup = $hadBackup })
+            Move-Item -LiteralPath $replacement.Source -Destination $replacement.Target
+        }
+        if ($Portable) {
+            $markerPath = Join-Path $RuntimeRoot "portable.json"
+            $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
+            if ($marker.mode -ne "portable") { throw "Le marqueur portable a changé pendant la mise à jour." }
+            $marker.version = $Version
+            $marker | ConvertTo-Json | Set-Content -LiteralPath $markerPath -Encoding UTF8
+        }
+        else {
+            Protect-PowerShellMcpRuntime -Path $RuntimeRoot
+            Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+        }
+    }
+    catch {
+        $updateError = $_
+        for ($index = $completed.Count - 1; $index -ge 0; $index--) {
+            $item = $completed[$index]
+            if (Test-Path -LiteralPath $item.Target) { Remove-Item -LiteralPath $item.Target -Recurse -Force }
+            if ($item.HadBackup -and (Test-Path -LiteralPath $item.Backup)) { Move-Item -LiteralPath $item.Backup -Destination $item.Target }
+        }
+        throw "La mise à jour a échoué ; le retour arrière a été demandé. Détail : $($updateError.Exception.Message)"
+    }
+}
+
+$currentPackagePath = Join-Path $AppRoot "package.json"
+if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
+$currentMetadata = Get-Content -LiteralPath $currentPackagePath -Raw | ConvertFrom-Json
+if ($currentMetadata.version -notmatch "^\d+\.\d+\.\d+$") { throw "La version actuellement installée est invalide." }
+$currentVersion = [version]$currentMetadata.version
+$temporaryRoot = Join-Path $RuntimeRoot "temp"
+if (-not (Test-Path -LiteralPath $temporaryRoot -PathType Container)) { throw "Le dossier temporaire du runtime est absent." }
+$updateWorkRoot = Join-Path $temporaryRoot ("update-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $updateWorkRoot -Force | Out-Null
+if (-not $Portable) {
+    Protect-PowerShellMcpRuntime -Path $updateWorkRoot
+    Assert-PowerShellMcpTrustedPath -Path $updateWorkRoot -AllowedRoots @($RuntimeRoot) | Out-Null
+}
+
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $releaseApiUrl = "https://api.github.com/repos/Nabouna32/PowerShell-MCP-Windows/releases/latest"
+    try {
+        $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28"; "User-Agent" = "PowerShell-MCP-Windows-Updater" } -Method Get
+    }
+    catch {
+        Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
+        $continueChoice = Read-Host -Prompt "Continuer avec la version actuelle sans vérification ? (O/N)"
+        if ($continueChoice -notin @("O", "o", "Oui", "oui")) { throw "Le démarrage a été interrompu car la vérification des mises à jour n'a pas abouti." }
+        return
+    }
+
+    if ($release.draft -or $release.prerelease -or $release.tag_name -notmatch "^v(?<version>\d+\.\d+\.\d+)$") { throw "La dernière Release officielle ne respecte pas le format de version stable attendu." }
+    $latestVersionText = $Matches.version
+    $latestVersion = [version]$latestVersionText
+    if ($latestVersion -le $currentVersion) {
+        Write-UpdateMessage "Version installée : $($currentMetadata.version). Aucune mise à jour stable disponible."
+        return
+    }
+
+    Write-UpdateMessage "Une nouvelle version est disponible : $latestVersionText (version installée : $($currentMetadata.version))."
+    $installChoice = Read-Host -Prompt "Installer cette mise à jour maintenant ? (O/N)"
+    if ($installChoice -notin @("O", "o", "Oui", "oui")) {
+        Write-UpdateMessage "Mise à jour reportée. La version actuelle sera démarrée."
+        return
+    }
+
+    $archiveName = "PowerShell-MCP-Windows-$latestVersionText.zip"
+    $archiveUrl = "https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/download/$($release.tag_name)/$archiveName"
+    $checksumUrl = "https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/download/$($release.tag_name)/SHA256SUMS.txt"
+    Get-ReleaseAsset -Release $release -Name $archiveName -ExpectedUrl $archiveUrl
+    Get-ReleaseAsset -Release $release -Name "SHA256SUMS.txt" -ExpectedUrl $checksumUrl
+
+    $checksumPath = Join-Path $updateWorkRoot "SHA256SUMS.txt"
+    $archivePath = Join-Path $updateWorkRoot $archiveName
+    Invoke-WebRequest -Uri $checksumUrl -OutFile $checksumPath -UseBasicParsing
+    $checksumLines = @(Get-Content -LiteralPath $checksumPath)
+    $checksumPattern = "^(?<digest>[A-Fa-f0-9]{64})\s+\*?" + [regex]::Escape($archiveName) + "$"
+    if ($checksumLines.Count -ne 1 -or $checksumLines[0] -notmatch $checksumPattern) { throw "Le fichier SHA256SUMS.txt ne correspond pas au nom de l'archive attendue." }
+    $expectedDigest = $Matches.digest.ToLowerInvariant()
+    Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath -UseBasicParsing
+    if ((Get-Item -LiteralPath $archivePath).Length -gt 250MB) { throw "L'archive de mise à jour dépasse la taille maximale autorisée." }
+    Assert-FileSha256 -Path $archivePath -ExpectedDigest $expectedDigest | Out-Null
+
+    $extractedRoot = Join-Path $updateWorkRoot "extracted"
+    New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
+    Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
+    Install-VerifiedRelease -ExtractedRoot (Join-Path $extractedRoot "PowerShell-MCP-Windows-$latestVersionText") -StageRoot $updateWorkRoot -Version $latestVersionText
+    Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
+    exit 10
+}
+catch {
+    Write-UpdateMessage "La mise à jour n'a pas été appliquée : $($_.Exception.Message)"
+    $continueChoice = Read-Host -Prompt "Continuer avec la version précédente ? (O/N)"
+    if ($continueChoice -in @("O", "o", "Oui", "oui")) {
+        Write-UpdateMessage "La version précédente sera utilisée."
+        exit 0
+    }
+    throw
+}
+finally {
+    if (Test-Path -LiteralPath $updateWorkRoot) { Remove-Item -LiteralPath $updateWorkRoot -Recurse -Force }
+}
