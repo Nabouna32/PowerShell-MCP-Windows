@@ -82,7 +82,7 @@ jobs:
             throw "Start doit utiliser le dossier portable et préserver l'environnement utilisateur."
           }
           if (-not $setupLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")) {
-            throw "Les lanceurs CMD doivent appeler Windows PowerShell par son chemin système explicite."
+            throw "Les lanceurs CMD doivent prendre en charge le moteur défini par l'utilisateur, pwsh depuis PATH et le repli Windows."
           }
           if (-not $setupLauncherContent.Contains("%~dp0scripts\Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("%~dp0scripts\Start-PowerShell-MCP.ps1") -or $startLauncherContent.Contains("PROGRAM_FILES_ROOT") -or $startLauncherContent.Contains("portable.json")) {
             throw "Setup et Start doivent lancer les scripts depuis le dossier extrait."
@@ -97,7 +97,7 @@ jobs:
             throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
           }
           if (-not $presentationContent.Contains("Invoke-PowerShellMcpHostSelection") -or -not $startContent.Contains("Invoke-PowerShellMcpHostSelection")) {
-            throw "Setup et Start doivent sélectionner le même moteur PowerShell récent."
+            throw "Setup et Start doivent sélectionner le même moteur PowerShell choisi par l'utilisateur."
           }
           if (-not $startContent.Contains("--log.format=json") -or -not $presentationContent.Contains("Write-PowerShellMcpLogLine")) {
             throw "Le formatage structuré des journaux est absent."

@@ -137,7 +137,6 @@ try {
         @{ Path = ".npmrc"; Content = "old-config" },
         @{ Path = "Setup.cmd"; Content = "old-setup" },
         @{ Path = "Start.cmd"; Content = "old-start" },
-        @{ Path = "portable.json"; Content = '{"mode":"portable","version":"0.1.21"}' },
         @{ Path = ".powershell-mcp-data/config.json"; Content = '{"tunnelId":"tunnel_fixture","profile":"powershell-recovery"}' },
         @{ Path = ".powershell-mcp-data/secrets/control-plane-api-key.dpapi"; Content = "dpapi-fixture" },
         @{ Path = "profiles/profile.fixture"; Content = "profile-fixture" },
