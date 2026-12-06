@@ -8,6 +8,7 @@
 - Protège également les profils et l'état du client tunnel contre les modifications depuis le profil utilisateur.
 - Résout Program Files et Windows depuis les dossiers système .NET, sans faire confiance aux variables d'environnement utilisateur.
 - Utilise un dossier temporaire protégé pour les téléchargements, extractions et processus Node/npm élevés.
+- Contrôle récursivement les arbres chargés, vérifie le SHA-256 du binaire tunnel extrait et désactive les scripts d'installation npm pendant l'installation élevée.
 - Neutralise les variables d'environnement Node.js/npm susceptibles de charger du code ou une configuration utilisateur en mode administrateur.
 - Documente la confiance explicite acceptée pour le premier Setup et sa limite cryptographique.
 
