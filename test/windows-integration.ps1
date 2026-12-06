@@ -120,6 +120,7 @@ try {
     $npmEnvironmentLog = Join-Path $temporaryRoot "npm-environment.txt"
     $lineBreak = [string][char]13 + [char]10
     [IO.File]::WriteAllText($npmConfigPath, "registry=https://registry.npmjs.org/")
+    Protect-PowerShellMcpRuntime -Path $protectedProgramFilesFixture
     Assert-PowerShellMcpTrustedPath -Path $npmConfigPath -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
     Assert-PowerShellMcpTrustedPath -Path (Join-Path $protectedProgramFilesFixture "npm-cache") -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
     Assert-PowerShellMcpTrustedTree -Path $protectedProgramFilesFixture -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
