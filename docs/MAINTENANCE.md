@@ -1,6 +1,6 @@
 # Maintenance du dépôt
 
-Version : 1.1.3  
+Version : 1.1.4  
 Dernière mise à jour : 2026-12-06
 
 Ce document décrit les automatisations réellement utilisées et les responsabilités de maintenance. Les fichiers YAML restent les sources de vérité des calendriers et permissions.
@@ -11,7 +11,7 @@ Ce document décrit les automatisations réellement utilisées et les responsabi
 |---|---|---|
 | CI Windows | [ci.yml](../.github/workflows/ci.yml) | Tests Node.js, analyse syntaxique PowerShell, PSScriptAnalyzer, intégration Windows et vérifications du paquet. |
 | CodeQL | [codeql.yml](../.github/workflows/codeql.yml) | Analyse JavaScript/TypeScript sur les PR, les changements de main et chaque semaine. |
-| Dependabot | [dependabot.yml](../.github/dependabot.yml) | Vérification quotidienne des dépendances npm et des actions GitHub. |
+| Dependabot | [dependabot.yml](../.github/dependabot.yml) | Vérification hebdomadaire des dépendances npm et des actions GitHub. |
 | Versions des composants | [component-updates.yml](../.github/workflows/component-updates.yml) | Surveillance hebdomadaire de tunnel-client et des lignes LTS Node.js ; PR sans fusion automatique. |
 
 ## PowerShell
@@ -56,7 +56,7 @@ L'archive et son fichier SHA-256 proviennent de la même Release GitHub : ce con
 
 Le workflow component-updates.yml s'exécute chaque dimanche à 04:00, heure de Paris. Il surveille les versions officielles de tunnel-client et les lignes LTS Node.js. Les PR générées ne sont jamais fusionnées automatiquement.
 
-Dependabot surveille toujours npm et GitHub Actions quotidiennement, avec au maximum une PR ouverte par écosystème. Sa fréquence sera traitée séparément dans le lot maintenance/CI.
+Dependabot surveille npm et GitHub Actions chaque dimanche à 03:00, heure de Paris, avec au maximum une PR ouverte par écosystème. Les mises à jour restent soumises à revue et à CI verte ; aucune fusion automatique n'est activée.
 
 ## Validation réelle
 
