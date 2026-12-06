@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Version : 1.1.4  
-Dernière mise à jour : 2026-12-05 16:16:01 (Europe/Paris)
+Version : 1.1.5  
+Dernière mise à jour : 2026-12-06 08:55:57 (Europe/Paris)
 
 ## Objectif
 
@@ -49,7 +49,7 @@ Cette capacité est extrêmement sensible : le tunnel doit rester associé uniqu
 ## Qualité et sécurité
 
 - Node.js ESM et API MCP officielle.
-- Tests automatisés via GitHub Actions sur Windows, avec vérification Node.js 22 et 24.
+- Tests automatisés via GitHub Actions sur Windows, avec vérification Node.js 22, 24 et 26.
 - `npm run check` doit découvrir automatiquement tous les fichiers `.js` et `.mjs` des répertoires `src/`, `test/`, `fixtures/` et `scripts/` ; ne pas maintenir une liste de fichiers en dur.
 - PSScriptAnalyzer 1.25.0, version épinglée, analyse les scripts PowerShell ; tous les diagnostics Error et Warning bloquent la CI sans exception.
 - Les quatre fichiers PowerShell ciblés doivent être en UTF-8 avec BOM.
