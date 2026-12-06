@@ -166,7 +166,6 @@ export async function executePowerShell({
       clearTimeout(timeout);
       if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
       if (terminationPromise) await terminationPromise;
-      releaseSlot();
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
       if (!settled) {
