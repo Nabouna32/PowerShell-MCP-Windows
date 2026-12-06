@@ -115,7 +115,7 @@ try {
         Assert-PowerShellMcpTrustedPath -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     }
 
-    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime
+    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version

@@ -355,7 +355,10 @@ function Install-PowerShellMcpRuntime {
 
 function Resolve-PowerShellMcpNodeRuntime {
     [CmdletBinding()]
-    param([string[]]$CandidatePaths)
+    param(
+        [Parameter(Mandatory)][string]$RuntimeRoot,
+        [string[]]$CandidatePaths
+    )
 
     $programFilesRoots = Get-PowerShellMcpProgramFilesRoots
     if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
@@ -374,6 +377,7 @@ function Resolve-PowerShellMcpNodeRuntime {
         $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
         if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { throw "npm.cmd est absent du dossier du Node.js protégé : $npmPath" }
         Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots $programFilesRoots | Out-Null
+        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $RuntimeRoot
         $versionOutput = (& $nodePath --version).Trim()
         if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") {
             throw "La version du Node.js protégé n'a pas pu être vérifiée : $nodePath"
