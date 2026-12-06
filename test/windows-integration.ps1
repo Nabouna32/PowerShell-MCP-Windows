@@ -210,6 +210,8 @@ try {
 
     $portableFixture = Join-Path $temporaryRoot "portable-runtime"
     New-Item -ItemType Directory -Path (Join-Path $portableFixture "profiles"), (Join-Path $portableFixture "state"), (Join-Path $portableFixture "temp"), (Join-Path $portableFixture "npm-cache") -Force | Out-Null
+    $tunnelEnvironmentNames = @("TUNNEL_CLIENT_CONFIG", "TUNNEL_CLIENT_PROFILE", "TUNNEL_CLIENT_PROFILE_FILE", "TUNNEL_CLIENT_PROFILE_DIR", "TUNNEL_CLIENT_STATE_DIR")
+    $originalTunnelEnvironment = @{}
     foreach ($name in $tunnelEnvironmentNames) {
         if (Test-Path -LiteralPath ("Env:" + $name)) { $originalTunnelEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value }
     }
@@ -230,11 +232,6 @@ try {
     Assert-True ($env:TUNNEL_CLIENT_PROFILE -eq "untrusted-profile") "Le profil tunnel utilisateur a été modifié."
     Assert-True ($env:TUNNEL_CLIENT_PROFILE_FILE -eq "C:\untrusted\profile.yaml") "Le fichier de profil tunnel utilisateur a été modifié."
 
-    $portableFixture = Join-Path $temporaryRoot "portable-runtime"
-    New-Item -ItemType Directory -Path (Join-Path $portableFixture "profiles"), (Join-Path $portableFixture "state"), (Join-Path $portableFixture "temp") -Force | Out-Null
-    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture
-    Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $portableFixture "profiles")) "Le mode portable n'a pas placé les profils tunnel dans le dossier choisi."
-    Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $portableFixture "state")) "Le mode portable n'a pas placé l'état tunnel dans le dossier choisi."
     $originalTemp = $env:TEMP
     $originalTmp = $env:TMP
 
