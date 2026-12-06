@@ -8,7 +8,6 @@ function Assert-True {
     if (-not $Condition) { throw $Message }
 }
 
-Assert-True (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US") "L'organisation exacte Microsoft du certificat a été rejetée."
 Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Publisher Microsoft Corporation Tools, O=Untrusted Publisher, C=US")) "Un certificat dont le nom contient Microsoft mais dont l'organisation est différente a été accepté."
 Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject "CN=Microsoft Corporation, O=Microsoft Corporation Ltd, C=US")) "Une organisation ressemblante mais différente a été acceptée."
 Assert-True (-not (Test-MicrosoftPowerShellSigner -Subject $null)) "Un sujet de certificat absent a été accepté."

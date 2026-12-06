@@ -326,7 +326,6 @@ try {
     }
 
     $powerShellExecutable = Select-PowerShellExecutable
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
 
     $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {

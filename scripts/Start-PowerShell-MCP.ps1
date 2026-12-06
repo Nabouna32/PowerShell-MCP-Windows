@@ -140,7 +140,6 @@ try {
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable:$isPortableRuntime
 
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
-    Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
     $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
     Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"

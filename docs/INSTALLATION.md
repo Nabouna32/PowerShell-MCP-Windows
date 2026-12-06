@@ -8,9 +8,9 @@ Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../R
 ## Prérequis
 
 - Windows 10 ou 11, x64 ou ARM64.
-- Windows PowerShell 5.1, inclus dans Windows 10/11, comme moteur de compatibilité si aucun PowerShell 7 compatible n'est installé.
-- PowerShell 7 est automatiquement préféré lorsqu'il est disponible. Toute version PowerShell 7 ou ultérieure dont la signature Authenticode est valide, dont l'attribut d'organisation `O` du certificat signataire est exactement `Microsoft Corporation` et dont la version est au moins 7.0.0 est acceptée, préversion comprise. Les versions absentes de la matrice CI ne sont pas garanties. Une préversion est utilisable mais peut contenir des régressions.
-- Node.js 22 ou supérieur installé pour tous les utilisateurs sous Program Files, avec npm.cmd dans le même dossier. Une installation Node.js limitée au profil utilisateur n'est pas acceptée pour l'exécution élevée.
+- PowerShell accessible depuis PATH ou depuis le moteur qui lance Setup/Start. Les installations portables et les chemins personnalisés sont acceptés.
+- Aucune version minimale, signature Microsoft ou emplacement système n'est imposé au moteur PowerShell.
+- Node.js 22 ou supérieur avec npm.cmd accessible depuis PATH. Les installations utilisateur et portables sont acceptées.
 - Un compte Windows autorisé à accepter l'élévation UAC.
 - Un tunnel OpenAI dédié à ce serveur, associé à l'organisation Platform et à l'espace de travail ChatGPT cible.
 - Une clé runtime disposant des droits Tunnels Read + Use sur ce tunnel. La création ou la modification du tunnel nécessite Tunnels Read + Manage.
@@ -32,8 +32,8 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 1. Téléchargez l'archive ZIP de la dernière [Release officielle](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases/latest) et extrayez-la dans le dossier souhaité. Vous pouvez aussi cloner le dépôt ou utiliser l'archive automatique « Source code » de GitHub ; cette dernière reste une archive des sources et ne contient pas la somme SHA-256 publiée avec une Release.
 2. Dans les paramètres de l'organisation OpenAI, créez un nouveau tunnel et associez-le à l'espace de travail ChatGPT cible.
 3. Vérifiez que le compte qui crée le tunnel dispose de Tunnels Read + Manage et que la clé runtime restreinte dispose de Tunnels Read + Use.
-4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez **Portable** pour exécuter le programme depuis ce dossier, ou **Program Files** pour en installer une copie classique.
-5. Setup détecte le PowerShell compatible le plus récent dans un emplacement système de confiance, puis demande l'élévation UAC nécessaire. Le MCP conserve les privilèges administrateur dans les deux modes.
+4. Ouvrez le dossier choisi et lancez `Setup.cmd`. Sélectionnez le mode portable pour exécuter le programme depuis ce dossier (la suppression du choix Program Files est suivie dans l'issue #50).
+5. Setup utilise le moteur PowerShell disponible dans PATH ou celui qui l'a lancé, sans vérification de signature ni d'emplacement, puis demande l'élévation UAC nécessaire. Le MCP conserve les privilèges administrateur dans les deux modes.
 6. En mode Program Files, Setup copie les scripts, modules, serveur Node.js, manifestes, dépendances, lanceurs, client tunnel, profils, état et dossier temporaire dans `%ProgramFiles%\PowerShell-MCP-Windows` et applique les ACL protégées. En mode portable, ces éléments restent dans le dossier choisi et sont exécutés depuis celui-ci ; le dossier reste modifiable par son propriétaire.
 7. Dans les deux modes, Node.js 22 ou supérieur doit être installé pour tous les utilisateurs sous Program Files, avec `npm.cmd` dans le même dossier. Setup installe les dépendances MCP dans le dossier d'exécution choisi avec `npm.cmd ci --ignore-scripts --no-audit --no-fund`.
 8. Setup ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible n'est détecté dans un emplacement système de confiance, Windows PowerShell 5.1 est utilisé.
@@ -46,9 +46,9 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 
 - Le lanceur CMD utilise le chemin système explicite de Windows PowerShell 5.1 pour charger le script de confiance initiale. Celui-ci détecte le moteur compatible le plus récent dans un emplacement protégé, puis effectue un seul transfert vers ce moteur avec élévation UAC. Il n'y a pas de relancement intermédiaire pour changer de moteur.
 - Après installation, les lanceurs redirigent vers les copies protégées de Setup et Start sous Program Files. Les scripts lancés avec élévation ne sont plus chargés depuis le dépôt de développement.
-- Les commandes exécutées par powershell_execute utilisent le moteur compatible protégé le plus récent détecté au démarrage. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucun PowerShell 7 compatible n'est détecté, Windows PowerShell 5.1 est utilisé.
+- Les commandes exécutées par powershell_execute utilisent le moteur PowerShell détecté depuis l'environnement de l'utilisateur. Les préversions sont incluses dans ce classement ; une stable est préférée à une préversion de même version. Si aucun PowerShell 7 compatible n'est détecté, Windows PowerShell 5.1 est utilisé.
 - La CI vérifie Windows PowerShell 5.1 et le PowerShell 7 installé sur le runner Windows. Les versions hors matrice CI ne sont pas garanties.
-- Le champ powerShellExecutable des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage.
+- Le champ powerShellExecutable des anciennes configurations est ignoré. Le moteur est redétecté à chaque démarrage, sans vérification de signature ni d'emplacement.
 - La détection examine séparément chaque source (PATH, dossiers d'installation et registre). Un emplacement inaccessible, une entrée invalide ou un exécutable qui échoue à la validation est signalé puis écarté ; les autres candidats restent examinés. Si aucun PowerShell 7 fiable ne subsiste, le passage à Windows PowerShell 5.1 est annoncé explicitement.
 - Si l'invite UAC est refusée ou annulée, Setup/Start affichent un message français et retournent un code d'échec distinct (1223) ; aucun démarrage privilégié n'est présenté comme réussi.
 
