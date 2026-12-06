@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import {
   compareVersions,
+  readCiNodeMajors,
+  renderComponentSummary,
   selectNodeLtsVersions,
   selectPowerShellVersions,
   updateTunnelClientManifest
@@ -162,4 +164,30 @@ test("updateTunnelClientManifest refuse un asset absent ou un hash incohérent",
     updateTunnelClientManifest(currentTunnelClient, incorrectRelease, async () => new Response(bytes, { status: 200 })),
     /ne correspond pas au digest GitHub/
   );
+});
+
+test("readCiNodeMajors compare les lignes testées et signale les LTS manquantes", () => {
+  const ciWorkflow = "node-version: 22\nnode-version: 24\n";
+  assert.deepEqual(readCiNodeMajors(ciWorkflow), [22, 24]);
+
+  const manifest = {
+    tunnelClient: { tag: "v0.0.22" },
+    node: {
+      ltsMajors: [22, 24, 26],
+      latestLtsVersions: [
+        { major: 22, version: "22.23.5" },
+        { major: 24, version: "24.23.0" },
+        { major: 26, version: "26.14.0" }
+      ]
+    },
+    powershell: {
+      lts: { version: "7.6.10", series: "7.6" },
+      stable: { version: "7.7.0", series: "7.7" },
+      candidateSeries: []
+    }
+  };
+
+  const summary = renderComponentSummary(manifest, ciWorkflow, false);
+  assert.match(summary, /issue #38/);
+  assert.match(summary, /Aucune modification de version détectée/);
 });
