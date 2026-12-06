@@ -83,6 +83,7 @@ function Expand-VerifiedReleaseArchive {
 
 function Get-ZipEntrySha256 {
     param([string]$ArchivePath)
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
     try {
