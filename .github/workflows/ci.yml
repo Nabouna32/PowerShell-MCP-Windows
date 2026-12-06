@@ -91,6 +91,12 @@ jobs:
           if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
             throw "L'installation npm élevée doit interdire l'exécution des scripts de dépendances."
           }
+          if (-not $setupContent.Contains("component-versions.json") -or $setupContent.Contains("releases/latest") -or $setupContent.Contains("asset.digest")) {
+            throw "Setup doit utiliser le manifeste épinglé et ne pas sélectionner une release tunnel non vérifiée."
+          }
+          if (-not $moduleContent.Contains('scripts\component-versions.json') -or -not $moduleContent.Contains('"component-versions.json"')) {
+            throw "Le manifeste de versions doit être requis et copié dans le runtime protégé."
+          }
           if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot")) {
             throw "Le téléchargement et l'extraction doivent utiliser un dossier temporaire protégé."
           }

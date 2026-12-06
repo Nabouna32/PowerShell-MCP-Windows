@@ -87,6 +87,7 @@ export function selectPowerShellVersions(releases, currentChannels) {
   assertCondition(currentChannels !== null && typeof currentChannels === "object", "Les canaux PowerShell suivis sont absents.");
   const ltsSeries = currentChannels.lts.series;
   const stableSeries = currentChannels.stable.series;
+  assertCondition(/^\d+\.\d+$/.test(ltsSeries) && /^\d+\.\d+$/.test(stableSeries), "Les séries PowerShell suivies sont invalides.");
   assertCondition(ltsSeries !== stableSeries, "Les séries PowerShell LTS et stable doivent être distinctes.");
 
   const stableReleases = releases.filter((release) => (
@@ -149,7 +150,7 @@ export async function updateTunnelClientManifest(currentTunnelClient, release, f
 
     if (tag === currentTunnelClient.tag) {
       const pinnedAsset = currentTunnelClient.assets[architecture];
-      assertCondition(pinnedAsset !== undefined, `Empreinte locale absente pour ${architecture}.`);
+      assertCondition(pinnedAsset !== undefined && typeof pinnedAsset.sha256 === "string" && /^[a-f0-9]{64}$/i.test(pinnedAsset.sha256), `Empreinte locale absente ou invalide pour ${architecture}.`);
       assertCondition(pinnedAsset.sha256.toLowerCase() === apiDigest, `Le digest de la release ${tag} ne correspond plus au manifeste pour ${architecture}.`);
     } else {
       const response = await fetchImpl(url);
@@ -172,7 +173,7 @@ export async function updateTunnelClientManifest(currentTunnelClient, release, f
 }
 
 export async function collectComponentVersions({ manifest, fetchImpl, today, githubToken }) {
-  assertCondition(manifest !== null && typeof manifest === "object", "Le manifeste de versions est invalide.");
+  assertCondition(manifest !== null && typeof manifest === "object" && manifest.schemaVersion === 1, "Le schéma du manifeste de versions est invalide.");
   assertCondition(typeof fetchImpl === "function", "La fonction de récupération réseau est absente.");
   assertCondition(typeof today === "string", "La date de surveillance est absente.");
 
