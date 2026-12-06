@@ -444,7 +444,7 @@ function Test-MicrosoftPowerShellSigner {
     param([AllowNull()][string]$Subject)
 
     if ([string]::IsNullOrWhiteSpace($Subject)) { return $false }
-    return [regex]::IsMatch($Subject, '(?:^|,\\s*)O=Microsoft Corporation(?:,|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    return [regex]::IsMatch($Subject, '(?:^|,\s*)O=Microsoft Corporation(?:,|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 }
 
 function Assert-MicrosoftPowerShellExecutable {
