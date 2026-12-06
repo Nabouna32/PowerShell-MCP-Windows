@@ -37,20 +37,5 @@
         "version": "26.14.0"
       }
     ]
-  },
-  "powershell": {
-    "lts": {
-      "series": "7.6",
-      "version": "7.6.10",
-      "tag": "v7.6.10",
-      "releaseUrl": "https://github.com/PowerShell/PowerShell/releases/tag/v7.6.10"
-    },
-    "stable": {
-      "series": "7.7",
-      "version": "7.7.0",
-      "tag": "v7.7.0",
-      "releaseUrl": "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0"
-    },
-    "candidateSeries": []
   }
 }

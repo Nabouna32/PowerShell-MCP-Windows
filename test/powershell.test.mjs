@@ -103,9 +103,9 @@ test("refuse un répertoire de travail absent ou qui désigne un fichier", async
   }
 });
 
-test("refuse le cinquième appel simultané puis libère une place à la fin", async () => {
+test("accepte plus de quatre commandes PowerShell simultanées", async () => {
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "powershell-mcp-concurrency-"));
-  const markerPaths = Array.from({ length: 4 }, (_, index) =>
+  const markerPaths = Array.from({ length: 5 }, (_, index) =>
     path.join(temporaryDirectory, "started-" + index + ".txt").replaceAll("'", "''")
   );
   const runningCalls = markerPaths.map((markerPath) => executePowerShell({
@@ -115,21 +115,9 @@ test("refuse le cinquième appel simultané puis libère une place à la fin", a
 
   try {
     await Promise.all(markerPaths.map((markerPath) => waitForFile(markerPath, 15000)));
-    await assert.rejects(
-      executePowerShell({ script: "[Console]::Write('must-not-run')", timeoutSeconds: 10 }),
-      /Limite de concurrence atteinte : quatre commandes PowerShell/
-    );
-
     const results = await Promise.all(runningCalls);
-    assert.equal(results.length, 4);
+    assert.equal(results.length, 5);
     assert.ok(results.every((result) => result.exitCode === 0));
-
-    const nextResult = await executePowerShell({
-      script: "[Console]::Write('slot-released')",
-      timeoutSeconds: 10
-    });
-    assert.equal(nextResult.exitCode, 0);
-    assert.match(nextResult.stdout, /slot-released/);
   } finally {
     await Promise.allSettled(runningCalls);
     await rm(temporaryDirectory, { recursive: true, force: true });
@@ -238,27 +226,26 @@ test("préserve les caractères Unicode sur une sortie découpée en plusieurs b
   assert.equal(result.stdout, expected);
 });
 
-test("arrête le processus lorsque la limite de sortie est dépassée", async () => {
+test("renvoie une sortie standard supérieure à quatre Mio sans la tronquer", async () => {
+  const expectedBytes = 5 * 1024 * 1024;
   const result = await executePowerShell({
-    script: "[Console]::Write(('x' * 5242880)); Start-Sleep -Seconds 5",
-    timeoutSeconds: 10
+    script: "[Console]::Write('x' * " + expectedBytes + ")",
+    timeoutSeconds: 30
   });
 
   assert.equal(result.timedOut, false);
-  assert.equal(result.outputTruncated, true);
-  assert.ok(Buffer.byteLength(result.stdout, "utf8") <= 4 * 1024 * 1024);
-  assert.equal(result.terminationError, undefined);
+  assert.equal(result.outputTruncated, false);
+  assert.equal(Buffer.byteLength(result.stdout, "utf8"), expectedBytes);
 });
 
-test("limite conjointement les sorties standard et d'erreur à quatre Mio", async () => {
+test("renvoie les sorties standard et d'erreur cumulées au-delà de quatre Mio", async () => {
   const result = await executePowerShell({
-    script: "[Console]::Write(('o' * 3145728)); [Console]::Error.Write(('e' * 3145728)); Start-Sleep -Seconds 5",
-    timeoutSeconds: 10
+    script: "[Console]::Write('o' * 3145728); [Console]::Error.Write('e' * 3145728)",
+    timeoutSeconds: 30
   });
 
-  assert.equal(result.outputTruncated, true);
-  assert.ok(Buffer.byteLength(result.stdout, "utf8") + Buffer.byteLength(result.stderr, "utf8") <= 4 * 1024 * 1024);
-  assert.equal(result.terminationError, undefined);
+  assert.equal(result.outputTruncated, false);
+  assert.equal(Buffer.byteLength(result.stdout, "utf8") + Buffer.byteLength(result.stderr, "utf8"), 6 * 1024 * 1024);
 });
 
 test("respecte le délai maximal demandé", async () => {
@@ -343,12 +330,12 @@ test("arrête les processus descendants imbriqués après un timeout", async () 
 });
 
 
-test("refuse un délai hors limites", async () => {
+test("accepte des délais supérieurs à 100 secondes et refuse seulement au-delà d'une heure", async () => {
   await assert.rejects(
     executePowerShell({
       script: "Get-Date",
-      timeoutSeconds: 101
+      timeoutSeconds: 3601
     }),
-    /compris entre 1 et 100/
+    /compris entre 1 et 3600/
   );
 });

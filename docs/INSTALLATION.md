@@ -34,8 +34,6 @@ Après Setup, les fichiers locaux ressemblent à ceci :
     ├── Start.cmd
     ├── package.json
     ├── package-lock.json
-    ├── .npmrc
-    ├── .npm-cache/
     ├── node_modules/
     ├── src/
     ├── scripts/
@@ -63,7 +61,7 @@ Le programme ne crée pas de service Windows et n'ouvre aucun port entrant.
 
 ## Mises à jour
 
-Au démarrage, le programme consulte les Releases stables du dépôt. Lorsqu'une version plus récente est disponible, il demande confirmation avant de la télécharger. Les fichiers applicatifs et le client tunnel sont remplacés dans le dossier extrait ; la configuration, le secret DPAPI, les profils et l'état local sont conservés. Un retour arrière est tenté si le remplacement échoue.
+Au démarrage, le programme consulte les Releases stables du dépôt. Lorsqu'une version plus récente est disponible, il demande confirmation avant de la télécharger. Si GitHub est indisponible ou si la vérification échoue, le démarrage continue avec la version installée sans demander de confirmation supplémentaire. Les fichiers applicatifs et le client tunnel sont remplacés dans le dossier extrait ; la configuration, le secret DPAPI, les profils et l'état local sont conservés. Un retour arrière est tenté si le remplacement échoue.
 
 Le SHA-256 publié avec une archive permet de détecter une corruption par rapport à la somme annoncée. Comme l'archive et la somme proviennent du même dépôt GitHub, cela ne protège pas contre une compromission du compte ou du dépôt propriétaire.
 

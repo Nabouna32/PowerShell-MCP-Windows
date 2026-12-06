@@ -1,12 +1,20 @@
 # Journal des modifications
 
-## En préparation — distribution portable et environnement libre
+## En préparation — simplification du runtime et des contraintes
+
+- Conserve Setup.cmd pour configurer le tunnel, enregistrer la clé DPAPI et préparer les dépendances ; Start.cmd reste le lanceur du serveur.
+- Supprime les contraintes Program Files, ACL récursives, propriétaire forcé, signature Microsoft et chemins système imposés.
+- Laisse l'environnement npm de l'utilisateur intact et retire le .npmrc/cache imposés par Setup et l'updater.
+- Supprime la limite de quatre exécutions simultanées et la troncature de sortie à 4 Mio ; le timeout configurable passe de 100 secondes à une heure maximum.
+- Les vérifications de mise à jour qui échouent ne bloquent plus le démarrage et ne demandent plus de confirmation inutile ; une nouvelle version disponible reste soumise à confirmation.
+- Corrige la lecture des touches dans la saisie masquée de la clé runtime et retire les assertions CI fragiles basées sur le texte exact des scripts.
 
 - Supprime le choix Program Files : le programme reste dans le dossier extrait.
 - Accepte les moteurs PowerShell et Node.js accessibles depuis PATH ou configurés explicitement, y compris les installations portables.
 - Préserve PATH, TEMP, TMP, PATHEXT et les variables utilisateur ; les commandes npm ne neutralisent plus l'environnement.
 - Supprime la signature Microsoft comme condition d'exécution PowerShell et retire le marqueur portable.
 - Simplifie Setup, Start et les mises à jour pour le dossier portable unique.
+- Supprime les anciens helpers ACL/Program Files, la sélection automatique de versions PowerShell et la surveillance quotidienne des releases PowerShell.
 
 
 ## 0.1.22 — 2026-12-06

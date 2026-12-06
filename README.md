@@ -23,9 +23,8 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
 - Verrou exclusif local pour empêcher deux installations ou démarrages simultanés sous le même profil Windows.
 - Journaux colorés avec heure locale, niveau, composant et durée des appels MCP ; les diagnostics restent séparés du flux stdio.
-- Délai d'exécution configurable et sortie limitée à 4 Mio par appel.
-- Quatre commandes PowerShell simultanées au maximum ; les appels supplémentaires sont refusés explicitement.
-- Arrêt de l'arbre de processus demandé en cas de timeout ou de dépassement de sortie, avec erreur explicite si Windows ne confirme pas l'arrêt.
+- Délai d'exécution configurable jusqu'à une heure par appel ; les sorties ne sont pas tronquées par une limite artificielle.
+- Arrêt de l'arbre de processus demandé en cas de timeout, avec erreur explicite si Windows ne confirme pas l'arrêt.
 
 ## Prérequis
 
@@ -54,9 +53,9 @@ Pour les détails, les emplacements locaux, les contrôles et le dépannage, con
 |---|---|---|
 | `script` | chaîne obligatoire | Script PowerShell à exécuter. |
 | `workingDirectory` | chaîne facultative | Chemin facultatif ; s'il est fourni, il doit désigner un répertoire existant. Le répertoire courant du serveur est utilisé s'il est omis. |
-| `timeoutSeconds` | entier facultatif | Délai de 1 à 100 secondes ; 90 par défaut. |
+| `timeoutSeconds` | entier facultatif | Délai de 1 à 3600 secondes ; 300 par défaut (5 minutes). |
 
-La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul, un timeout ou une sortie tronquée est signalé comme une erreur d'exécution.
+La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul ou un timeout est signalé comme une erreur d'exécution.
 
 Aucune liste blanche de commandes n'est appliquée : cette capacité est volontaire et implique que chaque personne autorisée à appeler le tunnel doit être considérée comme autorisée à administrer la machine.
 

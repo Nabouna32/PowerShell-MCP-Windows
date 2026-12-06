@@ -10,13 +10,59 @@
     return 1
 }
 
+function Read-MaskedInput {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [switch]$AsSecureString,
+        [scriptblock]$ReadKey,
+        [scriptblock]$WriteText
+    )
+
+    if ($null -ne $WriteText) { & $WriteText $Prompt }
+    else { [Console]::Write($Prompt) }
+    $builder = [Text.StringBuilder]::new()
+
+    while ($true) {
+        if ($null -ne $ReadKey) { $keyInfo = & $ReadKey }
+        else { $keyInfo = [Console]::ReadKey($true) }
+
+        if ($keyInfo.Key -eq [ConsoleKey]::Enter) { break }
+        if ($keyInfo.Key -eq [ConsoleKey]::Backspace) {
+            if ($builder.Length -gt 0) {
+                [void]$builder.Remove($builder.Length - 1, 1)
+                if ($null -ne $WriteText) { & $WriteText "`b `b" }
+                else { [Console]::Write("`b `b") }
+            }
+            continue
+        }
+
+        $character = [char]$keyInfo.KeyChar
+        if ([char]::IsControl($character)) { continue }
+        [void]$builder.Append($character)
+        if ($null -ne $WriteText) { & $WriteText "*" }
+        else { [Console]::Write("*") }
+    }
+
+    if ($null -ne $WriteText) { & $WriteText ([Environment]::NewLine) }
+    else { [Console]::WriteLine() }
+
+    if ($AsSecureString) {
+        $secureValue = [Security.SecureString]::new()
+        foreach ($character in $builder.ToString().ToCharArray()) { $secureValue.AppendChar($character) }
+        $secureValue.MakeReadOnly()
+        return $secureValue
+    }
+    return $builder.ToString()
+}
+
 function Invoke-PowerShellMcpHostSelection {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ScriptPath,
         [string[]]$ScriptArguments = @()
     )
-    $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{}) 6>$null
+    $selectedExecutable = Resolve-PowerShellMcpExecutable 6>$null
     $currentExecutable = [IO.Path]::GetFullPath((Get-Process -Id $PID).Path)
     $selectedExecutable = [IO.Path]::GetFullPath($selectedExecutable)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -195,4 +241,4 @@ function Invoke-TunnelClientWithPresentation {
     }
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation
+Export-ModuleMember -Function Read-MaskedInput, Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation

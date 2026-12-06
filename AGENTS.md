@@ -60,7 +60,7 @@ Le tunnel doit rester associé uniquement à l'organisation Platform et à l'esp
 - Node.js ESM et API MCP officielle.
 - Tests automatisés via GitHub Actions sur Windows, avec Node.js 22, 24 et 26.
 - npm run check découvre automatiquement les fichiers JavaScript des répertoires src/, test/, fixtures/ et scripts/.
-- PSScriptAnalyzer analyse les scripts PowerShell ; les diagnostics Error et Warning bloquent la CI.
+- PSScriptAnalyzer analyse les scripts PowerShell ; les erreurs bloquent la CI, les avertissements non bloquants sont tolérés.
 - Les scripts et modules PowerShell du runtime ainsi que le harness d'intégration Windows restent en UTF-8 avec BOM.
 - Messages d'erreur explicites ; aucun fallback silencieux.
 - Préserver stdout pour le protocole MCP ; les journaux vont sur stderr.

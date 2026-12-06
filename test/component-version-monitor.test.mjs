@@ -6,7 +6,6 @@ import {
   readCiNodeMajors,
   renderComponentSummary,
   selectNodeLtsVersions,
-  selectPowerShellVersions,
   updateTunnelClientManifest
 } from "../scripts/component-version-monitor.mjs";
 
@@ -73,25 +72,6 @@ test("selectNodeLtsVersions retient uniquement les lignes LTS actives et leur de
       { major: 26, version: "26.14.0" }
     ]
   });
-});
-
-test("selectPowerShellVersions suit les séries LTS et stable et signale une nouvelle série", () => {
-  const releases = [
-    { tag_name: "v7.6.9", draft: false, prerelease: false },
-    { tag_name: "v7.6.10", draft: false, prerelease: false },
-    { tag_name: "v7.7.0", draft: false, prerelease: false },
-    { tag_name: "v7.7.1", draft: false, prerelease: false },
-    { tag_name: "v7.8.0", draft: false, prerelease: false },
-    { tag_name: "v7.9.0-preview.1", draft: false, prerelease: true }
-  ];
-  const result = selectPowerShellVersions(releases, {
-    lts: { series: "7.6", version: "7.6.9" },
-    stable: { series: "7.7", version: "7.7.0" }
-  });
-
-  assert.equal(result.lts.version, "7.6.10");
-  assert.equal(result.stable.version, "7.7.1");
-  assert.deepEqual(result.candidateSeries, ["7.8"]);
 });
 
 test("updateTunnelClientManifest conserve les hashes épinglés si la release est inchangée", async () => {
@@ -191,11 +171,6 @@ test("readCiNodeMajors compare les lignes testées et signale les LTS manquantes
         { major: 26, version: "26.14.0" }
       ]
     },
-    powershell: {
-      lts: { version: "7.6.10", series: "7.6" },
-      stable: { version: "7.7.0", series: "7.7" },
-      candidateSeries: []
-    }
   };
 
   const summary = renderComponentSummary(manifest, ciWorkflow, false);

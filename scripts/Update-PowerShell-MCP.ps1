@@ -5,13 +5,12 @@ param(
     [Parameter(Mandatory)][string]$AppRoot,
     [Parameter(Mandatory)][string]$ModulePath,
     [string]$MinimumVersion,
-    [switch]$Portable,
     [switch]$Confirmed,
     [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = "Stop"
 Import-Module -Name $ModulePath -Force
-$nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $RuntimeRoot -Portable:$Portable
+$nodeRuntime = Resolve-PowerShellMcpNodeRuntime
 $script:NpmPath = $nodeRuntime.NpmPath
 
 function Write-UpdateMessage {
@@ -99,7 +98,7 @@ function Get-ZipEntrySha256 {
 }
 
 function Get-TunnelClientUpdateBinary {
-    param([string]$ExtractedRoot, [string]$StageRoot)
+    param([string]$ExtractedRoot, [string]$StageRoot, [string]$RuntimeRoot)
     $manifestPath = Join-Path $ExtractedRoot "scripts/component-versions.json"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($manifest.schemaVersion -ne 1 -or $null -eq $manifest.tunnelClient) { throw "Le manifeste tunnel de la Release est invalide." }
@@ -140,60 +139,28 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot, [switch]$Portable)
-    $stageApp = Join-Path $StageRoot "application"
-    if (-not $Portable) {
-        New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
-        foreach ($fileName in @("package.json", "package-lock.json")) { Copy-Item -LiteralPath (Join-Path $ExtractedRoot $fileName) -Destination $stageApp }
-        Copy-Item -LiteralPath (Join-Path $ExtractedRoot "src") -Destination $stageApp -Recurse
-    }
-    else { $stageApp = $ExtractedRoot }
+    param([string]$ExtractedRoot, [string]$StageRoot, [string]$RuntimeRoot)
+    $stageApp = $ExtractedRoot
 
-    $npmConfigPath = Join-Path $stageApp ".npmrc"
-    $npmCachePath = Join-Path $stageApp ".npm-cache"
-    [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
-    New-Item -ItemType Directory -Path $npmCachePath -Force | Out-Null
-    $npmEnvironmentNames = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
-    $originalNpmEnvironment = @{}
-    foreach ($name in $npmEnvironmentNames) { if (Test-Path -LiteralPath ("Env:" + $name)) { $originalNpmEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value } }
+    Push-Location $stageApp
     try {
-        $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
-        $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
-        $env:NPM_CONFIG_CACHE = $npmCachePath
-        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-        Push-Location $stageApp
-        try {
-            & $script:NpmPath ci --no-audit --no-fund
-            if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
-        }
-        finally { Pop-Location }
-    }
-    finally {
-        foreach ($name in $npmEnvironmentNames) {
-            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
-            if ($originalNpmEnvironment.ContainsKey($name)) { Set-Item -Path ("Env:" + $name) -Value $originalNpmEnvironment[$name] }
+        & $script:NpmPath ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) {
+            throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE."
         }
     }
+    finally { Pop-Location }
 
     $tunnelBinaryStagePath = Get-TunnelClientUpdateBinary -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
     $backupRoot = Join-Path $StageRoot "backup"
     New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
     $replacements = [Collections.Generic.List[object]]::new()
     $replacements.Add([pscustomobject]@{ Source = $tunnelBinaryStagePath; Target = (Join-Path $RuntimeRoot "bin/tunnel-client.exe"); Name = "tunnel-client.exe" })
-    if ($Portable) {
-        foreach ($name in @("scripts", "src", "node_modules")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
-        foreach ($name in @("package.json", "package-lock.json", ".npmrc", "Setup.cmd", "Start.cmd")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
+    foreach ($name in @("scripts", "src", "node_modules")) {
+        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
-    else {
-        $replacements.Add([pscustomobject]@{ Source = $stageApp; Target = $AppRoot; Name = "app" })
-        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot "scripts"); Target = (Join-Path $RuntimeRoot "scripts"); Name = "scripts" })
-        foreach ($name in @("Setup.cmd", "Start.cmd")) {
-            $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
-        }
+    foreach ($name in @("package.json", "package-lock.json", "Setup.cmd", "Start.cmd")) {
+        $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
 
     $completed = [Collections.Generic.List[object]]::new()
@@ -239,10 +206,6 @@ $temporaryRoot = Join-Path $RuntimeRoot "temp"
 if (-not (Test-Path -LiteralPath $temporaryRoot -PathType Container)) { throw "Le dossier temporaire du runtime est absent." }
 $updateWorkRoot = Join-Path $temporaryRoot ("update-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $updateWorkRoot -Force | Out-Null
-if (-not $Portable) {
-    Protect-PowerShellMcpRuntime -Path $updateWorkRoot
-    Assert-PowerShellMcpTrustedPath -Path $updateWorkRoot -AllowedRoots @($RuntimeRoot) | Out-Null
-}
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -252,8 +215,7 @@ try {
     }
     catch {
         Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
-        $continueChoice = Read-Host -Prompt "Continuer avec la version actuelle sans vérification ? (O/N)"
-        if ($continueChoice -notin @("O", "o", "Oui", "oui")) { exit 1 }
+        Write-UpdateMessage "Le démarrage continue avec la version actuelle."
         return
     }
 
@@ -305,19 +267,15 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Portable:$Portable
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -RuntimeRoot $RuntimeRoot
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }
 catch {
     if ($_.Exception.Message.StartsWith("ÉCHEC RETOUR ARRIÈRE :")) { throw }
     Write-UpdateMessage "La mise à jour n'a pas été appliquée : $($_.Exception.Message)"
-    $continueChoice = Read-Host -Prompt "Continuer avec la version précédente ? (O/N)"
-    if ($continueChoice -in @("O", "o", "Oui", "oui")) {
-        Write-UpdateMessage "La version précédente sera utilisée."
-        exit 0
-    }
-    throw
+    Write-UpdateMessage "Le démarrage continue avec la version précédente."
+    return
 }
 finally {
     if (Test-Path -LiteralPath $updateWorkRoot) {
