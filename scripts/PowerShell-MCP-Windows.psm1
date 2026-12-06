@@ -317,12 +317,21 @@ function Protect-PowerShellMcpRuntime {
 
 function Initialize-PowerShellMcpTunnelEnvironment {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$RuntimeRoot)
+    param(
+        [Parameter(Mandatory)][string]$RuntimeRoot,
+        [switch]$Portable
+    )
 
     $profileDirectory = Join-Path $RuntimeRoot "profiles"
     $stateDirectory = Join-Path $RuntimeRoot "state"
-    Assert-PowerShellMcpTrustedPath -Path $profileDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
-    Assert-PowerShellMcpTrustedPath -Path $stateDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+    foreach ($directory in @($profileDirectory, $stateDirectory)) {
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
+            throw "Un dossier de données du tunnel est absent : $directory"
+        }
+        if (-not $Portable) {
+            Assert-PowerShellMcpTrustedPath -Path $directory -AllowedRoots @($RuntimeRoot) | Out-Null
+        }
+    }
 
     foreach ($name in @("TUNNEL_CLIENT_CONFIG", "TUNNEL_CLIENT_PROFILE", "TUNNEL_CLIENT_PROFILE_FILE")) {
         if (Test-Path -LiteralPath ("Env:" + $name)) {
@@ -337,17 +346,25 @@ function Initialize-PowerShellMcpNodeEnvironment {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$NodeDirectory,
-        [Parameter(Mandatory)][string]$RuntimeRoot
+        [Parameter(Mandatory)][string]$RuntimeRoot,
+        [switch]$Portable
     )
 
     Assert-PowerShellMcpTrustedPath -Path $NodeDirectory -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-    Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    if (-not $Portable) {
+        Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
+    }
     $windowsRoot = Get-PowerShellMcpWindowsRoot
     $system32Path = Join-Path $windowsRoot "System32"
     $commandProcessor = Join-Path $system32Path "cmd.exe"
     Assert-PowerShellMcpTrustedExecutable -Path $commandProcessor -AllowedRoots @($windowsRoot) | Out-Null
     $temporaryDirectory = Join-Path $RuntimeRoot "temp"
-    Assert-PowerShellMcpTrustedPath -Path $temporaryDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+    if (-not (Test-Path -LiteralPath $temporaryDirectory -PathType Container)) {
+        throw "Le dossier temporaire du runtime est absent : $temporaryDirectory"
+    }
+    if (-not $Portable) {
+        Assert-PowerShellMcpTrustedPath -Path $temporaryDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
+    }
 
     $powerShellDirectory = Join-Path $system32Path "WindowsPowerShell\v1.0"
     Assert-PowerShellMcpTrustedPath -Path $powerShellDirectory -AllowedRoots @($windowsRoot) | Out-Null
@@ -407,7 +424,8 @@ function Resolve-PowerShellMcpNodeRuntime {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$RuntimeRoot,
-        [string[]]$CandidatePaths
+        [string[]]$CandidatePaths,
+        [switch]$Portable
     )
 
     $programFilesRoots = Get-PowerShellMcpProgramFilesRootCollection
@@ -427,7 +445,7 @@ function Resolve-PowerShellMcpNodeRuntime {
         $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
         if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { throw "npm.cmd est absent du dossier du Node.js protégé : $npmPath" }
         Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots $programFilesRoots | Out-Null
-        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $RuntimeRoot
+        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
         $versionOutput = (& $nodePath --version).Trim()
         if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") {
             throw "La version du Node.js protégé n'a pas pu être vérifiée : $nodePath"
