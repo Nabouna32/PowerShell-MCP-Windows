@@ -226,7 +226,8 @@ function Install-VerifiedRelease {
             catch { $rollbackErrors.Add($_.Exception.Message) }
         }
         if ($rollbackErrors.Count -gt 0) {
-            throw "ÉCHEC RETOUR ARRIÈRE : $($rollbackErrors -join ' ; '). Ne relancez pas le MCP avant vérification du runtime."
+            $script:preserveUpdateWorkRoot = $true
+            throw "ÉCHEC RETOUR ARRIÈRE : $($rollbackErrors -join ' ; '). Sauvegarde conservée dans $StageRoot. Ne relancez pas le MCP avant vérification du runtime."
         }
         throw "La mise à jour a échoué ; le retour arrière a été vérifié. Détail : $($updateError.Exception.Message)"
     }
@@ -234,6 +235,7 @@ function Install-VerifiedRelease {
 
 if ($LoadFunctionsOnly) { return }
 
+$script:preserveUpdateWorkRoot = $false
 $currentPackagePath = Join-Path $AppRoot "package.json"
 if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
 $currentMetadata = Get-Content -LiteralPath $currentPackagePath -Raw | ConvertFrom-Json
@@ -311,5 +313,12 @@ catch {
     throw
 }
 finally {
-    if (Test-Path -LiteralPath $updateWorkRoot) { Remove-Item -LiteralPath $updateWorkRoot -Recurse -Force }
+    if (Test-Path -LiteralPath $updateWorkRoot) {
+        if ($script:preserveUpdateWorkRoot) {
+            Write-UpdateMessage "Sauvegarde conservée pour récupération manuelle : $updateWorkRoot"
+        }
+        else {
+            Remove-Item -LiteralPath $updateWorkRoot -Recurse -Force
+        }
+    }
 }
