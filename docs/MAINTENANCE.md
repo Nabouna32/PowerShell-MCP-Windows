@@ -48,7 +48,7 @@ Le manifeste canonique [scripts/component-versions.json](../scripts/component-ve
 
 Le workflow [component-updates.yml](../.github/workflows/component-updates.yml) vise une exécution chaque jour à 03:00, heure de Paris. GitHub Actions peut retarder un déclenchement planifié ; cet horaire n'est pas une garantie temps réel. Il contrôle la dernière release officielle tunnel-client, les versions LTS Node.js et les releases des séries PowerShell stable/LTS. Lorsqu'une version change, il calcule les SHA-256 des nouvelles archives tunnel téléchargées, vérifie leur concordance avec le digest de l'asset GitHub et met à jour le manifeste. Une PR de maintenance est créée ou actualisée ; aucune fusion automatique n'est activée. En l'absence de changement, le résumé indique les versions vérifiées. Toute erreur réseau, API, asset ou empreinte fait échouer le workflow.
 
-La surveillance et les PR ne mettent jamais à jour un PC. La décision sur le mécanisme de mise à jour depuis le Setup est enregistrée et clôturée dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39) ; son implémentation reste à réaliser. Le mode portable est également disponible depuis le dossier d'exécution.
+La surveillance et les PR ne mettent jamais directement à jour un PC. Le runtime installé vérifie les Releases au démarrage et ne télécharge une nouvelle version qu'après confirmation de l'utilisateur. La décision correspondante est enregistrée dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
 
 ## Publication des Releases
 
