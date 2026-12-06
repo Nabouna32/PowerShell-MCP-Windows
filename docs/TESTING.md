@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.4  
-Dernière mise à jour : 2026-12-06 07:25:36 (Europe/Paris)
+Version : 1.2.5  
+Dernière mise à jour : 2026-12-06 07:29:30 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -55,22 +55,21 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 
 ## Compatibilité des moteurs PowerShell
 
-La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job de vérification Windows conserve les contrôles historiques sous Windows PowerShell 5.1. Deux jobs complémentaires exécutent les tests d'intégration Windows et MCP sous le PowerShell 7 fourni par le runner GitHub Actions et sous une version LTS explicitement épinglée et téléchargée depuis la release officielle.
+La CI distingue Windows PowerShell 5.1 du moteur PowerShell 7. Le job de vérification Windows conserve les contrôles historiques sous Windows PowerShell 5.1. Un job complémentaire exécute les tests d'intégration Windows et MCP sous PowerShell 7.6.10 LTS fourni par le runner ; la version exacte et le SHA-256 de son lanceur sont vérifiés avant les tests.
 
 Les environnements PowerShell vérifiés par la CI actuelle et les validations historiques sont :
 
 | Moteur | Version | Rôle |
 |---|---:|---|
 | Windows PowerShell | 5.1 (fourni par Windows) | Référence de compatibilité historique |
-| PowerShell 7 | Version préinstallée sur le runner Windows | Vérification complémentaire, version non épinglée |
-| PowerShell 7 | 7.6.6 LTS | Version explicitement téléchargée, vérifiée par SHA-256 épinglé, puis utilisée pour les tests d'intégration et MCP |
-| PowerShell 7 | 7.0.0 et 7.7.0 | Versions vérifiées dans les PR précédentes |
+| PowerShell 7 | 7.6.10 LTS | Version exacte attendue sur le runner ; SHA-256 de `pwsh.exe` épinglé et vérifié avant les tests d'intégration et MCP |
+| PowerShell 7 | 7.0.0, 7.6.6 LTS et 7.7.0 | Versions vérifiées dans les PR précédentes |
 
-La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont le package MSI x64 est épinglé par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt. L'empreinte attendue est figée dans le dépôt et comparée au package MSI téléchargé ; sa valeur initiale provient du digest publié par la release GitHub officielle. Ce contrôle détecte une modification ultérieure de l'asset, mais ne constitue pas une attestation cryptographique indépendante de cette source.
+La CI exige PowerShell 7.6.10 exactement et compare le SHA-256 de `pwsh.exe` à la valeur épinglée dans le workflow. Cette empreinte ne couvre que le lanceur, pas l'ensemble des DLL et modules de l'installation ; la confiance dans le reste de l'arborescence repose sur l'image Windows hébergée par GitHub. Si cette image change la version ou le binaire, la CI échoue volontairement jusqu'à revue et mise à jour explicite de la version et de l'empreinte. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt.
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
-Le job PowerShell 7.6.6 désinstalle la version préinstallée du runner puis installe le MSI officiel vérifié dans Program Files\\PowerShell\\7. Les contrôles de confiance valident ainsi le chemin, le propriétaire, les permissions et la signature d'une installation MSI réelle.
+Le job PowerShell 7.6.10 réutilise le moteur déjà installé dans `Program Files\PowerShell\7` par l'image du runner. Il ne télécharge ni n'installe de binaire supplémentaire ; il vérifie la version et l'empreinte de `pwsh.exe`, puis exécute les tests avec ce moteur.
 
 Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
