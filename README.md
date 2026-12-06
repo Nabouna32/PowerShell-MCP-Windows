@@ -1,7 +1,7 @@
 # PowerShell MCP Windows
 
-Version : 0.1.20  
-Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
+Version : 0.1.21  
+Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
 
 Serveur [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) pour exécuter des scripts PowerShell sur un PC Windows à travers **OpenAI Secure MCP Tunnel**.
 
@@ -14,7 +14,8 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
 
 ## Fonctionnalités
 
-- Installation et démarrage guidés avec `Setup.cmd` et `Start.cmd`.
+- Deux modes au choix dans `Setup.cmd` : portable dans le dossier choisi ou installation classique dans Program Files.
+- Démarrage avec `Start.cmd` depuis le dossier portable ou depuis le dépôt pour rediriger vers l'installation classique.
 - L'affichage interactif de Setup et Start utilise la version PowerShell compatible la plus récente déjà installée, préversion comprise. Un amorçage discret sous Windows PowerShell 5.1 détecte ce moteur ; 5.1 ne sert à l'exécution que si aucun PowerShell 7 compatible n'est disponible.
 - Tunnel sécurisé dédié, sans port entrant à ouvrir sur le PC.
 - Clé runtime saisie sans affichage en clair et protégée localement par DPAPI CurrentUser.
