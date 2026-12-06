@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.9  
-Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
+Version : 1.2.0  
+Dernière mise à jour : 2026-12-06 09:10:00 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -30,10 +30,21 @@ Le serveur n'ouvre pas de port entrant sur le PC. Le tunnel, le serveur MCP et l
 3. Node.js et npm.cmd doivent provenir d'une installation machine sous Program Files. Les installations par utilisateur ou situées dans des répertoires modifiables sont rejetées. Les dépendances sont installées dans le répertoire applicatif protégé.
 4. Le manifeste source `scripts/component-versions.json` est copié dans le runtime sous Program Files et vérifié comme un fichier privilégié. Setup lit uniquement cette copie protégée, vérifie le SHA-256 de l'archive tunnel épinglée pour AMD64 ou ARM64, copie uniquement l'entrée `tunnel-client.exe` puis vérifie le binaire copié. Le profil et l'état restent sous Program Files, jamais dans le profil utilisateur. TUNNEL_CLIENT_PROFILE_DIR et TUNNEL_CLIENT_STATE_DIR sont forcés vers ces dossiers protégés ; les variables de configuration utilisateur sont ignorées.
 5. La clé runtime est saisie sans écho, convertie en SecureString, puis protégée avec DPAPI CurrentUser. config.json et le secret restent dans %LOCALAPPDATA%\PowerShell-MCP-Windows ; le chemin du Node.js sélectionné est enregistré pour vérifier le profil tunnel au démarrage.
-6. Setup.cmd et Start.cmd redirigent vers leurs copies protégées après l'installation. Le démarrage ne charge aucun script, module, serveur Node, dépendance ou binaire depuis le dépôt de développement.
-7. Start.cmd lance le script protégé, qui sélectionne à nouveau le PowerShell compatible le plus récent dans un emplacement de confiance et conserve l'élévation administrateur.
+6. En mode Program Files, les lanceurs redirigent vers les copies protégées et ne chargent plus le code depuis le dépôt de développement. En mode portable, Start.cmd lance les scripts, modules, dépendances et binaires depuis le dossier portable choisi.
+7. Start.cmd sélectionne à nouveau le PowerShell compatible le plus récent dans un emplacement système de confiance et conserve l'élévation administrateur dans les deux modes.
 8. Le serveur MCP retire CONTROL_PLANE_API_KEY de son environnement avant de traiter les appels.
 9. Lorsqu'un outil est appelé, le serveur lance le binaire indiqué par POWERSHELL_MCP_EXECUTABLE. La clé runtime ne doit pas être héritée par ce processus.
+
+## Modes d'exécution
+
+Setup propose deux modes indépendants :
+
+- **Program Files** : les fichiers applicatifs, dépendances, client tunnel, profils, état et fichiers temporaires sont copiés sous `%ProgramFiles%\\PowerShell-MCP-Windows`. Les ACL limitent la modification aux administrateurs et à SYSTEM. La configuration et le secret DPAPI restent dans le profil Windows.
+- **Portable** : le même code est exécuté depuis le dossier où se trouvent `Setup.cmd`, `Start.cmd`, `src/` et `scripts/`. Setup ne copie pas le programme dans Program Files. Les dépendances, le binaire tunnel, les profils, l'état, les fichiers temporaires, la configuration et le secret DPAPI sont conservés dans ce dossier, notamment sous `.powershell-mcp-data/` pour les données locales. Le dossier n'est pas protégé par les ACL du mode Program Files et reste modifiable par son propriétaire.
+
+Les deux modes utilisent Node.js et PowerShell provenant d'emplacements système de confiance et lancent le MCP avec élévation administrateur. Le mode portable n'est pas une installation sans privilèges : il conserve volontairement les capacités d'administration et assume que le code exécuté provient d'un dossier modifiable. Le secret DPAPI CurrentUser reste lié au compte Windows qui l'a créé ; déplacer le dossier vers un autre compte ou une autre machine nécessite une nouvelle configuration de la clé.
+
+`portable.json` identifie le mode portable pour que `Start.cmd` et le script PowerShell démarrent depuis le bon dossier. Les données de ce mode sont ignorées par Git.
 
 ## Moteur PowerShell
 
