@@ -109,128 +109,128 @@ export async function executePowerShell({
 
   try {
     return await new Promise((resolve, reject) => {
-      const child = spawn(
-        executable,
-        ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"],
-        {
-          cwd,
-          windowsHide: true,
-          stdio: ["pipe", "pipe", "pipe"],
-          env: process.env
-        }
-      );
-      childStarted = true;
+    const child = spawn(
+      executable,
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"],
+      {
+        cwd,
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "pipe"],
+        env: process.env
+      }
+    );
+    childStarted = true;
 
-      let stdout = "";
-      let stderr = "";
-      let outputBytes = 0;
-      let outputTruncated = false;
-      let timedOut = false;
-      let terminationError;
-      let terminationPromise;
-      let terminationFailureTimer;
-      let settled = false;
+    let stdout = "";
+    let stderr = "";
+    let outputBytes = 0;
+    let outputTruncated = false;
+    let timedOut = false;
+    let terminationError;
+    let terminationPromise;
+    let terminationFailureTimer;
+    let settled = false;
 
-      const stdoutDecoder = new StringDecoder("utf8");
-      const stderrDecoder = new StringDecoder("utf8");
+    const stdoutDecoder = new StringDecoder("utf8");
+    const stderrDecoder = new StringDecoder("utf8");
 
-      const requestTermination = () => {
-        if (!terminationPromise) {
-          terminationPromise = Promise.resolve()
-            .then(() => terminateTree(child.pid))
-            .catch((error) => {
-              terminationError = error.message;
-              terminationFailureTimer = setTimeout(() => {
-                if (child.exitCode === null && !settled) {
-                  settled = true;
-                  clearTimeout(timeout);
-                  reject(new Error(
-                    "Impossible de confirmer l'arrêt de l'arbre PowerShell ; le processus (PID " +
-                    child.pid +
-                    ") peut encore être actif. " +
-                    terminationError
-                  ));
-                }
-              }, TERMINATION_FAILURE_GRACE_MS);
-            });
-        }
-        return terminationPromise;
-      };
-
-      const appendOutput = (target, chunk) => {
-        const remaining = MAX_OUTPUT_BYTES - outputBytes;
-        const accepted = chunk.subarray(0, Math.max(0, remaining));
-        outputBytes += accepted.length;
-        if (target === "stdout") stdout += stdoutDecoder.write(accepted);
-        else stderr += stderrDecoder.write(accepted);
-
-        if (accepted.length !== chunk.length) {
-          outputTruncated = true;
-          void requestTermination();
-        }
-      };
-
-      child.stdout.on("data", (chunk) => appendOutput("stdout", chunk));
-      child.stderr.on("data", (chunk) => appendOutput("stderr", chunk));
-
-      const timeout = setTimeout(() => {
-        timedOut = true;
-        void requestTermination();
-      }, timeoutSeconds * 1000);
-
-      child.once("error", (error) => {
-        clearTimeout(timeout);
-        if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
-        releaseSlot();
-        if (!settled) {
-          settled = true;
-          reject(new Error("Impossible de démarrer PowerShell : " + error.message));
-        }
-      });
-
-      child.once("close", async (exitCode, signal) => {
-        clearTimeout(timeout);
-        if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
-        if (terminationPromise) await terminationPromise;
-        releaseSlot();
-        stdout += stdoutDecoder.end();
-        stderr += stderrDecoder.end();
-        if (!settled) {
-          settled = true;
-          resolve({
-            exitCode: exitCode ?? -1,
-            signal,
-            stdout,
-            stderr,
-            durationMs: Math.round(performance.now() - startedAt),
-            timedOut,
-            outputTruncated,
-            terminationError
+    const requestTermination = () => {
+      if (!terminationPromise) {
+        terminationPromise = Promise.resolve()
+          .then(() => terminateTree(child.pid))
+          .catch((error) => {
+            terminationError = error.message;
+            terminationFailureTimer = setTimeout(() => {
+              if (child.exitCode === null && !settled) {
+                settled = true;
+                clearTimeout(timeout);
+                reject(new Error(
+                  "Impossible de confirmer l'arrêt de l'arbre PowerShell ; le processus (PID " +
+                  child.pid +
+                  ") peut encore être actif. " +
+                  terminationError
+                ));
+              }
+            }, TERMINATION_FAILURE_GRACE_MS);
           });
-        }
-      });
+      }
+      return terminationPromise;
+    };
 
-      child.stdin.on("error", (error) => {
-        if (error.code !== "EPIPE") {
-          stderr += "\nErreur d'entrée PowerShell : " + error.message;
-        }
-      });
+    const appendOutput = (target, chunk) => {
+      const remaining = MAX_OUTPUT_BYTES - outputBytes;
+      const accepted = chunk.subarray(0, Math.max(0, remaining));
+      outputBytes += accepted.length;
+      if (target === "stdout") stdout += stdoutDecoder.write(accepted);
+      else stderr += stderrDecoder.write(accepted);
 
-      const wrappedScript = [
-        "$ErrorActionPreference = 'Stop'",
-        "$global:LASTEXITCODE = 0",
-        script,
-        "if ($global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }"
-      ].join("\r\n");
+      if (accepted.length !== chunk.length) {
+        outputTruncated = true;
+        void requestTermination();
+      }
+    };
 
-      const scriptInput = [
-        "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false",
-        wrappedScript
-      ].join("\r\n");
-      child.stdin.end(Buffer.concat([
-        Buffer.from([0xef, 0xbb, 0xbf]),
-        Buffer.from(scriptInput, "utf8")
-      ]));
+    child.stdout.on("data", (chunk) => appendOutput("stdout", chunk));
+    child.stderr.on("data", (chunk) => appendOutput("stderr", chunk));
+
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      void requestTermination();
+    }, timeoutSeconds * 1000);
+
+    child.once("error", (error) => {
+      clearTimeout(timeout);
+      if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
+      releaseSlot();
+      if (!settled) {
+        settled = true;
+        reject(new Error("Impossible de démarrer PowerShell : " + error.message));
+      }
+    });
+
+    child.once("close", async (exitCode, signal) => {
+      clearTimeout(timeout);
+      if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
+      if (terminationPromise) await terminationPromise;
+      releaseSlot();
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
+      if (!settled) {
+        settled = true;
+        resolve({
+          exitCode: exitCode ?? -1,
+          signal,
+          stdout,
+          stderr,
+          durationMs: Math.round(performance.now() - startedAt),
+          timedOut,
+          outputTruncated,
+          terminationError
+        });
+      }
+    });
+
+    child.stdin.on("error", (error) => {
+      if (error.code !== "EPIPE") {
+        stderr += "\nErreur d'entrée PowerShell : " + error.message;
+      }
+    });
+
+    const wrappedScript = [
+      "$ErrorActionPreference = 'Stop'",
+      "$global:LASTEXITCODE = 0",
+      script,
+      "if ($global:LASTEXITCODE -ne 0) { exit [int]$global:LASTEXITCODE }"
+    ].join("\r\n");
+
+    const scriptInput = [
+      "$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false",
+      wrappedScript
+    ].join("\r\n");
+    child.stdin.end(Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(scriptInput, "utf8")
+    ]));
     });
   } catch (error) {
     if (!childStarted) releaseSlot();
