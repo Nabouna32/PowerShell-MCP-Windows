@@ -43,9 +43,9 @@ Ce dépôt est indépendant de Nabouna-MCP. Il utilise son propre identifiant de
    ```
 2. Créer un tunnel distinct dans [les paramètres OpenAI](https://platform.openai.com/settings/organization/tunnels). Ne réutilisez pas le tunnel d'un autre serveur.
 3. Associer le tunnel à l'organisation Platform et à l'espace de travail ChatGPT cible. La création nécessite Tunnels Read + Manage ; la clé runtime doit avoir Tunnels Read + Use.
-4. Lancer Setup.cmd et accepter l'unique demande UAC. Le premier lancement fait confiance au dépôt officiel que vous avez cloné ; il installe ensuite le runtime dans %ProgramFiles%\PowerShell-MCP-Windows. Aucun certificat payant ni logiciel supplémentaire n'est requis.
-5. Suivre les invites pour configurer le tunnel et la clé runtime masquée. Les dépendances Node.js sont installées dans le runtime protégé.
-6. Lancer Start.cmd. Le lanceur redirige vers le runtime protégé ; les scripts, modules, dépendances et binaires exécutés avec élévation ne sont plus chargés depuis le dépôt de développement.
+4. Lancez `Setup.cmd` et choisissez **Portable** pour rester dans ce dossier ou **Program Files** pour installer une copie classique. Acceptez la demande UAC nécessaire au démarrage administrateur.
+5. Suivez les invites pour configurer le tunnel et saisir la clé runtime masquée. Node.js doit être installé pour tous les utilisateurs sous Program Files ; les dépendances MCP sont installées dans le dossier du mode choisi.
+6. Lancez `Start.cmd` depuis le dossier portable, ou depuis le dépôt pour démarrer la copie installée dans Program Files. Les deux modes conservent les privilèges administrateur et l'exécution PowerShell arbitraire.
 
 Pour les détails, les emplacements locaux, les contrôles et le dépannage, consultez le [guide d'installation](docs/INSTALLATION.md).
 
