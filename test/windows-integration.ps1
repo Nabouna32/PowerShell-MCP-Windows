@@ -158,22 +158,29 @@ try {
     [IO.File]::WriteAllText((Join-Path $releaseExtractedRoot "node_modules/new.fixture"), "new-module")
     $fakeNpmPath = Join-Path $temporaryRoot "npm-fixture.cmd"
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + [Environment]::NewLine + "exit /b 0" + [Environment]::NewLine), [Text.Encoding]::ASCII)
-    function Initialize-PowerShellMcpNodeEnvironment { param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable) }
+    function Initialize-PowerShellMcpNodeEnvironment {
+        param([string]$NodeDirectory, [string]$RuntimeRoot, [switch]$Portable)
+        $null = $NodeDirectory
+        $null = $RuntimeRoot
+        $null = $Portable
+    }
     function Assert-PowerShellMcpTrustedExecutable {
         param([string]$Path, [string[]]$AllowedRoots)
+        $null = $AllowedRoots
         return $Path
     }
-    function Prepare-TunnelClientUpdate {
+    function Get-TunnelClientUpdateBinary {
         param([string]$ExtractedRoot, [string]$StageRoot)
+        $null = $ExtractedRoot
         $stagedBinary = Join-Path $StageRoot "tunnel-client.exe"
         [IO.File]::WriteAllText($stagedBinary, "new-tunnel")
         return $stagedBinary
     }
     try {
         $RuntimeRoot = $updateRuntimeRoot
-        $AppRoot = $updateRuntimeRoot
         $NodePath = "C:\Fixture\node.exe"
         $NpmPath = $fakeNpmPath
+        $null = $NpmPath
         $Portable = $true
         $updateStageRoot = Join-Path $updateRuntimeRoot "temp/update-stage"
         New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null
@@ -192,7 +199,7 @@ try {
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $updateRuntimeRoot "src/old.fixture"))) "Un ancien fichier serveur est resté dans le dossier src remplacé."
     }
     finally {
-        Remove-Item Function:\Prepare-TunnelClientUpdate -ErrorAction SilentlyContinue
+        Remove-Item Function:\Get-TunnelClientUpdateBinary -ErrorAction SilentlyContinue
         Remove-Item Function:\Assert-PowerShellMcpTrustedExecutable -ErrorAction SilentlyContinue
         Remove-Item Function:\Initialize-PowerShellMcpNodeEnvironment -ErrorAction SilentlyContinue
         Import-Module -Name (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -Force
