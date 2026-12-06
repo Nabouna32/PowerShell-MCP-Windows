@@ -1,10 +1,12 @@
 # Journal des modifications
 
-## En préparation — liberté du moteur PowerShell
+## En préparation — distribution portable et environnement libre
 
-- Supprime la vérification de signature Authenticode Microsoft et les restrictions d'emplacement pour le moteur PowerShell.
-- Accepte les installations PowerShell portables et les chemins personnalisés accessibles depuis PATH ou le moteur ayant lancé Setup/Start.
-- Ne traite plus l'éditeur Microsoft comme une condition d'exécution.
+- Supprime le choix Program Files : le programme reste dans le dossier extrait.
+- Accepte les moteurs PowerShell et Node.js accessibles depuis PATH ou configurés explicitement, y compris les installations portables.
+- Préserve PATH, TEMP, TMP, PATHEXT et les variables utilisateur ; les commandes npm ne neutralisent plus l'environnement.
+- Supprime la signature Microsoft comme condition d'exécution PowerShell et retire le marqueur portable.
+- Simplifie Setup, Start et les mises à jour pour le dossier portable unique.
 
 
 ## 0.1.22 — 2026-12-06
