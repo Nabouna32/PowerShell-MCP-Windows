@@ -117,7 +117,10 @@ try {
 
     $fakeNpmPath = Join-Path $temporaryRoot "npm.cmd"
     $npmConfigPath = Join-Path $protectedProgramFilesFixture "npmrc"
-    $npmEnvironmentLog = Join-Path $temporaryRoot "npm-environment.txt"
+    $nodeOptionsLog = Join-Path $temporaryRoot "node-options.txt"
+    $npmConfigLog = Join-Path $temporaryRoot "npm-config.txt"
+    $nodeTlsLog = Join-Path $temporaryRoot "node-tls.txt"
+    $sslCertLog = Join-Path $temporaryRoot "ssl-cert.txt"
     $lineBreak = [string][char]13 + [char]10
     [IO.File]::WriteAllText($npmConfigPath, "registry=https://registry.npmjs.org/")
     Protect-PowerShellMcpRuntime -Path $protectedProgramFilesFixture
@@ -125,10 +128,10 @@ try {
     Assert-PowerShellMcpTrustedPath -Path (Join-Path $protectedProgramFilesFixture "npm-cache") -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
     Assert-PowerShellMcpTrustedTree -Path $protectedProgramFilesFixture -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
     $fakeNpmContent = "@echo off" + $lineBreak +
-        "echo %NODE_OPTIONS%>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
-        "echo %NPM_CONFIG_USERCONFIG%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
-        "echo %NODE_TLS_REJECT_UNAUTHORIZED%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
-        "echo %SSL_CERT_FILE%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
+        "set NODE_OPTIONS>" + '"' + $nodeOptionsLog + '"' + $lineBreak +
+        "set NPM_CONFIG_USERCONFIG>" + '"' + $npmConfigLog + '"' + $lineBreak +
+        "set NODE_TLS_REJECT_UNAUTHORIZED>" + '"' + $nodeTlsLog + '"' + $lineBreak +
+        "set SSL_CERT_FILE>" + '"' + $sslCertLog + '"' + $lineBreak +
         "exit /b 0" + $lineBreak
     [IO.File]::WriteAllText($fakeNpmPath, $fakeNpmContent, [Text.Encoding]::ASCII)
     $originalNodeOptions = $env:NODE_OPTIONS
@@ -138,11 +141,14 @@ try {
     $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
     $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
     Install-NodeDependency -NpmCommandPath $fakeNpmPath -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $protectedProgramFilesFixture -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $protectedProgramFilesFixture "npm-cache")
-    $npmEnvironment = Get-Content -LiteralPath $npmEnvironmentLog
-    Assert-True (-not $npmEnvironment[0].Contains("--require")) "npm a hérité de NODE_OPTIONS non fiable."
-    Assert-True ($npmEnvironment[1] -eq $npmConfigPath) "npm n'a pas utilisé le fichier de configuration contrôlé."
-    Assert-True ($npmEnvironment[2] -eq "1") "La validation TLS Node.js n'a pas été imposée."
-    Assert-True (-not $npmEnvironment[3].Contains("untrusted")) "npm a hérité d'une autorité TLS utilisateur non fiable."
+    $nodeOptionsEnvironment = Get-Content -LiteralPath $nodeOptionsLog
+    $npmConfigEnvironment = Get-Content -LiteralPath $npmConfigLog
+    $nodeTlsEnvironment = Get-Content -LiteralPath $nodeTlsLog
+    $sslCertEnvironment = Get-Content -LiteralPath $sslCertLog
+    Assert-True (-not ($nodeOptionsEnvironment -match "--require")) "npm a hérité de NODE_OPTIONS non fiable."
+    Assert-True ($npmConfigEnvironment -eq "NPM_CONFIG_USERCONFIG=$npmConfigPath") "npm n'a pas utilisé le fichier de configuration contrôlé."
+    Assert-True ($nodeTlsEnvironment -eq "NODE_TLS_REJECT_UNAUTHORIZED=1") "La validation TLS Node.js n'a pas été imposée."
+    Assert-True (-not ($sslCertEnvironment -match "untrusted")) "npm a hérité d'une autorité TLS utilisateur non fiable."
     Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
     Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
     Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."
