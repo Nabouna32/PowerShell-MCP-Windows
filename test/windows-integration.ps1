@@ -120,7 +120,7 @@ try {
             $writer = [IO.StreamWriter]::new($entry.Open(), [Text.Encoding]::UTF8)
             try {
                 if ($entryName -eq "package.json") { $writer.Write('{"version":"9.9.9"}') }
-                elseif ($entryName -eq "package-lock.json") { $writer.Write('{"version":"9.9.9","packages":{"":{"version":"9.9.9"}}}') }
+                elseif ($entryName -eq "package-lock.json") { $writer.Write('{"name":"fixture","version":"9.9.9","lockfileVersion":3,"requires":true,"packages":{}}') }
                 else { $writer.Write("fixture") }
             }
             finally { $writer.Dispose() }
@@ -136,7 +136,7 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $updateRuntimeRoot "scripts"), (Join-Path $updateRuntimeRoot "src"), (Join-Path $updateRuntimeRoot "bin"), (Join-Path $updateRuntimeRoot "profiles"), (Join-Path $updateRuntimeRoot "state"), (Join-Path $updateRuntimeRoot "temp"), (Join-Path $updateRuntimeRoot ".powershell-mcp-data"), (Join-Path $updateRuntimeRoot "node_modules") -Force | Out-Null
     foreach ($file in @(
         @{ Path = "package.json"; Content = '{"version":"0.1.21"}' },
-        @{ Path = "package-lock.json"; Content = '{"version":"0.1.21","packages":{"":{"version":"0.1.21"}}}' },
+        @{ Path = "package-lock.json"; Content = '{"name":"fixture","version":"0.1.21","lockfileVersion":3,"requires":true,"packages":{}}' },
         @{ Path = ".npmrc"; Content = "old-config" },
         @{ Path = "Setup.cmd"; Content = "old-setup" },
         @{ Path = "Start.cmd"; Content = "old-start" },
