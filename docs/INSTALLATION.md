@@ -79,7 +79,7 @@ La mise à jour conserve la configuration, le secret DPAPI, l'identifiant du tun
 Les installations créées avant l'introduction du vérificateur ne peuvent pas le télécharger elles-mêmes : leur ancien Start ne connaît pas encore ce mécanisme.
 
 - **Program Files :** téléchargez la Release officielle, extrayez-la, lancez son `Setup.cmd`, choisissez Program Files et confirmez la mise à jour initiale proposée. Le Setup de la Release est alors exécuté avec élévation. Il conserve le tunnel ID et réutilise le secret DPAPI existant ; il ne demande pas de ressaisir la clé.
-- **Portable :** extrayez la Release officielle dans le même dossier que l'installation existante et acceptez le remplacement des fichiers applicatifs. Ne supprimez pas `.powershell-mcp-data`. Le prochain Start disposera du vérificateur de mises à jour.
+- **Portable :** extrayez d'abord la Release officielle dans un dossier temporaire. Ouvrez ensuite son sous-dossier `PowerShell-MCP-Windows-VERSION` et copiez son contenu dans le dossier portable existant en acceptant le remplacement des fichiers. Ne copiez pas le sous-dossier versionné lui-même et ne supprimez pas `.powershell-mcp-data`. Le prochain Start disposera du vérificateur de mises à jour.
 
 Pour cette première transition, utilisez uniquement une archive provenant des [Releases officielles](https://github.com/Nabouna32/PowerShell-MCP-Windows/releases), pas un clone de développement. La somme SHA-256 est publiée par le même dépôt GitHub que l'archive : elle détecte une corruption ou une altération par rapport à cette somme, mais ne protège pas contre la compromission du compte ou du dépôt propriétaire. Aucune signature payante ni aucun service payant n'est utilisé.
 
