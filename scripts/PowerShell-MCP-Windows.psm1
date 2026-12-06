@@ -241,6 +241,29 @@ function Assert-PowerShellMcpTrustedExecutable {
     return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots $AllowedRoots
 }
 
+
+function Assert-PowerShellMcpTrustedTree {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string[]]$AllowedRoots
+    )
+
+    $rootPath = Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots $AllowedRoots
+    $pendingPaths = New-Object 'System.Collections.Generic.Stack[string]'
+    $pendingPaths.Push($rootPath)
+    while ($pendingPaths.Count -gt 0) {
+        $currentPath = $pendingPaths.Pop()
+        foreach ($child in @(Get-ChildItem -LiteralPath $currentPath -Force -ErrorAction Stop)) {
+            $childPath = Assert-PowerShellMcpTrustedPath -Path $child.FullName -AllowedRoots $AllowedRoots
+            if ($child.PSIsContainer) {
+                $pendingPaths.Push($childPath)
+            }
+        }
+    }
+    return $rootPath
+}
+
 function Protect-PowerShellMcpRuntime {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
@@ -751,4 +774,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRoots, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRoots, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
