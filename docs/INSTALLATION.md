@@ -61,40 +61,56 @@ Pour arrêter le tunnel et le serveur MCP, utilisez `Ctrl+C` dans cette fenêtre
 
 ## Emplacements locaux
 
-Les données locales sont stockées dans :
+### Mode Program Files
+
+Configuration et secret propres au compte Windows :
 
     %LOCALAPPDATA%\PowerShell-MCP-Windows\
     ├── config.json
     ├── runtime.lock
     └── secrets\control-plane-api-key.dpapi
 
-Le runtime applicatif du mode Program Files est installé dans :
+Runtime applicatif protégé :
 
     %ProgramFiles%\PowerShell-MCP-Windows\
-
-En mode portable, le code, les dépendances, le binaire tunnel, les profils, l'état et les fichiers temporaires restent dans le dossier choisi. La configuration et le secret DPAPI sont dans `.powershell-mcp-data` sous ce même dossier.
     ├── Setup.cmd
     ├── Start.cmd
     ├── bin\tunnel-client.exe
     ├── profiles\
     ├── state\
-    ├── profiles\
-    ├── state\
     ├── temp\
     ├── app\
-    │   ├── .npm-cache\
-    │   ├── .npmrc
     │   ├── node_modules\
     │   ├── package.json
     │   ├── package-lock.json
     │   └── src\
     └── scripts\
 
-En mode Program Files, le dossier LocalAppData ne contient plus le binaire tunnel ni le code exécuté avec élévation. Le runtime applicatif, les dépendances Node.js, le client tunnel, ses profils/états, son dossier temporaire et les scripts sont conservés sous Program Files et protégés par ACL. En mode portable, ces éléments restent dans le dossier choisi, sans ACL de protection spécifiques. Le cache et la configuration npm sont également placés dans l'application protégée. Les téléchargements Setup utilisent un sous-dossier temporaire unique sous ce runtime, jamais le dossier temporaire utilisateur. Le programme copie uniquement l'entrée `tunnel-client.exe` de l'archive ZIP, vérifie son SHA-256 puis revérifie le fichier après déplacement dans le dossier protégé. Le workflow quotidien peut proposer un nouveau manifeste par PR, mais ne modifie pas le runtime du PC. Le mécanisme permettant au Setup déjà installé de recevoir ce nouveau manifeste est encore soumis à l'arbitrage de l'issue #39. Le fichier runtime.lock dans LocalAppData reste un fichier vide utilisé pour détenir un verrou exclusif pendant l'installation ou l'exécution ; il est libéré automatiquement à la fermeture du processus. Ne le supprimez pas pendant que Setup.cmd ou Start.cmd est actif.
+### Mode portable
 
-Le fichier DPAPI ne peut être déchiffré que par le compte Windows qui l'a créé. Ne le copiez pas vers un autre compte ou une autre machine. Le dossier local ne doit pas être ajouté au dépôt Git ni partagé dans une issue.
+Le code et les dépendances restent dans le dossier choisi :
 
-En mode Program Files, les fichiers exécutables et scripts privilégiés sont installés sous `%ProgramFiles%\PowerShell-MCP-Windows` et les lanceurs délèguent vers ces copies protégées. En mode portable, les scripts et binaires sont exécutés directement depuis le dossier choisi, qui reste modifiable par l'utilisateur. Dans les deux modes, les commandes MCP s'exécutent avec les privilèges administrateur.
+    <dossier-portable>\
+    ├── Setup.cmd
+    ├── Start.cmd
+    ├── portable.json
+    ├── bin\tunnel-client.exe
+    ├── profiles\
+    ├── state\
+    ├── temp\
+    ├── node_modules\
+    ├── src\
+    ├── scripts\
+    └── .powershell-mcp-data\
+        ├── config.json
+        ├── runtime.lock
+        └── secrets\control-plane-api-key.dpapi
+
+Le mode portable ne copie pas le programme dans Program Files et n'applique pas les ACL du mode classique. Le dossier et son contenu restent modifiables par l'utilisateur. La clé DPAPI CurrentUser ne peut être déchiffrée que par le compte Windows qui l'a créée ; déplacer le dossier vers un autre compte ou une autre machine nécessite de relancer Setup et de saisir une nouvelle clé.
+
+Dans les deux modes, Node.js doit provenir d'une installation machine sous Program Files et les commandes MCP sont lancées avec élévation administrateur. Les profils et l'état du tunnel sont stockés dans le dossier d'exécution du mode choisi. Les données locales ne doivent pas être ajoutées au dépôt Git ni partagées dans une issue.
+
+Le workflow quotidien peut proposer un nouveau manifeste tunnel-client par PR, mais ne modifie pas encore le runtime d'un PC. Le mécanisme de mise à jour validé dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39) sera livré dans une PR ultérieure.
 
 ## Variable d'environnement facultative
 
