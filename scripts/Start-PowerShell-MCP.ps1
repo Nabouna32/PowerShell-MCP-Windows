@@ -141,10 +141,12 @@ try {
 
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
     Assert-PowerShellMcpTrustedExecutable -Path $powerShellExecutable -AllowedRoots ((Get-PowerShellMcpProgramFilesRoots) + @((Get-PowerShellMcpWindowsRoot))) | Out-Null
+    $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
+    Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
     Assert-PowerShellMcpRuntimeExecutableForMode -Path $updateScriptPath | Out-Null
     $updateApplied = $false
-    & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath (Join-Path (Split-Path -Parent $nodePath) "npm.cmd") -Portable:$isPortableRuntime
+    & $powerShellExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -Portable:$isPortableRuntime
     if ($LASTEXITCODE -eq 10) {
         $updateApplied = $true
     }
