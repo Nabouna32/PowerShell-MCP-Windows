@@ -37,7 +37,7 @@ function Read-MaskedInput {
             continue
         }
 
-        $character = [char]$keyInfo.Character
+        $character = [char]$keyInfo.KeyChar
         if ([char]::IsControl($character)) { continue }
         [void]$builder.Append($character)
         if ($null -ne $WriteText) { & $WriteText "*" }
