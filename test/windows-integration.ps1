@@ -174,10 +174,9 @@ try {
     try {
         $RuntimeRoot = $updateRuntimeRoot
         $script:NpmPath = $fakeNpmPath
-        $Portable = $true
         $updateStageRoot = Join-Path $updateRuntimeRoot "temp/update-stage"
         New-Item -ItemType Directory -Path $updateStageRoot -Force | Out-Null
-        Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot
+        Install-VerifiedRelease -ExtractedRoot $releaseExtractedRoot -StageRoot $updateStageRoot -Portable
         $updatedPackage = Get-Content -LiteralPath (Join-Path $updateRuntimeRoot "package.json") -Raw | ConvertFrom-Json
         Assert-True ($updatedPackage.version -eq "9.9.9") "Le runtime portable n'a pas reçu la version préparée."
         Assert-True ((Get-Content -LiteralPath (Join-Path $updateRuntimeRoot ".powershell-mcp-data/config.json") -Raw).Contains("tunnel_fixture")) "La mise à jour a modifié la configuration locale."

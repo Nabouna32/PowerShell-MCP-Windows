@@ -149,7 +149,7 @@ try {
         Assert-PowerShellMcpRuntimeTreeForMode -Path $appRoot | Out-Null
     }
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
-    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable:$script:portableMode
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null

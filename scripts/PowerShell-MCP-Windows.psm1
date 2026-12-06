@@ -317,7 +317,7 @@ function Protect-PowerShellMcpRuntime {
 
 function Initialize-PowerShellMcpTunnelEnvironment {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$RuntimeRoot, [switch]$Portable)
+    param([Parameter(Mandatory)][string]$RuntimeRoot)
     $profileDirectory = Join-Path $RuntimeRoot "profiles"
     $stateDirectory = Join-Path $RuntimeRoot "state"
     New-Item -ItemType Directory -Force -Path $profileDirectory, $stateDirectory | Out-Null

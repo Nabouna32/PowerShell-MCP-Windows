@@ -24,7 +24,7 @@ try {
 
     $config = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
     $powerShellExecutable = Resolve-PowerShellMcpExecutable -Configuration $config
-    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot -Portable
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
     $updateScriptPath = Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1"
     $updateModulePath = Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1"
