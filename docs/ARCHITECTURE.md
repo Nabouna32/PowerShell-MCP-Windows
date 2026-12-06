@@ -132,4 +132,4 @@ Le protocole MCP utilise stdout. Les messages de diagnostic du serveur doivent r
 
 ## Surveillance des versions
 
-Le workflow quotidien suit tunnel-client, les lignes LTS Node.js et les séries PowerShell stable/LTS. Il met à jour le manifeste par PR après vérification des releases et des empreintes ; il ne fusionne rien et ne met pas à jour un PC. Le Setup installé utilise sa copie locale protégée du manifeste. Le mécanisme de mise à jour manuelle de cette copie reste à définir dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39).
+Le workflow quotidien suit tunnel-client, les lignes LTS Node.js et les séries PowerShell stable/LTS. Il met à jour le manifeste par PR après vérification des releases et des empreintes ; il ne fusionne rien et ne met pas à jour un PC. Le Setup installé utilise sa copie locale protégée du manifeste. Le helper de mise à jour remplace ce manifeste depuis une Release validée et met à jour tunnel-client avec les empreintes épinglées ; il ne consulte pas directement une release « latest » du dépôt OpenAI.
