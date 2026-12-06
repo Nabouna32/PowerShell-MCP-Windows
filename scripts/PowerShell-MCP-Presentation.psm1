@@ -10,6 +10,53 @@
     return 1
 }
 
+function Read-MaskedInput {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [switch]$AsSecureString,
+        [scriptblock]$ReadKey,
+        [scriptblock]$WriteText
+    )
+
+    $write = {
+        param([string]$Text)
+        if ($null -ne $WriteText) { & $WriteText $Text }
+        else { Write-Host -NoNewline $Text }
+    }
+    & $write $Prompt
+    $builder = [Text.StringBuilder]::new()
+
+    while ($true) {
+        if ($null -ne $ReadKey) { $keyInfo = & $ReadKey }
+        else { $keyInfo = [Console]::ReadKey($true) }
+
+        if ($keyInfo.Key -eq [ConsoleKey]::Enter) { break }
+        if ($keyInfo.Key -eq [ConsoleKey]::Backspace) {
+            if ($builder.Length -gt 0) {
+                [void]$builder.Remove($builder.Length - 1, 1)
+                & $write "`b `b"
+            }
+            continue
+        }
+
+        $character = [char]$keyInfo.Character
+        if ([char]::IsControl($character)) { continue }
+        [void]$builder.Append($character)
+        & $write "*"
+    }
+
+    & $write ([Environment]::NewLine)
+    if ($AsSecureString) {
+        $secureValue = [Security.SecureString]::new()
+        foreach ($character in $builder.ToString().ToCharArray()) { $secureValue.AppendChar($character) }
+        $secureValue.MakeReadOnly()
+        return $secureValue
+    }
+
+    return $builder.ToString()
+}
+
 function Invoke-PowerShellMcpHostSelection {
     [CmdletBinding()]
     param(
@@ -195,4 +242,4 @@ function Invoke-TunnelClientWithPresentation {
     }
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation
+Export-ModuleMember -Function Read-MaskedInput, Get-PowerShellMcpStartProcessFailureExitCode, Invoke-PowerShellMcpHostSelection, Write-PowerShellMcpLogLine, Invoke-TunnelClientWithPresentation

@@ -81,7 +81,7 @@ jobs:
           if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts")) {
             throw "npm doit utiliser son fonctionnement normal sans neutraliser les scripts."
           }
-          if (-not $moduleContent.Contains('[Console]::ReadKey($true)') -or -not $moduleContent.Contains("NodePath.Replace")) {
+          if (-not $presentationContent.Contains('[Console]::ReadKey($true)') -or -not $moduleContent.Contains("NodePath.Replace")) {
             throw "La saisie masquée et la normalisation des chemins stdio doivent rester testées."
           }
           foreach ($scriptPath in $scriptPaths) {
