@@ -189,10 +189,14 @@ function Resolve-PowerShellMcpExecutable {
     $configuredPath = $env:POWERSHELL_MCP_EXECUTABLE
     if (-not [string]::IsNullOrWhiteSpace($configuredPath)) {
         $configuredPath = [Environment]::ExpandEnvironmentVariables($configuredPath.Trim('"'))
-        if (-not (Test-Path -LiteralPath $configuredPath -PathType Leaf)) {
-            throw "POWERSHELL_MCP_EXECUTABLE ne pointe pas vers un fichier PowerShell existant : $configuredPath"
+        if (Test-Path -LiteralPath $configuredPath -PathType Leaf) {
+            return [IO.Path]::GetFullPath($configuredPath)
         }
-        return [IO.Path]::GetFullPath($configuredPath)
+        $configuredCommand = Get-Command $configuredPath -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $configuredCommand -and (Test-Path -LiteralPath $configuredCommand.Source -PathType Leaf)) {
+            return [IO.Path]::GetFullPath($configuredCommand.Source)
+        }
+        throw "POWERSHELL_MCP_EXECUTABLE ne correspond pas à un exécutable PowerShell accessible : $configuredPath"
     }
 
     if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
