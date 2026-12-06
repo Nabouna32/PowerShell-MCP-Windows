@@ -596,7 +596,7 @@ function Resolve-PowerShellMcpExecutable {
             return [IO.Path]::GetFullPath($currentExecutable)
         }
     }
-    catch { }
+    catch { Write-Verbose "Le processus PowerShell courant n'a pas pu être identifié." }
 
     $legacyExecutable = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     if (Test-Path -LiteralPath $legacyExecutable -PathType Leaf) { return [IO.Path]::GetFullPath($legacyExecutable) }
