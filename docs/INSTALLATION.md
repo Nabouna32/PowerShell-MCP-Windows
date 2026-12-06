@@ -34,8 +34,6 @@ Après Setup, les fichiers locaux ressemblent à ceci :
     ├── Start.cmd
     ├── package.json
     ├── package-lock.json
-    ├── .npmrc
-    ├── .npm-cache/
     ├── node_modules/
     ├── src/
     ├── scripts/
