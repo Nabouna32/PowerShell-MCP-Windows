@@ -180,6 +180,28 @@ try {
     Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_CONFIG)) "Une configuration tunnel utilisateur a été conservée."
     Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE)) "Un profil tunnel utilisateur a été conservé."
     Assert-True (-not (Test-Path Env:TUNNEL_CLIENT_PROFILE_FILE)) "Un fichier de profil tunnel utilisateur a été conservé."
+
+    $portableFixture = Join-Path $temporaryRoot "portable-runtime"
+    New-Item -ItemType Directory -Path (Join-Path $portableFixture "profiles"), (Join-Path $portableFixture "state"), (Join-Path $portableFixture "temp") -Force | Out-Null
+    Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture -Portable
+    Assert-True ($env:TUNNEL_CLIENT_PROFILE_DIR -eq (Join-Path $portableFixture "profiles")) "Le mode portable n'a pas placé les profils tunnel dans le dossier choisi."
+    Assert-True ($env:TUNNEL_CLIENT_STATE_DIR -eq (Join-Path $portableFixture "state")) "Le mode portable n'a pas placé l'état tunnel dans le dossier choisi."
+    $portableOriginalEnvironment = @{}
+    foreach ($variable in Get-ChildItem Env:) {
+        $portableOriginalEnvironment[$variable.Name] = $variable.Value
+    }
+    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $portableFixture -Portable
+    Assert-True ($env:TEMP -eq (Join-Path $portableFixture "temp")) "Le mode portable n'a pas utilisé son dossier temporaire."
+    Assert-True ($env:TMP -eq (Join-Path $portableFixture "temp")) "Le mode portable n'a pas utilisé son dossier temporaire TMP."
+    foreach ($variable in Get-ChildItem Env:) {
+        if (-not $portableOriginalEnvironment.ContainsKey($variable.Name)) {
+            Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
+        }
+    }
+    foreach ($name in $portableOriginalEnvironment.Keys) {
+        Set-Item -Path ("Env:" + $name) -Value $portableOriginalEnvironment[$name] -ErrorAction Stop
+    }
+
     foreach ($name in $tunnelEnvironmentNames) {
         if ($originalTunnelEnvironment.ContainsKey($name)) {
             Set-Item -Path ("Env:" + $name) -Value $originalTunnelEnvironment[$name]
