@@ -162,8 +162,8 @@ try {
     }
     finally {
         Pop-Location
+        Protect-PowerShellMcpRuntime -Path $appRoot
     }
-    Protect-PowerShellMcpRuntime -Path $appRoot
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
@@ -276,18 +276,18 @@ try {
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
         $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
 
         $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
         if ($doctorExitCode -ne 0) {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
 
         Write-Information -MessageData "" -InformationAction Continue
         Write-Information -MessageData "Installation terminée dans Program Files. Start.cmd peut être lancé depuis le dépôt ou l'installation protégée." -InformationAction Continue
