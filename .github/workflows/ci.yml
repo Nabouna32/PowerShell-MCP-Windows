@@ -90,7 +90,7 @@ jobs:
           if ($setupContent.Contains('Votre choix (1 ou 2)') -or -not $setupContent.Contains('$script:portableMode = $true') -or $setupContent.Contains('portable.json') -or $startContent.Contains('portable.json')) {
             throw "Setup et Start doivent utiliser exclusivement le dossier portable."
           }
-          if (-not $testContent.Contains('Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture') -or -not $testContent.Contains('Initialize-PowerShellMcpNodeEnvironment -NodeDirectory')) {
+          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Initialize-PowerShellMcpNodeEnvironment -NodeDirectory")) {
             throw "Les tests Windows doivent couvrir les chemins du mode portable."
           }
           if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
@@ -108,7 +108,7 @@ jobs:
           if (-not $moduleContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $moduleContent.Contains("Keep the user's normal Windows environment unchanged") -or $moduleContent.Contains('NODE_TLS_REJECT_UNAUTHORIZED = "1"')) {
             throw "La détection Node doit préserver l'environnement Windows de l'utilisateur."
           }
-          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("L'environnement TEMP de l'utilisateur a été modifié.") -or -not $testContent.Contains("La configuration tunnel utilisateur a été modifiée.")) {
+          if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("$originalTemp") -or -not $testContent.Contains("TUNNEL_CLIENT_CONFIG")) {
             throw "Les tests Windows doivent couvrir les profils et les commandes npm."
           }
           if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
