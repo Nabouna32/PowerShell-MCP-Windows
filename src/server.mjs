@@ -27,7 +27,7 @@ function createServer() {
     "powershell_execute",
     {
       title: "Exécuter PowerShell",
-      description: "Exécute un script PowerShell arbitraire sur le PC Windows avec les droits du processus MCP. Si le serveur a été lancé en administrateur, le script dispose des droits administrateur complets. Aucune liste blanche de commandes n'est appliquée. Quatre commandes au maximum peuvent s'exécuter simultanément ; les appels supplémentaires sont refusés explicitement.",
+      description: "Exécute un script PowerShell arbitraire sur le PC Windows avec les droits du processus MCP. Si le serveur a été lancé en administrateur, le script dispose des droits administrateur complets. Aucune liste blanche de commandes n'est appliquée. Plusieurs commandes peuvent s'exécuter simultanément.",
       inputSchema: z.object({
         script: z.string().min(1).describe("Script PowerShell complet à exécuter."),
         workingDirectory: z.string().min(1).optional().describe("Chemin facultatif vers un répertoire existant ; un fichier ou un chemin absent est refusé."),
