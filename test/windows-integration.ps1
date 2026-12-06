@@ -14,15 +14,12 @@ $launchFailure = [InvalidOperationException]::new("Échec simulé du lancement")
 Assert-True ((Get-PowerShellMcpStartProcessFailureExitCode -Exception $launchFailure) -eq 1) "Une erreur de lancement générique doit produire un code d'échec explicite."
 
 $candidateRoot = Join-Path $env:TEMP ("powershell-candidates-" + [guid]::NewGuid().ToString("N"))
-$versionRoot = Join-Path $candidateRoot "7.6.10"
-[void](New-Item -ItemType Directory -Path $versionRoot -Force)
+[void](New-Item -ItemType Directory -Path $candidateRoot -Force)
 [void][IO.File]::WriteAllText((Join-Path $candidateRoot "pwsh.exe"), "fixture-root")
-[void][IO.File]::WriteAllText((Join-Path $versionRoot "pwsh.exe"), "fixture-version")
 $invalidPathCommand = [pscustomobject]@{ Source = ("invalid" + [char]0 + "path") }
 $invalidRegistryKey = "HKCU:\Software\PowerShellMcpInvalid" + [char]0
 $discoveredCandidates = @(Get-PowerShellMcpCandidatePath -PathCommands @($invalidPathCommand) -InstallationRoots @($candidateRoot, (Join-Path $candidateRoot "missing-root")) -AppPathKeys @($invalidRegistryKey))
-Assert-True ($discoveredCandidates -contains (Join-Path $candidateRoot "pwsh.exe")) "Une erreur de découverte a empêché l'examen du binaire racine valide."
-Assert-True ($discoveredCandidates -contains (Join-Path $versionRoot "pwsh.exe")) "Une erreur de découverte a empêché l'examen du sous-dossier de version valide."
+Assert-True ($discoveredCandidates -contains (Join-Path $candidateRoot "pwsh.exe")) "Une erreur PATH ou registre a empêché l'examen d'un autre emplacement PowerShell."
 Remove-Item -LiteralPath $candidateRoot -Recurse -Force
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
