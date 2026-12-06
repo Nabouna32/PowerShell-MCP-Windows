@@ -1,7 +1,7 @@
 # Installation et démarrage
 
 Version : 1.1.6  
-Dernière mise à jour : 2026-12-06 01:37:40 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 01:46:23 (Europe/Paris)
 
 Ce guide décrit l'installation sur un PC Windows. Il complète le [README](../README.md).
 
@@ -35,7 +35,7 @@ Consultez le [guide officiel Secure MCP Tunnel](https://developers.openai.com/ap
 6. Setup copie les scripts, modules, serveur Node.js, manifestes et dépendances, lanceurs, client tunnel, profils, état et dossier temporaire du tunnel dans %ProgramFiles%\PowerShell-MCP-Windows. Les permissions sont réglées pour que SYSTEM et Administrateurs puissent modifier le runtime, tandis que les utilisateurs ordinaires disposent uniquement de lecture/exécution.
 7. Le programme sélectionne Node.js 22 ou supérieur depuis une installation machine sous Program Files, vérifie les permissions de node.exe et de npm.cmd, puis exécute `npm.cmd ci --ignore-scripts --no-audit --no-fund` dans le dossier applicatif protégé. La CI bloque l'ajout de hooks d'installation aux dépendances ou au projet. Les installations Node.js du profil utilisateur sont rejetées.
 8. Il ne télécharge et n'installe aucune version PowerShell. Si aucun PowerShell 7 compatible et protégé n'est détecté, Windows PowerShell 5.1 est utilisé.
-9. Il lit le manifeste protégé `scripts/component-versions.json`, sélectionne l'archive tunnel-client épinglée pour l'architecture Windows et vérifie son SHA-256 avant toute copie. Il ne consulte pas la release « latest » et n'utilise pas le digest de l'API comme empreinte de confiance.
+9. Il copie le manifeste `scripts/component-versions.json` sous Program Files, puis lit uniquement cette copie protégée pour sélectionner l'archive tunnel-client épinglée pour l'architecture Windows et vérifier son SHA-256 avant toute copie. Il ne consulte pas la release « latest » et n'utilise pas le digest de l'API comme empreinte de confiance.
 10. Il utilise CONTROL_PLANE_TUNNEL_ID si cette variable est définie, sinon il demande l'identifiant du tunnel. La clé runtime est toujours demandée dans une invite masquée ; elle n'est jamais affichée en clair.
 11. La clé runtime est protégée avec DPAPI .NET en portée CurrentUser. La configuration et le secret restent hors du dépôt, dans le profil Windows courant. La configuration mémorise le chemin du Node.js utilisé pour vérifier la commande MCP du profil.
 12. Le programme crée ou met à jour le profil local powershell-recovery, puis vérifie sa configuration avec tunnel-client doctor. À la fin, la fenêtre d'installation affiche le résultat et attend une touche avant de se fermer.
