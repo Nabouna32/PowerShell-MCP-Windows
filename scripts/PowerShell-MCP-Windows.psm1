@@ -197,9 +197,10 @@ function Assert-PowerShellMcpTrustedPath {
     $writableSids = @($identity.User.Value)
     foreach ($group in $identity.Groups) { $writableSids += $group.Value }
     $writableSids = @($writableSids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544") } | Select-Object -Unique)
-    $writeRights = [Security.AccessControl.FileSystemRights]::Write -bor
-        [Security.AccessControl.FileSystemRights]::Modify -bor
-        [Security.AccessControl.FileSystemRights]::FullControl -bor
+    $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor
+        [Security.AccessControl.FileSystemRights]::AppendData -bor
+        [Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+        [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
         [Security.AccessControl.FileSystemRights]::Delete -bor
         [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
         [Security.AccessControl.FileSystemRights]::ChangePermissions -bor

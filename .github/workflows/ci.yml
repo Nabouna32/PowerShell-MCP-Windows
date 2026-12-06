@@ -67,8 +67,8 @@ jobs:
           if (-not $setupLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")) {
             throw "Les lanceurs CMD doivent appeler Windows PowerShell par son chemin système explicite."
           }
-          if (-not $setupLauncherContent.Contains("%ProgramFiles%\PowerShell-MCP-Windows") -or -not $startLauncherContent.Contains("%ProgramFiles%\PowerShell-MCP-Windows")) {
-            throw "Les lanceurs CMD doivent déléguer au runtime protégé dans Program Files."
+          if (-not $setupLauncherContent.Contains("%PROGRAM_FILES_ROOT%\PowerShell-MCP-Windows") -or -not $startLauncherContent.Contains("%PROGRAM_FILES_ROOT%\PowerShell-MCP-Windows") -or -not $setupLauncherContent.Contains("ProgramW6432") -or -not $startLauncherContent.Contains("ProgramW6432")) {
+            throw "Les lanceurs CMD doivent déléguer au runtime protégé dans le vrai répertoire Program Files."
           }
           if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
             throw "Le chemin du moteur PowerShell ne doit plus être figé dans config.json."
