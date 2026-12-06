@@ -439,6 +439,14 @@ function Resolve-PowerShellMcpNodeRuntime {
     throw "Aucun Node.js 22 ou supérieur dans un emplacement protégé sous Program Files n'a été détecté. Installez Node.js pour tous les utilisateurs, puis relancez Setup.cmd."
 }
 
+function Test-MicrosoftPowerShellSigner {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Certificate)
+
+    if ($null -eq $Certificate) { return $false }
+    return ($Certificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ceq "Microsoft Corporation")
+}
+
 function Assert-MicrosoftPowerShellExecutable {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
@@ -449,7 +457,7 @@ function Assert-MicrosoftPowerShellExecutable {
 
     $trustedPath = Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots ((Get-PowerShellMcpProgramFilesRootCollection) + @((Get-PowerShellMcpWindowsRoot)))
     $signature = Get-AuthenticodeSignature -FilePath $trustedPath
-    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+    if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Certificate $signature.SignerCertificate)) {
         throw "Le binaire PowerShell $Path ne possède pas une signature Microsoft valide."
     }
 
@@ -828,4 +836,4 @@ function Exit-PowerShellMcpRuntimeLock {
     $Lock.Dispose()
 }
 
-Export-ModuleMember -Function Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
+Export-ModuleMember -Function Test-MicrosoftPowerShellSigner, Get-PowerShellMcpProgramFilesRoot, Get-PowerShellMcpProgramFilesRootCollection, Get-PowerShellMcpWindowsRoot, Enter-PowerShellMcpRuntimeLock, Exit-PowerShellMcpRuntimeLock, Stop-PowerShellMcpProcessTree, Read-MaskedInput, Protect-LocalSecret, Unprotect-LocalSecret, Read-TunnelConfiguration, Test-PowerShellMcpPathWithinRoot, Assert-PowerShellMcpTrustedPath, Assert-PowerShellMcpTrustedExecutable, Assert-PowerShellMcpTrustedTree, Protect-PowerShellMcpRuntime, Install-PowerShellMcpRuntime, Resolve-PowerShellMcpNodeRuntime, Initialize-PowerShellMcpNodeEnvironment, Initialize-PowerShellMcpTunnelEnvironment, Assert-MicrosoftPowerShellExecutable, Get-PowerShellMcpVersionStatus, Select-PowerShellMcpVersion, Get-PowerShellMcpCandidatePath, Resolve-PowerShellMcpExecutable, Get-McpCommandLine, ConvertTo-WindowsCommandLineArgument, Invoke-TunnelClient, Get-FileSha256, Assert-FileSha256
