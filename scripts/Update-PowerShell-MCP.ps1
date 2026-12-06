@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$NodePath,
     [Parameter(Mandatory)][string]$NpmPath,
     [Parameter(Mandatory)][string]$ModulePath,
+    [string]$MinimumVersion,
     [switch]$Portable,
     [switch]$Confirmed,
     [switch]$LoadFunctionsOnly
@@ -288,6 +289,11 @@ try {
     if ($release.draft -or $release.prerelease -or $release.tag_name -notmatch "^v(?<version>\d+\.\d+\.\d+)$") { throw "La dernière Release officielle ne respecte pas le format de version stable attendu." }
     $latestVersionText = $Matches.version
     $latestVersion = [version]$latestVersionText
+    if (-not [string]::IsNullOrWhiteSpace($MinimumVersion)) {
+        if ($MinimumVersion -notmatch "^\\d+\\.\\d+\\.\\d+$" -or $latestVersion -lt [version]$MinimumVersion) {
+            throw "La dernière Release officielle est plus ancienne que la version minimale demandée par Setup."
+        }
+    }
     if ($latestVersion -le $currentVersion) {
         Write-UpdateMessage "Version installée : $($currentMetadata.version). Aucune mise à jour stable disponible."
         return
