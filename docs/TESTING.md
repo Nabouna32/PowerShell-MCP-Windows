@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.2  
-Dernière mise à jour : 2026-12-06 07:19:45 (Europe/Paris)
+Version : 1.2.3  
+Dernière mise à jour : 2026-12-06 07:24:11 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -66,11 +66,11 @@ Les environnements PowerShell vérifiés par la CI actuelle et les validations h
 | PowerShell 7 | 7.6.6 LTS | Version explicitement téléchargée, vérifiée par SHA-256 épinglé, puis utilisée pour les tests d'intégration et MCP |
 | PowerShell 7 | 7.0.0 et 7.7.0 | Versions vérifiées dans les PR précédentes |
 
-La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont le package MSI x64 est épinglé par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt. L'empreinte attendue est figée dans le dépôt et comparée au package MSI téléchargé ; sa valeur initiale provient du digest publié par la release GitHub officielle. Ce contrôle détecte une modification ultérieure de l'asset, mais ne constitue pas une attestation cryptographique indépendante de cette source.
+La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont le archive ZIP x64 est épinglé par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt. L'empreinte attendue est figée dans le dépôt et comparée au archive ZIP téléchargée ; sa valeur initiale provient du digest publié par la release GitHub officielle. Ce contrôle détecte une modification ultérieure de l'asset, mais ne constitue pas une attestation cryptographique indépendante de cette source.
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
-Le job PowerShell 7.6.6 installe le package MSI vérifié sous Program Files avec le mécanisme officiel d'installation, afin que les contrôles de confiance évaluent un moteur installé et protégé comme sur un poste Windows.
+Le job PowerShell 7.6.6 extrait l'archive ZIP vérifiée dans le répertoire officiel Program Files\\PowerShell\\7.6.6, retire son blocage Internet après vérification de l'empreinte et applique des ACL protégées. Les contrôles de confiance valident ainsi le chemin, le propriétaire, les permissions et la signature du moteur.
 
 Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
