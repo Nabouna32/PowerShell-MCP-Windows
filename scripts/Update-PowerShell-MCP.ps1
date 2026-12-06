@@ -140,7 +140,7 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot)
+    param([string]$ExtractedRoot, [string]$StageRoot, [switch]$Portable)
     $stageApp = Join-Path $StageRoot "application"
     if (-not $Portable) {
         New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
@@ -305,7 +305,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Portable:$Portable
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Portable:$Portable -Portable:$Portable
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }
