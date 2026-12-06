@@ -149,8 +149,6 @@ function Install-VerifiedRelease {
     }
     else { $stageApp = $ExtractedRoot }
 
-    Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $npmConfigPath = Join-Path $stageApp ".npmrc"
     $npmCachePath = Join-Path $stageApp ".npm-cache"
     [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
@@ -217,24 +215,7 @@ function Install-VerifiedRelease {
             $completed.Add([pscustomobject]@{ Target = $replacement.Target; Backup = $backupPath; HadBackup = $hadBackup })
             Move-Item -LiteralPath $replacement.Source -Destination $replacement.Target
         }
-        if ($Portable) {
-            $markerPath = Join-Path $RuntimeRoot "portable.json"
-            $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
-            if ($marker.mode -ne "portable") { throw "Le marqueur portable a changé pendant la mise à jour." }
-            $marker.version = $Version
-            $markerTemporaryPath = $markerPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
-            try {
-                $marker | ConvertTo-Json | Set-Content -LiteralPath $markerTemporaryPath -Encoding UTF8
-                Move-Item -LiteralPath $markerTemporaryPath -Destination $markerPath -Force
-            }
-            finally {
-                if (Test-Path -LiteralPath $markerTemporaryPath -PathType Leaf) { Remove-Item -LiteralPath $markerTemporaryPath -Force }
-            }
-        }
-        else {
-            Protect-PowerShellMcpRuntime -Path $RuntimeRoot
-            Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
-        }
+        # The portable folder is the only supported installation layout.
     }
     catch {
         $updateError = $_
@@ -258,8 +239,6 @@ function Install-VerifiedRelease {
 
 if ($LoadFunctionsOnly) { return }
 
-Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
 $script:preserveUpdateWorkRoot = $false
 $currentPackagePath = Join-Path $AppRoot "package.json"
 if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
@@ -276,7 +255,7 @@ if (-not $Portable) {
 }
 
 try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $releaseApiUrl = "https://api.github.com/repos/Nabouna32/PowerShell-MCP-Windows/releases/latest"
     try {
         $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -UserAgent "PowerShell-MCP-Windows-Updater" -Method Get -TimeoutSec 15

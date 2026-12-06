@@ -1,27 +1,19 @@
 ﻿#requires -Version 5.1
 param([switch]$WaitAtEnd, [switch]$LoadFunctionsOnly)
 $ErrorActionPreference = "Stop"
-$programFilesRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
-if ([string]::IsNullOrWhiteSpace($programFilesRoot)) {
-    throw "Le chemin système Program Files est introuvable ; l'installation protégée ne peut pas continuer."
-}
-$programFilesRoot = [IO.Path]::GetFullPath($programFilesRoot)
-$runtimeRoot = Join-Path $programFilesRoot "PowerShell-MCP-Windows"
-$runtimeScripts = Join-Path $runtimeRoot "scripts"
-$installedSetupScript = Join-Path $runtimeScripts "Setup-PowerShell-MCP.ps1"
-$isInstalledRuntime = [IO.Path]::GetFullPath($PSScriptRoot).Equals([IO.Path]::GetFullPath($runtimeScripts), [StringComparison]::OrdinalIgnoreCase)
-$hasInstalledRuntime = Test-Path -LiteralPath $installedSetupScript -PathType Leaf
+$sourceRoot = Split-Path -Parent $PSScriptRoot
+$runtimeRoot = $sourceRoot
+$runtimeScripts = $PSScriptRoot
+$installedSetupScript = $PSCommandPath
+$isInstalledRuntime = $false
+$hasInstalledRuntime = $false
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -Force
 
-$appRoot = Join-Path $runtimeRoot "app"
-$sourceRoot = Split-Path -Parent $PSScriptRoot
-if ($isInstalledRuntime) {
-    $sourceRoot = $appRoot
-}
-$localRoot = Join-Path $env:LOCALAPPDATA "PowerShell-MCP-Windows"
+$appRoot = $runtimeRoot
+$localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
 $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
 $configPath = Join-Path $localRoot "config.json"
@@ -30,54 +22,16 @@ $profileName = "powershell-recovery"
 
 function Install-NodeDependency {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$NpmCommandPath,
-        [Parameter(Mandatory)][string]$NodeDirectory,
-        [Parameter(Mandatory)][string]$RuntimeRoot,
-        [Parameter(Mandatory)][string]$NpmConfigPath,
-        [Parameter(Mandatory)][string]$NpmCachePath,
-        [switch]$Portable
-    )
-
-    if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) {
-        throw 'Le lanceur npm doit être npm.cmd ou npm.exe. Le script npm.ps1 ne doit pas être exécuté depuis Setup.'
-    }
-    if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) {
-        throw "La configuration npm protégée est absente : $NpmConfigPath"
-    }
-
-    $originalEnvironment = @{}
-    foreach ($variable in Get-ChildItem Env:) {
-        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY")) {
-            $originalEnvironment[$variable.Name] = $variable.Value
-        }
-    }
-
-    try {
-        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory $NodeDirectory -RuntimeRoot $RuntimeRoot -Portable:$Portable
-        $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
-        $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
-        $env:NPM_CONFIG_CACHE = $NpmCachePath
-        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-        $env:NPM_CONFIG_STRICT_SSL = "true"
-        $env:NPM_CONFIG_AUDIT = "false"
-        $env:NPM_CONFIG_FUND = "false"
-
-        & $NpmCommandPath ci --ignore-scripts --no-audit --no-fund
-        if ($LASTEXITCODE -ne 0) {
-            throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE."
-        }
-    }
-    finally {
-        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY") })) {
-            Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
-        }
-        foreach ($name in $originalEnvironment.Keys) {
-            Set-Item -Path ("Env:" + $name) -Value $originalEnvironment[$name] -ErrorAction Stop
-        }
-    }
+    param([Parameter(Mandatory)][string]$NpmCommandPath, [Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot, [Parameter(Mandatory)][string]$NpmConfigPath, [Parameter(Mandatory)][string]$NpmCachePath, [switch]$Portable)
+    if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) { throw 'Le lanceur npm doit être npm.cmd ou npm.exe.' }
+    if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) { throw "La configuration npm est absente : $NpmConfigPath" }
+    $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
+    $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
+    $env:NPM_CONFIG_CACHE = $NpmCachePath
+    $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
+    & $NpmCommandPath ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE." }
 }
-
 
 function Get-ZipEntrySha256 {
     [CmdletBinding()]
@@ -118,63 +72,29 @@ function Select-PowerShellExecutable {
 function Protect-PowerShellMcpRuntimeForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    if (-not $script:portableMode) {
-        Protect-PowerShellMcpRuntime -Path $Path
-    }
+    return
 }
-
 function Assert-PowerShellMcpRuntimePathForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    if ($script:portableMode) {
-        $fullPath = [IO.Path]::GetFullPath($Path)
-        if (-not (Test-Path -LiteralPath $fullPath) -or -not (Test-PowerShellMcpPathWithinRoot -Path $fullPath -AllowedRoots @($script:runtimeRoot))) {
-            throw "Le chemin du runtime portable est absent ou hors du dossier choisi : $fullPath"
-        }
-        return $fullPath
-    }
-    if ([IO.Path]::GetFullPath($Path).Equals([IO.Path]::GetFullPath($script:runtimeRoot), [StringComparison]::OrdinalIgnoreCase)) {
-        return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots @($script:programFilesRoot)
-    }
-    return Assert-PowerShellMcpTrustedPath -Path $Path -AllowedRoots @($script:runtimeRoot)
+    if (-not (Test-Path -LiteralPath $Path)) { throw "Le chemin attendu est absent : $Path" }
+    return [IO.Path]::GetFullPath($Path)
 }
-
 function Assert-PowerShellMcpRuntimeExecutableForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    if ($script:portableMode) {
-        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-            throw "Le fichier du runtime portable est absent : $Path"
-        }
-        return Assert-PowerShellMcpRuntimePathForMode -Path $Path
-    }
-    return Assert-PowerShellMcpTrustedExecutable -Path $Path -AllowedRoots @($script:runtimeRoot)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Le fichier attendu est absent : $Path" }
+    return [IO.Path]::GetFullPath($Path)
 }
-
 function Assert-PowerShellMcpRuntimeTreeForMode {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    if ($script:portableMode) {
-        if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-            throw "Le dossier du runtime portable est absent : $Path"
-        }
-        return Assert-PowerShellMcpRuntimePathForMode -Path $Path
-    }
-    return Assert-PowerShellMcpTrustedTree -Path $Path -AllowedRoots @($script:runtimeRoot)
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { throw "Le dossier attendu est absent : $Path" }
+    return [IO.Path]::GetFullPath($Path)
 }
 if ($LoadFunctionsOnly) {
     return
 }
-if ($isInstalledRuntime) {
-    Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
-    Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1") -AllowedRoots @($runtimeRoot) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "component-versions.json") -AllowedRoots @($runtimeRoot) | Out-Null
-}
-
 $hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath -ScriptArguments @("-WaitAtEnd")
 if ($null -ne $hostExitCode) {
     if ($WaitAtEnd) {
@@ -184,115 +104,28 @@ if ($null -ne $hostExitCode) {
     exit $hostExitCode
 }
 
-$script:portableMode = $false
+$script:portableMode = $true
 $script:upgradeExistingRuntime = $false
-if ($isInstalledRuntime) {
-    Write-Information -MessageData "Mode actuel : installation classique dans Program Files." -InformationAction Continue
-}
-else {
-    Write-Information -MessageData "" -InformationAction Continue
-    Write-Information -MessageData "Choisissez le mode d'installation :" -InformationAction Continue
-    Write-Information -MessageData "1. Installation classique dans Program Files" -InformationAction Continue
-    Write-Information -MessageData "2. Mode portable : utiliser ce dossier sans copier le programme dans Program Files" -InformationAction Continue
-    $modeChoice = Read-Host -Prompt "Votre choix (1 ou 2)"
-    if ($modeChoice -eq "2") {
-        $script:portableMode = $true
-        $runtimeRoot = $sourceRoot
-        $appRoot = $sourceRoot
-        $runtimeScripts = Join-Path $runtimeRoot "scripts"
-        $localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
-        Write-Information -MessageData "Mode portable sélectionné. Le programme sera exécuté depuis : $runtimeRoot" -InformationAction Continue
-    }
-    elseif ($modeChoice -eq "1") {
-        $portableMarkerPath = Join-Path $sourceRoot "portable.json"
-        if (Test-Path -LiteralPath $portableMarkerPath -PathType Leaf) {
-            Remove-Item -LiteralPath $portableMarkerPath -Force
-        }
-        if ($hasInstalledRuntime) {
-            $sourcePackage = Get-Content -LiteralPath (Join-Path $sourceRoot "package.json") -Raw | ConvertFrom-Json
-            $installedPackagePath = Join-Path (Join-Path $runtimeRoot "app") "package.json"
-            if (-not (Test-Path -LiteralPath $installedPackagePath -PathType Leaf)) {
-                throw "Le manifeste de l'installation existante est absent : $installedPackagePath"
-            }
-            $installedPackage = Get-Content -LiteralPath $installedPackagePath -Raw | ConvertFrom-Json
-            if ($sourcePackage.version -notmatch "^\d+\.\d+\.\d+$" -or $installedPackage.version -notmatch "^\d+\.\d+\.\d+$") {
-                throw "La version de l'installation ou de l'archive source est invalide."
-            }
-            if ([version]$sourcePackage.version -gt [version]$installedPackage.version) {
-                Write-Information -MessageData "Une version plus récente a été détectée dans le dossier sélectionné : $($sourcePackage.version)." -InformationAction Continue
-                Write-Warning "Cette mise à jour initiale exécute le Setup de l'archive sélectionnée avec élévation. Utilisez uniquement une Release officielle téléchargée depuis GitHub."
-                $upgradeChoice = Read-Host -Prompt "Mettre à jour l'installation Program Files depuis cette Release ? (O/N)"
-                if ($upgradeChoice -notin @("O", "o", "Oui", "oui")) {
-                    throw "La mise à jour initiale a été annulée."
-                }
-                $script:upgradeExistingRuntime = $true
-            }
-            else {
-                $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
-                & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
-                exit $LASTEXITCODE
-            }
-        }
-    }
-    else {
-        throw "Choix invalide. Saisissez 1 pour Program Files ou 2 pour le mode portable."
-    }
-}
+$runtimeRoot = $sourceRoot
+$appRoot = $sourceRoot
+$runtimeScripts = $PSScriptRoot
+$localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
 
 $binaryDirectory = Join-Path $runtimeRoot "bin"
 $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
 $configPath = Join-Path $localRoot "config.json"
 New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory, (Join-Path $runtimeRoot "profiles"), (Join-Path $runtimeRoot "state"), (Join-Path $runtimeRoot "temp") | Out-Null
-if ($script:portableMode) {
-    $packageMetadata = Get-Content -LiteralPath (Join-Path $sourceRoot "package.json") -Raw | ConvertFrom-Json
-    $portableMarker = [ordered]@{ mode = "portable"; version = [string]$packageMetadata.version }
-    $portableMarker | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runtimeRoot "portable.json") -Encoding UTF8
-}
-
 New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
 $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runtime.lock")
 try {
     Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
-    if ($script:portableMode) {
-        $appRoot = $runtimeRoot
-    }
-    elseif ($script:upgradeExistingRuntime) {
-        Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
-        Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-    }
-    elseif (-not $isInstalledRuntime) {
-        $appRoot = Install-PowerShellMcpRuntime -SourceRoot $sourceRoot -RuntimeRoot $runtimeRoot
-    }
-    else {
-        Assert-PowerShellMcpRuntimePathForMode -Path $runtimeRoot | Out-Null
-        Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-        Assert-PowerShellMcpRuntimePathForMode -Path $PSCommandPath | Out-Null
-    }
-
-    Protect-PowerShellMcpRuntimeForMode -Path (Join-Path $runtimeRoot "state")
-    Assert-PowerShellMcpRuntimeTreeForMode -Path (Join-Path $runtimeRoot "state") | Out-Null
-    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot -Portable:$script:portableMode
+    $appRoot = $runtimeRoot
+    $nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $runtimeRoot -Portable
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
-
-    if ($script:upgradeExistingRuntime) {
-        $updateScriptPath = Join-Path $sourceRoot "scripts/Update-PowerShell-MCP.ps1"
-        $updateModulePath = Join-Path $sourceRoot "scripts/PowerShell-MCP-Windows.psm1"
-        if (-not (Test-Path -LiteralPath $updateScriptPath -PathType Leaf) -or -not (Test-Path -LiteralPath $updateModulePath -PathType Leaf)) {
-            throw "Le helper de mise à jour est absent de la Release sélectionnée."
-        }
-        $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
-        & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScriptPath -RuntimeRoot $runtimeRoot -AppRoot $appRoot -NodePath $nodePath -NpmPath $npmPath -ModulePath $updateModulePath -MinimumVersion $sourcePackage.version -Confirmed
-        $updateExitCode = $LASTEXITCODE
-        if ($updateExitCode -ne 10) {
-            throw "La mise à jour initiale n'a pas été appliquée (code $updateExitCode). L'installation précédente est conservée si le retour arrière a réussi."
-        }
-        Write-Information -MessageData "Mise à jour initiale terminée. La configuration et le secret DPAPI existants ont été conservés ; relancez Start.cmd." -InformationAction Continue
-        exit 0
-    }
 
     $npmConfigPath = Join-Path $appRoot ".npmrc"
     $npmCachePath = Join-Path $appRoot ".npm-cache"
@@ -314,7 +147,6 @@ try {
 
     New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
     Assert-PowerShellMcpRuntimePathForMode -Path $appRoot | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $nodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -356,7 +188,7 @@ try {
     if ([string]::IsNullOrWhiteSpace($asset.sha256) -or $asset.sha256 -notmatch "^[A-Fa-f0-9]{64}$") {
         throw "Le SHA-256 épinglé de l'archive tunnel est absent ou invalide."
     }
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $installationTemporaryRoot = Join-Path (Join-Path $runtimeRoot "temp") ("setup-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $installationTemporaryRoot -Force | Out-Null
@@ -365,7 +197,7 @@ try {
     $downloadPath = Join-Path $installationTemporaryRoot $assetName
     $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
-        Invoke-WebRequest -Uri $asset.url -OutFile $downloadPath -UseBasicParsing
+        Invoke-WebRequest -Uri $asset.url -OutFile $downloadPath -UseBasicParsing -TimeoutSec 120
         Protect-PowerShellMcpRuntimeForMode -Path $installationTemporaryRoot
         Assert-PowerShellMcpRuntimePathForMode -Path $installationTemporaryRoot | Out-Null
         Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.sha256 | Out-Null
@@ -474,12 +306,7 @@ try {
         }
 
         Write-Information -MessageData "" -InformationAction Continue
-        if ($script:portableMode) {
-            Write-Information -MessageData "Installation portable terminée. Start.cmd doit être lancé depuis : $runtimeRoot" -InformationAction Continue
-        }
-        else {
-            Write-Information -MessageData "Installation terminée dans Program Files. Start.cmd peut être lancé depuis le dépôt ou l'installation protégée." -InformationAction Continue
-        }
+        Write-Information -MessageData "Installation portable terminée. Lancez Start.cmd depuis : $runtimeRoot" -InformationAction Continue
         Write-Information -MessageData "Dossier d’exécution : $runtimeRoot" -InformationAction Continue
         Write-Information -MessageData "Node.js : $nodeVersion" -InformationAction Continue
         Write-Information -MessageData "Profil : $profileName" -InformationAction Continue

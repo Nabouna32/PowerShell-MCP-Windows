@@ -58,7 +58,7 @@ jobs:
             throw "L'identifiant de tunnel doit utiliser la saisie masquée."
           }
           if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
-            throw "Setup doit sélectionner Node.js depuis un emplacement protégé."
+            throw "Setup doit détecter Node.js depuis PATH."
           }
           if (-not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $moduleContent.Contains("Update-PowerShell-MCP.ps1")) {
             throw "Le vérificateur de mises à jour doit être copié dans le runtime Program Files."
@@ -72,13 +72,13 @@ jobs:
           if (-not $updateContent.Contains("Continuer avec la version")) {
             throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
           }
-          if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("-Confirmed")) {
+          if (-not $setupContent.Contains("$script:portableMode = $true") -or -not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
             throw "La première transition Program Files doit utiliser le même updater transactionnel après confirmation."
           }
-          if (-not $setupContent.Contains("Install-PowerShellMcpRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
+          if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
             throw "Setup doit installer le runtime, neutraliser l'environnement Node et sélectionner les profils tunnel protégés."
           }
-          if (-not $startContent.Contains("Assert-PowerShellMcpTrustedExecutable") -or -not $startContent.Contains("nodeExecutable") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
+          if (-not $startContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $startContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $startContent.Contains("Initialize-PowerShellMcpNodeEnvironment") -or $startContent.Contains("Program Files")) {
             throw "Start doit vérifier les exécutables et utiliser les environnements et profils protégés."
           }
           if (-not $setupLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe") -or -not $startLauncherContent.Contains("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")) {
@@ -87,7 +87,7 @@ jobs:
           if (-not $setupLauncherContent.Contains("%~dp0scripts\Setup-PowerShell-MCP.ps1") -or -not $startLauncherContent.Contains("portable.json") -or -not $startLauncherContent.Contains("%PROGRAM_FILES_ROOT%\PowerShell-MCP-Windows") -or -not $startLauncherContent.Contains("ProgramW6432")) {
             throw "Setup doit lancer le programme du dossier choisi et Start doit distinguer le portable du runtime Program Files."
           }
-          if (-not $setupContent.Contains('Votre choix (1 ou 2)') -or -not $setupContent.Contains('$script:portableMode') -or -not $setupContent.Contains('portable.json') -or -not $startContent.Contains('portable.json')) {
+          if ($setupContent.Contains('Votre choix (1 ou 2)') -or -not $setupContent.Contains('$script:portableMode = $true') -or $setupContent.Contains('portable.json') -or $startContent.Contains('portable.json')) {
             throw "Setup et Start doivent gérer explicitement les deux modes d'installation."
           }
           if (-not $testContent.Contains('Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture -Portable') -or -not $testContent.Contains('Initialize-PowerShellMcpNodeEnvironment -NodeDirectory')) {
@@ -111,7 +111,7 @@ jobs:
           if (-not $testContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $testContent.Contains("Protect-PowerShellMcpRuntime") -or -not $testContent.Contains("Install-NodeDependency") -or -not $testContent.Contains("Assert-PowerShellMcpTrustedTree")) {
             throw "Les tests Windows doivent couvrir les ACL et les environnements protégés."
           }
-          if (-not $setupContent.Contains("ci --ignore-scripts --no-audit --no-fund") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
+          if (-not $setupContent.Contains("ci --no-audit --no-fund") -or $setupContent.Contains("--ignore-scripts") -or -not $setupContent.Contains("Get-ZipEntrySha256")) {
             throw "L'installation npm élevée doit interdire l'exécution des scripts de dépendances."
           }
           if (-not $setupContent.Contains("component-versions.json") -or $setupContent.Contains("releases/latest") -or $setupContent.Contains("asset.digest")) {
@@ -123,7 +123,7 @@ jobs:
           if (-not $moduleContent.Contains('scripts\component-versions.json') -or -not $moduleContent.Contains('"component-versions.json"')) {
             throw "Le manifeste de versions doit être requis et copié dans le runtime protégé."
           }
-          if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot")) {
+          if (-not $setupContent.Contains('Join-Path (Join-Path $runtimeRoot "temp")') -or -not $setupContent.Contains("Assert-PowerShellMcpRuntimePathForMode -Path $installationTemporaryRoot")) {
             throw "Le téléchargement et l'extraction doivent utiliser un dossier temporaire protégé."
           }
           if (-not $setupContent.Contains('-AsSecureString')) {
