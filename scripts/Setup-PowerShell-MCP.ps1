@@ -439,7 +439,7 @@ try {
         else {
             Write-Information -MessageData "Installation terminée dans Program Files. Start.cmd peut être lancé depuis le dépôt ou l'installation protégée." -InformationAction Continue
         }
-        Write-Information -MessageData "Runtime protégé : $runtimeRoot" -InformationAction Continue
+        Write-Information -MessageData "Dossier d’exécution : $runtimeRoot" -InformationAction Continue
         Write-Information -MessageData "Node.js : $nodeVersion" -InformationAction Continue
         Write-Information -MessageData "Profil : $profileName" -InformationAction Continue
         Write-Information -MessageData "Tunnel : $tunnelId" -InformationAction Continue
