@@ -101,7 +101,7 @@ function Convert-SecureStringToPlainText {
 
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("powershell-mcp-ci-" + [guid]::NewGuid().ToString("N"))
 [void](New-Item -ItemType Directory -Path $temporaryRoot)
-. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -NodePath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -NpmPath (Join-Path $env:SystemRoot "System32\cmd.exe") -LoadFunctionsOnly
+. (Join-Path $PSScriptRoot "..\scripts\Update-PowerShell-MCP.ps1") -RuntimeRoot $temporaryRoot -AppRoot $temporaryRoot -NodePath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -NpmPath (Join-Path $env:SystemRoot "System32\cmd.exe") -ModulePath (Join-Path $PSScriptRoot "..\scripts\PowerShell-MCP-Windows.psm1") -LoadFunctionsOnly
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $releaseRequiredEntries = @(
