@@ -145,8 +145,8 @@ function Install-VerifiedRelease {
     }
     else { $stageApp = $ExtractedRoot }
 
-    Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRoots) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $npmConfigPath = Join-Path $stageApp ".npmrc"
     $npmCachePath = Join-Path $stageApp ".npm-cache"
     [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
