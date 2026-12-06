@@ -1,7 +1,7 @@
 # Architecture et limites de confiance
 
-Version : 1.1.6  
-Dernière mise à jour : 2026-12-06 06:41:32 (Europe/Paris)
+Version : 1.1.7  
+Dernière mise à jour : 2026-12-06 07:16:15 (Europe/Paris)
 
 ## Vue d'ensemble
 
@@ -96,6 +96,8 @@ DPAPI CurrentUser protège le secret au repos en le liant au profil et aux ident
 Le serveur expose `powershell_execute` avec :
 
 - `script` : script PowerShell non vide ;
+
+Le serveur transmet le script complet sur stdin en UTF-8, lit le flux jusqu'à sa fermeture, puis interprète le contenu en un seul bloc. Cette méthode préserve les scripts multilignes, les here-strings et les fonctions sans placer le script dans les arguments du processus PowerShell.
 - `workingDirectory` : chemin facultatif vers un répertoire existant ; un chemin absent, vide ou désignant un fichier est refusé. Lorsqu'il est omis, le serveur utilise explicitement son répertoire de travail courant (`process.cwd()`).
 - `timeoutSeconds` : entier de 1 à 100, valeur par défaut 90.
 
