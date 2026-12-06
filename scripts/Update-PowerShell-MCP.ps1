@@ -84,6 +84,7 @@ function Get-ZipEntrySha256 {
     try {
         $entries = @($archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -ceq "tunnel-client.exe" })
         if ($entries.Count -ne 1) { throw "L'archive tunnel doit contenir exactement une entrée tunnel-client.exe." }
+        if ($entries[0].Length -le 0 -or $entries[0].Length -gt 200MB) { throw "Le binaire tunnel dépasse la taille maximale autorisée." }
         $stream = $entries[0].Open()
         $algorithm = [Security.Cryptography.SHA256]::Create()
         try { return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace("-", "").ToLowerInvariant() }
