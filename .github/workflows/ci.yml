@@ -256,14 +256,32 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $archivePath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-win-x64.zip"
-          $installPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6"
+          $installRoot = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "PowerShell-MCP-CI"
+          $installPath = Join-Path $installRoot "7.6.6"
           Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip" -OutFile $archivePath
           $expectedSha256 = "02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860"
           $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualSha256 -cne $expectedSha256) {
             throw "L'empreinte SHA-256 de PowerShell 7.6.6 ne correspond pas à la valeur épinglée."
           }
+          if (Test-Path -LiteralPath $installRoot) {
+            throw "Le dossier réservé à PowerShell 7.6.6 existe déjà sur le runner."
+          }
+          New-Item -ItemType Directory -Path $installRoot | Out-Null
           Expand-Archive -LiteralPath $archivePath -DestinationPath $installPath
+          $icaclsPath = Join-Path $env:SystemRoot "System32\icacls.exe"
+          & $icaclsPath $installRoot "/setowner" "*S-1-5-32-544" "/T" "/C" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Impossible de définir le propriétaire Administrateurs du moteur PowerShell de test."
+          }
+          & $icaclsPath $installRoot "/reset" "/T" "/C" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Impossible de réinitialiser les ACL du moteur PowerShell de test."
+          }
+          & $icaclsPath $installRoot "/inheritance:r" "/grant:r" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" "/T" "/C" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Impossible d'appliquer les ACL protégées au moteur PowerShell de test."
+          }
           $executable = Join-Path $installPath "pwsh.exe"
           if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
             throw "L'archive PowerShell 7.6.6 ne contient pas pwsh.exe à l'emplacement attendu."
