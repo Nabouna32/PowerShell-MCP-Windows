@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.0  
-Dernière mise à jour : 2026-12-06 07:13:58 (Europe/Paris)
+Version : 1.2.1  
+Dernière mise à jour : 2026-12-06 07:16:15 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -49,7 +49,7 @@ Le workflow [CI](../.github/workflows/ci.yml) s'exécute sur les demandes de fus
 | Analyse PowerShell | Analyse syntaxique des cinq scripts ciblés et vérification de leur encodage UTF-8 avec BOM dans le job de vérification Windows. |
 | PSScriptAnalyzer | Version 1.25.0 épinglée ; tout diagnostic de sévérité Error ou Warning bloque le job. |
 | Simulation Windows | Saisie masquée et retour arrière, DPAPI, rejet d'un secret corrompu, exécution contrôlée de npm.cmd et propagation de son code de sortie, rejet de npm.ps1, sélection du moteur PowerShell, isolation des erreurs par candidat lors de la découverte, classement explicite du fallback 5.1, classification de l'annulation UAC (code 1223) et des erreurs génériques de lancement, vérification des chemins de confiance, rejet d'un exécutable hors Program Files, application des ACL du runtime, neutralisation des variables Node/npm et des autorités TLS utilisateur, validation du SHA-256 d'une entrée ZIP valide et rejet des archives sans entrée ou avec entrées dupliquées, redirection des profils/états tunnel vers Program Files, vérification des racines système .NET et isolement du dossier temporaire, formatage et expurgation des journaux, acceptation des préversions, compatibilité des anciennes configurations, verrou exclusif, arrêt de l'arbre tunnel-client, empreinte SHA-256 et propagation des codes d'erreur. |
-| Syntaxe et tests Node.js | Deux jobs Windows parallèles pour Node.js 22 et 24 exécutent `npm run check` et `npm test`. Les tests couvrent la négociation MCP stdio, la découverte et l'appel de l'outil, la protection de la clé runtime, les sorties standard/erreur, les scripts multilignes, les lignes vides, les here-strings, les fonctions, les erreurs non terminantes, les sorties stderr volumineuses, la validation du répertoire de travail, la limite de quatre commandes simultanées, les codes de sortie, l'Unicode, la limite combinée stdout/stderr de 4 Mio, les timeouts et l'arrêt des processus descendants, la sélection des lignes LTS Node.js, le suivi des séries PowerShell stable/LTS et la validation des assets tunnel/SHA-256. |
+| Syntaxe et tests Node.js | Deux jobs Windows parallèles pour Node.js 22 et 24 exécutent `npm run check` et `npm test`. Les tests couvrent la négociation MCP stdio, la découverte et l'appel de l'outil, la protection de la clé runtime, les sorties standard/erreur, la lecture UTF-8 du script complet sur stdin, les scripts multilignes, les lignes vides, les here-strings, les fonctions, les erreurs non terminantes, les sorties stderr volumineuses, la validation du répertoire de travail, la limite de quatre commandes simultanées, les codes de sortie, l'Unicode, la limite combinée stdout/stderr de 4 Mio, les timeouts et l'arrêt des processus descendants, la sélection des lignes LTS Node.js, le suivi des séries PowerShell stable/LTS et la validation des assets tunnel/SHA-256. |
 | Audit des dépendances | `npm audit --audit-level=high`. |
 | Revue des dépendances | Dependency Review sur les PR ; les vulnérabilités de sévérité élevée ou critique bloquent le job. |
 
@@ -69,6 +69,8 @@ Les environnements PowerShell vérifiés par la CI actuelle et les validations h
 La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont l'archive x64 est épinglée par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt. L'empreinte attendue est figée dans le dépôt et comparée à l'archive téléchargée ; sa valeur initiale provient du digest publié par la release GitHub officielle. Ce contrôle détecte une modification ultérieure de l'asset, mais ne constitue pas une attestation cryptographique indépendante de cette source.
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
+
+Le job PowerShell 7.6.6 installe l'archive vérifiée dans un dossier de Program Files et applique des ACL équivalentes à celles du runtime protégé afin que les contrôles de confiance testent les mêmes contraintes de chemin et de permissions.
 
 Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
