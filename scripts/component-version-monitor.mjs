@@ -131,7 +131,7 @@ export function selectPowerShellVersions(releases, currentChannels) {
 
 export async function updateTunnelClientManifest(currentTunnelClient, release, fetchImpl) {
   assertCondition(release !== null && typeof release === "object", "La release du client tunnel est invalide.");
-  assertCondition(release.draft !== true && release.prerelease !== true, "La release du client tunnel est une préversion ou un brouillon.");
+  assertCondition(release.draft === false && release.prerelease === false, "La release du client tunnel est une préversion ou un brouillon.");
   assertCondition(typeof release.tag_name === "string" && /^v\d+\.\d+\.\d+$/.test(release.tag_name), "Le tag de release du client tunnel est invalide.");
   assertCondition(Array.isArray(release.assets), "La liste des assets du client tunnel est invalide.");
 
