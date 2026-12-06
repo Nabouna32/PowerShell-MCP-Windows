@@ -310,7 +310,7 @@ try {
     }
     $originalTemp = $env:TEMP
     $originalTmp = $env:TMP
-    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $portableFixture -Portable
+    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Get-PowerShellMcpProgramFilesRoot) -RuntimeRoot $portableFixture
     Assert-True ($env:TEMP -eq $originalTemp) "L'environnement TEMP de l'utilisateur a été modifié."
     Assert-True ($env:TMP -eq $originalTmp) "L'environnement TMP de l'utilisateur a été modifié."
     foreach ($variable in Get-ChildItem Env:) {
