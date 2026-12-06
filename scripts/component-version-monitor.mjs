@@ -33,7 +33,11 @@ function compareSeries(left, right) {
   const leftParts = left.split(".").map(Number);
   const rightParts = right.split(".").map(Number);
   assertCondition(leftParts.length === 2 && rightParts.length === 2, "Série PowerShell invalide.");
-  return leftParts[0] - rightParts[0] || leftParts[1] - rightParts[1];
+  const majorDifference = leftParts[0] - rightParts[0];
+  if (majorDifference !== 0) {
+    return majorDifference;
+  }
+  return leftParts[1] - rightParts[1];
 }
 
 function normalizeGitHubDigest(value) {
@@ -65,7 +69,10 @@ export function selectNodeLtsVersions(schedule, index, today) {
 
   const latestLtsVersions = ltsMajors.map((major) => {
     const candidates = index.filter((entry) => {
-      if (typeof entry.version !== "string" || !entry.lts) {
+      if (typeof entry.version !== "string") {
+        return false;
+      }
+      if (!entry.lts) {
         return false;
       }
       return parseVersion(entry.version)[0] === major;
