@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.1.20 — 2026-12-06
+
+- Renforce la validation Authenticode de PowerShell : le nom simple du certificat signataire doit être exactement « Microsoft Corporation », et non simplement contenir cette chaîne.
+- Ajoute des tests de non-régression pour le nom de signataire exact et les noms ressemblants.
+- Aligne la documentation d'installation, d'architecture, de tests et de maintenance sur cette règle.
+
 ## 0.1.19 — 2026-12-06
 
 - Lit le script PowerShell complet depuis stdin en UTF-8 avant son interprétation ; les scripts multilignes, lignes vides et here-strings ne sont plus découpés en commandes indépendantes.
