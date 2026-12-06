@@ -150,20 +150,37 @@ function Install-VerifiedRelease {
     $npmCachePath = Join-Path $stageApp ".npm-cache"
     [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
     New-Item -ItemType Directory -Path $npmCachePath -Force | Out-Null
-    Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $NodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
-    $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
-    $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
-    $env:NPM_CONFIG_CACHE = $npmCachePath
-    $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-    $env:NPM_CONFIG_STRICT_SSL = "true"
-    $env:NPM_CONFIG_AUDIT = "false"
-    $env:NPM_CONFIG_FUND = "false"
-    Push-Location $stageApp
-    try {
-        & $NpmPath ci --ignore-scripts --no-audit --no-fund
-        if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
+    $originalEnvironment = @{}
+    $environmentNames = @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY")
+    foreach ($variable in Get-ChildItem Env:) {
+        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in $environmentNames) {
+            $originalEnvironment[$variable.Name] = $variable.Value
+        }
     }
-    finally { Pop-Location }
+    try {
+        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $NodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
+        $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
+        $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
+        $env:NPM_CONFIG_CACHE = $npmCachePath
+        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
+        $env:NPM_CONFIG_STRICT_SSL = "true"
+        $env:NPM_CONFIG_AUDIT = "false"
+        $env:NPM_CONFIG_FUND = "false"
+        Push-Location $stageApp
+        try {
+            & $NpmPath ci --ignore-scripts --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
+        }
+        finally { Pop-Location }
+    }
+    finally {
+        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in $environmentNames })) {
+            Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
+        }
+        foreach ($name in $originalEnvironment.Keys) {
+            Set-Item -Path ("Env:" + $name) -Value $originalEnvironment[$name] -ErrorAction Stop
+        }
+    }
 
     $tunnelBinaryStagePath = Prepare-TunnelClientUpdate -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
     $backupRoot = Join-Path $StageRoot "backup"
