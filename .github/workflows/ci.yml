@@ -269,6 +269,7 @@ jobs:
           }
           New-Item -ItemType Directory -Path $installRoot | Out-Null
           Expand-Archive -LiteralPath $archivePath -DestinationPath $installPath
+          Get-ChildItem -LiteralPath $installPath -File -Recurse | Unblock-File
           $icaclsPath = Join-Path $env:SystemRoot "System32\icacls.exe"
           & $icaclsPath $installRoot "/setowner" "*S-1-5-32-544" "/T" "/C" | Out-Null
           if ($LASTEXITCODE -ne 0) {
