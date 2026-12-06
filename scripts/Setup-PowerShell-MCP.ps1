@@ -199,7 +199,6 @@ try {
     Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
     Assert-PowerShellMcpTrustedPath -Path $installationTemporaryRoot -AllowedRoots @($runtimeRoot) | Out-Null
     $downloadPath = Join-Path $installationTemporaryRoot $assetName
-    $extractPath = Join-Path $installationTemporaryRoot "extract"
     $binaryTemporaryPath = Join-Path $installationTemporaryRoot "tunnel-client.exe.tmp"
     try {
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $downloadPath -UseBasicParsing
@@ -209,15 +208,25 @@ try {
         $expectedBinaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath -EntryName "tunnel-client.exe"
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($downloadPath, $extractPath)
-        Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
-        $binaries = @(Get-ChildItem -LiteralPath $extractPath -Filter "tunnel-client.exe" -File -Recurse)
-        if ($binaries.Count -ne 1) {
-            throw "L'archive doit contenir exactement un fichier tunnel-client.exe."
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($downloadPath)
+        try {
+            $entries = @($archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -eq "tunnel-client.exe" })
+            if ($entries.Count -ne 1) {
+                throw "L'archive doit contenir exactement une entrée tunnel-client.exe."
+            }
+            $entryStream = $entries[0].Open()
+            $destinationStream = [IO.File]::Open($binaryTemporaryPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            try {
+                $entryStream.CopyTo($destinationStream)
+            }
+            finally {
+                $destinationStream.Dispose()
+                $entryStream.Dispose()
+            }
         }
-        $binary = $binaries[0]
-        Assert-FileSha256 -Path $binary.FullName -ExpectedDigest $expectedBinaryDigest | Out-Null
-        Copy-Item -LiteralPath $binary.FullName -Destination $binaryTemporaryPath
+        finally {
+            $archive.Dispose()
+        }
         Protect-PowerShellMcpRuntime -Path $installationTemporaryRoot
         Assert-FileSha256 -Path $binaryTemporaryPath -ExpectedDigest $expectedBinaryDigest | Out-Null
         Move-Item -LiteralPath $binaryTemporaryPath -Destination (Join-Path $binaryDirectory "tunnel-client.exe") -Force
