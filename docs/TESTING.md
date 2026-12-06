@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
-Version : 1.2.5  
-Dernière mise à jour : 2026-12-06 07:29:30 (Europe/Paris)
+Version : 1.2.6  
+Dernière mise à jour : 2026-12-06 07:30:21 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -73,7 +73,7 @@ Le job PowerShell 7.6.10 réutilise le moteur déjà installé dans `Program Fil
 
 Le paramètre POWERSHELL_MCP_EXECUTABLE sélectionne explicitement le binaire réellement lancé par le serveur Node.js. Le moteur est choisi avant l'élévation et doit provenir de Program Files ou du répertoire Windows protégé, avec signature Microsoft valide et ACL non modifiables par l'utilisateur. Le runtime de production est copié dans Program Files ; la CI vérifie les chemins et l'application des permissions sur un dossier de simulation. Les anciens champs powerShellExecutable sont ignorés.
 
-Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle exécute les tests Node.js en parallèle sous Node.js 22 et 24 ; les tests MCP sont aussi exercés sous le PowerShell 7 fourni par le runner et sous PowerShell 7.6.6 LTS épinglé. L'architecture ARM64 n'est pas encore couverte par la CI.
+Les résultats CI des PR #30 et #32 ont confirmé historiquement les tests d'intégration Windows et MCP sous Windows PowerShell 5.1, PowerShell 7.0.0, 7.6.6 LTS et 7.7.0 stable sur runners x64. La CI actuelle exécute les tests Node.js en parallèle sous Node.js 22 et 24 ; les tests MCP sont aussi exercés sous Windows PowerShell 5.1 et sous PowerShell 7.6.10 LTS épinglé. L'architecture ARM64 n'est pas encore couverte par la CI.
 
 Un succès CI démontre que les parcours couverts fonctionnent sur la version testée ; il ne prouve pas automatiquement la compatibilité avec toutes les versions intermédiaires, futures ou non testées. La matrice est un échantillon de validation et ne constitue pas une liste blanche : les versions hors matrice respectant le minimum technique restent sélectionnables, avec une réserve explicite sur l'absence de validation. La compatibilité technique, le niveau de support Microsoft et la version recommandée par le projet doivent rester trois informations distinctes.
 
