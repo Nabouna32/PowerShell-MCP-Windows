@@ -11,7 +11,7 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $componentManifestPath = Join-Path $repositoryRoot "scripts\component-versions.json"
 $componentManifest = Get-Content -LiteralPath $componentManifestPath -Raw | ConvertFrom-Json
 Assert-True ($componentManifest.schemaVersion -eq 1) "Le schéma du manifeste de versions est invalide."
-Assert-True ($componentManifest.tunnelClient.tag -match "^v\d+\.\d+\.\d+$") "Le tag du client tunnel est invalide."
+Assert-True ($componentManifest.tunnelClient.tag -match "^v\d+\.\d+\.\d+$" -and $componentManifest.tunnelClient.version -eq $componentManifest.tunnelClient.tag.Substring(1)) "Le tag ou la version du client tunnel est invalide."
 Assert-True ($componentManifest.tunnelClient.releaseUrl -eq "https://github.com/openai/tunnel-client/releases/tag/$($componentManifest.tunnelClient.tag)") "La release du client tunnel ne pointe pas vers le dépôt officiel."
 foreach ($architectureName in @("amd64", "arm64")) {
     $manifestAsset = $componentManifest.tunnelClient.assets.$architectureName

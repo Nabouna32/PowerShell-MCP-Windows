@@ -199,8 +199,8 @@ try {
         throw "Le schéma du manifeste de versions n'est pas pris en charge."
     }
     $tunnelManifest = $componentManifest.tunnelClient
-    if ([string]::IsNullOrWhiteSpace($tunnelManifest.tag) -or $tunnelManifest.tag -notmatch "^v\d+\.\d+\.\d+$") {
-        throw "La version du client tunnel dans le manifeste est invalide."
+    if ([string]::IsNullOrWhiteSpace($tunnelManifest.tag) -or $tunnelManifest.tag -notmatch "^v\d+\.\d+\.\d+$" -or $tunnelManifest.version -ne $tunnelManifest.tag.Substring(1)) {
+        throw "La version du client tunnel dans le manifeste est invalide ou incohérente."
     }
     $expectedReleaseUrl = "https://github.com/openai/tunnel-client/releases/tag/$($tunnelManifest.tag)"
     if ($tunnelManifest.releaseUrl -ne $expectedReleaseUrl) {

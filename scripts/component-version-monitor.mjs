@@ -140,8 +140,9 @@ export async function updateTunnelClientManifest(currentTunnelClient, release, f
 
   for (const architecture of ["amd64", "arm64"]) {
     const fileName = `tunnel-client-${tag}-windows-${architecture}.zip`;
-    const asset = release.assets.find((candidate) => candidate.name === fileName);
-    assertCondition(asset !== undefined, `Asset officiel absent : ${fileName}`);
+    const matchingAssets = release.assets.filter((candidate) => candidate.name === fileName);
+    assertCondition(matchingAssets.length === 1, `Un seul asset officiel est attendu pour ${fileName}.`);
+    const asset = matchingAssets[0];
 
     const url = `https://github.com/${tunnelRepository}/releases/download/${tag}/${fileName}`;
     assertCondition(asset.browser_download_url === url, `URL officielle inattendue pour ${fileName}`);
