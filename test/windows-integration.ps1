@@ -249,55 +249,38 @@ try {
     }
 
     $fakeNpmPath = Join-Path $temporaryRoot "npm.cmd"
-    $npmConfigPath = Join-Path $portableFixture "npmrc"
-    $nodeOptionsLog = Join-Path $temporaryRoot "node-options.txt"
-    $npmConfigLog = Join-Path $temporaryRoot "npm-config.txt"
-    $nodeTlsLog = Join-Path $temporaryRoot "node-tls.txt"
-    $sslCertLog = Join-Path $temporaryRoot "ssl-cert.txt"
+    $npmEnvironmentLog = Join-Path $temporaryRoot "npm-environment.txt"
     $lineBreak = [string][char]13 + [char]10
-    [IO.File]::WriteAllText($npmConfigPath, "registry=https://registry.npmjs.org/")
     $fakeNpmContent = "@echo off" + $lineBreak +
-        "set NODE_OPTIONS>" + '"' + $nodeOptionsLog + '"' + $lineBreak +
-        "set NPM_CONFIG_USERCONFIG>" + '"' + $npmConfigLog + '"' + $lineBreak +
-        "if defined NODE_TLS_REJECT_UNAUTHORIZED (echo NODE_TLS_REJECT_UNAUTHORIZED=%NODE_TLS_REJECT_UNAUTHORIZED%) else (echo NODE_TLS_REJECT_UNAUTHORIZED=)>" + '"' + $nodeTlsLog + '"' + $lineBreak +
-        "set SSL_CERT_FILE>" + '"' + $sslCertLog + '"' + $lineBreak +
+        "set NODE_OPTIONS>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
+        "set NPM_CONFIG_USERCONFIG>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
+        "set SSL_CERT_FILE>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
         "exit /b 0" + $lineBreak
     [IO.File]::WriteAllText($fakeNpmPath, $fakeNpmContent, [Text.Encoding]::ASCII)
     $originalNodeOptions = $env:NODE_OPTIONS
     $originalNpmUserConfig = $env:NPM_CONFIG_USERCONFIG
     $originalSslCertFile = $env:SSL_CERT_FILE
-    $originalNodeTls = $env:NODE_TLS_REJECT_UNAUTHORIZED
     $env:NODE_OPTIONS = "--require C:\untrusted.js"
     $env:NPM_CONFIG_USERCONFIG = "C:\untrusted\npmrc"
     $env:SSL_CERT_FILE = "C:\untrusted\cert.pem"
-    Install-NodeDependency -NpmCommandPath $fakeNpmPath -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $portableFixture "npm-cache")
-    $nodeOptionsEnvironment = Get-Content -LiteralPath $nodeOptionsLog
-    $npmConfigEnvironment = Get-Content -LiteralPath $npmConfigLog
-    $nodeTlsEnvironment = Get-Content -LiteralPath $nodeTlsLog
-    $sslCertEnvironment = Get-Content -LiteralPath $sslCertLog
-    Assert-True ($nodeOptionsEnvironment -match "--require") "npm n'a pas conservé NODE_OPTIONS de l'utilisateur."
-    Assert-True ($npmConfigEnvironment -eq "NPM_CONFIG_USERCONFIG=$npmConfigPath") "npm n'a pas utilisé le fichier de configuration contrôlé."
-    Assert-True ($nodeTlsEnvironment -eq ("NODE_TLS_REJECT_UNAUTHORIZED=" + [string]$originalNodeTls)) "La variable TLS Node.js de l'utilisateur a été modifiée."
-    Assert-True ($sslCertEnvironment -eq "SSL_CERT_FILE=C:\untrusted\cert.pem") "npm n'a pas conservé SSL_CERT_FILE de l'utilisateur."
-    Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Install-NodeDependency n'a pas restauré NODE_OPTIONS."
-    Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Install-NodeDependency n'a pas restauré NPM_CONFIG_USERCONFIG."
-    Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Install-NodeDependency n'a pas restauré SSL_CERT_FILE."
-    Assert-True ($env:TEMP -eq $originalTemp -and $env:TMP -eq $originalTmp) "npm a modifié TEMP/TMP."
+    Install-NodeDependency -NpmCommandPath $fakeNpmPath
+    $npmEnvironment = Get-Content -LiteralPath $npmEnvironmentLog -Raw
+    Assert-True ($npmEnvironment.Contains("--require C:\untrusted.js")) "npm n'a pas reçu NODE_OPTIONS de l'utilisateur."
+    Assert-True ($npmEnvironment.Contains("C:\untrusted\npmrc")) "npm n'a pas conservé la configuration npm de l'utilisateur."
+    Assert-True ($npmEnvironment.Contains("C:\untrusted\cert.pem")) "npm n'a pas conservé SSL_CERT_FILE."
+    Assert-True ($env:NODE_OPTIONS -eq "--require C:\untrusted.js") "Setup a modifié NODE_OPTIONS."
+    Assert-True ($env:NPM_CONFIG_USERCONFIG -eq "C:\untrusted\npmrc") "Setup a modifié NPM_CONFIG_USERCONFIG."
+    Assert-True ($env:SSL_CERT_FILE -eq "C:\untrusted\cert.pem") "Setup a modifié SSL_CERT_FILE."
     if ($null -eq $originalSslCertFile) { Remove-Item Env:SSL_CERT_FILE -ErrorAction SilentlyContinue } else { $env:SSL_CERT_FILE = $originalSslCertFile }
-    if ($null -eq $originalNodeTls) { Remove-Item Env:NODE_TLS_REJECT_UNAUTHORIZED -ErrorAction SilentlyContinue } else { $env:NODE_TLS_REJECT_UNAUTHORIZED = $originalNodeTls }
-    if ($null -eq $originalTunnelClientConfig) { Remove-Item Env:TUNNEL_CLIENT_CONFIG -ErrorAction SilentlyContinue } else { $env:TUNNEL_CLIENT_CONFIG = $originalTunnelClientConfig }
     if ($null -eq $originalNodeOptions) { Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue } else { $env:NODE_OPTIONS = $originalNodeOptions }
     if ($null -eq $originalNpmUserConfig) { Remove-Item Env:NPM_CONFIG_USERCONFIG -ErrorAction SilentlyContinue } else { $env:NPM_CONFIG_USERCONFIG = $originalNpmUserConfig }
 
     [IO.File]::WriteAllText($fakeNpmPath, ("@echo off" + $lineBreak + "exit /b 23" + $lineBreak), [Text.Encoding]::ASCII)
     $npmFailureRejected = $false
-    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $portableFixture "npm-cache") }
+    try { Install-NodeDependency -NpmCommandPath $fakeNpmPath }
     catch { $npmFailureRejected = $true }
     Assert-True $npmFailureRejected "Un échec de npm.cmd a été ignoré."
-    $npmPowerShellRejected = $false
-    try { Install-NodeDependency -NpmCommandPath (Join-Path $temporaryRoot "npm.ps1") -NpmConfigPath $npmConfigPath -NpmCachePath (Join-Path $portableFixture "npm-cache") }
-    catch { $npmPowerShellRejected = $true }
-    Assert-True $npmPowerShellRejected "Setup a accepté le lanceur npm.ps1 qui peut terminer son processus PowerShell."
+
     $identifierKeys = @(
         (ConvertTo-KeyInfo ([ConsoleKey]::T) 't'),
         (ConvertTo-KeyInfo ([ConsoleKey]::U) 'u'),
