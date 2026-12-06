@@ -4,9 +4,6 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { StringDecoder } from "node:string_decoder";
 
-const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
-const MAX_CONCURRENT_EXECUTIONS = 4;
-let activeExecutions = 0;
 const TERMINATION_FAILURE_GRACE_MS = 1000;
 const TASKKILL_TIMEOUT_MS = 5000;
 
@@ -58,8 +55,8 @@ export async function executePowerShell({
   if (typeof script !== "string" || script.trim().length === 0) {
     throw new Error("Le paramètre script doit contenir un script PowerShell non vide.");
   }
-  if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 100) {
-    throw new Error("timeoutSeconds doit être un entier compris entre 1 et 100.");
+  if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 3600) {
+    throw new Error("timeoutSeconds doit être un entier compris entre 1 et 3600.");
   }
   if (!process.env.SystemRoot) {
     throw new Error("La variable Windows SystemRoot est absente.");
@@ -93,18 +90,7 @@ export async function executePowerShell({
       "v1.0",
       "powershell.exe"
     );
-  if (activeExecutions >= MAX_CONCURRENT_EXECUTIONS) {
-    throw new Error("Limite de concurrence atteinte : quatre commandes PowerShell sont déjà en cours. Réessayez lorsque l'une d'elles sera terminée.");
-  }
-  activeExecutions += 1;
-  let slotReleased = false;
   let childStarted = false;
-  const releaseSlot = () => {
-    if (!slotReleased) {
-      slotReleased = true;
-      activeExecutions -= 1;
-    }
-  };
   const startedAt = performance.now();
 
   try {
@@ -158,16 +144,9 @@ export async function executePowerShell({
     };
 
     const appendOutput = (target, chunk) => {
-      const remaining = MAX_OUTPUT_BYTES - outputBytes;
-      const accepted = chunk.subarray(0, Math.max(0, remaining));
-      outputBytes += accepted.length;
-      if (target === "stdout") stdout += stdoutDecoder.write(accepted);
-      else stderr += stderrDecoder.write(accepted);
-
-      if (accepted.length !== chunk.length) {
-        outputTruncated = true;
-        void requestTermination();
-      }
+      outputBytes += chunk.length;
+      if (target === "stdout") stdout += stdoutDecoder.write(chunk);
+      else stderr += stderrDecoder.write(chunk);
     };
 
     child.stdout.on("data", (chunk) => appendOutput("stdout", chunk));
@@ -181,7 +160,6 @@ export async function executePowerShell({
     child.once("error", (error) => {
       clearTimeout(timeout);
       if (terminationFailureTimer) clearTimeout(terminationFailureTimer);
-      releaseSlot();
       if (!settled) {
         settled = true;
         reject(new Error("Impossible de démarrer PowerShell : " + error.message));
@@ -230,7 +208,6 @@ export async function executePowerShell({
     child.stdin.end(Buffer.from(scriptInput, "utf8"));
     });
   } catch (error) {
-    if (!childStarted) releaseSlot();
     throw error;
   }
 }
