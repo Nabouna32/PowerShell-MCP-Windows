@@ -1,7 +1,7 @@
 # Maintenance du dépôt
 
-Version : 1.0.7  
-Dernière mise à jour : 2026-12-06 08:05:00 (Europe/Paris)
+Version : 1.0.8  
+Dernière mise à jour : 2026-12-06 08:55:57 (Europe/Paris)
 
 Ce document aide les contributeurs et mainteneurs à comprendre les automatismes du dépôt. Les fichiers YAML restent les sources de vérité des calendriers, permissions et conditions d'exécution.
 
@@ -40,7 +40,7 @@ Ne pas remplacer une installation gérée par MSI, Microsoft Update ou winget.
 
 Le manifeste `scripts/component-versions.json` suit les lignes LTS Node.js actives et leur dernier correctif depuis le calendrier officiel `nodejs/Release` et `nodejs.org/dist/index.json`. Au 2026-12-06, les lignes LTS actives sont 22, 24 et 26.
 
-La CI teste actuellement Node.js 22 et 24. L'ajout de Node.js 26 attend l'arbitrage humain de l'issue [#38](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/38). Le résumé quotidien signale tout écart entre les lignes LTS amont et les versions réellement testées. Les versions testées par la CI ne constituent pas une liste blanche d'exécution.
+La CI teste en parallèle les trois lignes LTS actives Node.js 22, 24 et 26. Le résumé quotidien signale tout écart entre les lignes LTS amont et les versions réellement testées. La matrice doit être réévaluée lorsque les statuts LTS évoluent ; les versions testées par la CI ne constituent pas une liste blanche d'exécution.
 
 ## Surveillance des composants
 
