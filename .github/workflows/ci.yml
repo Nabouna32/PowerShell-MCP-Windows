@@ -63,8 +63,14 @@ jobs:
           if (-not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $moduleContent.Contains("Update-PowerShell-MCP.ps1")) {
             throw "Le vérificateur de mises à jour doit être copié dans le runtime Program Files."
           }
-          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1") -or -not $updateContent.Contains("Installer cette mise à jour maintenant ?") -or -not $updateContent.Contains("Continuer avec la version précédente")) {
-            throw "Start doit vérifier les Releases et proposer explicitement l’installation ou le report."
+          if (-not $startContent.Contains("Update-PowerShell-MCP.ps1")) {
+            throw "Start doit appeler le vérificateur de mises à jour."
+          }
+          if (-not $updateContent.Contains("Installer cette mise à jour maintenant ?")) {
+            throw "Le vérificateur doit proposer explicitement l'installation."
+          }
+          if (-not $updateContent.Contains("Continuer avec la version précédente")) {
+            throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
           }
           if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Unprotect-LocalSecret -Path $secretPath")) {
             throw "La mise à jour initiale doit préserver la configuration et le secret DPAPI existants."
