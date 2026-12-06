@@ -115,7 +115,7 @@ function Prepare-TunnelClientUpdate {
         throw "L'asset tunnel $assetArchitecture du manifeste est absent ou invalide."
     }
     $downloadPath = Join-Path $StageRoot $assetName
-    Invoke-WebRequest -Uri $assetUrl -OutFile $downloadPath -UseBasicParsing
+    Invoke-WebRequest -Uri $assetUrl -OutFile $downloadPath -UseBasicParsing -TimeoutSec 120
     if ((Get-Item -LiteralPath $downloadPath).Length -gt 100MB) { throw "L'archive tunnel dépasse la taille maximale autorisée." }
     Assert-FileSha256 -Path $downloadPath -ExpectedDigest $asset.sha256 | Out-Null
     $binaryDigest = Get-ZipEntrySha256 -ArchivePath $downloadPath
@@ -252,7 +252,7 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $releaseApiUrl = "https://api.github.com/repos/Nabouna32/PowerShell-MCP-Windows/releases/latest"
     try {
-        $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -UserAgent "PowerShell-MCP-Windows-Updater" -Method Get
+        $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -UserAgent "PowerShell-MCP-Windows-Updater" -Method Get -TimeoutSec 15
     }
     catch {
         Write-UpdateMessage "Impossible de vérifier les mises à jour GitHub : $($_.Exception.Message)"
@@ -284,12 +284,12 @@ try {
 
     $checksumPath = Join-Path $updateWorkRoot "SHA256SUMS.txt"
     $archivePath = Join-Path $updateWorkRoot $archiveName
-    Invoke-WebRequest -Uri $checksumUrl -OutFile $checksumPath -UseBasicParsing
+    Invoke-WebRequest -Uri $checksumUrl -OutFile $checksumPath -UseBasicParsing -TimeoutSec 60
     $checksumLines = @(Get-Content -LiteralPath $checksumPath)
     $checksumPattern = "^(?<digest>[A-Fa-f0-9]{64})\s+\*?" + [regex]::Escape($archiveName) + "$"
     if ($checksumLines.Count -ne 1 -or $checksumLines[0] -notmatch $checksumPattern) { throw "Le fichier SHA256SUMS.txt ne correspond pas au nom de l'archive attendue." }
     $expectedDigest = $Matches.digest.ToLowerInvariant()
-    Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath -UseBasicParsing
+    Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath -UseBasicParsing -TimeoutSec 120
     if ((Get-Item -LiteralPath $archivePath).Length -gt 250MB) { throw "L'archive de mise à jour dépasse la taille maximale autorisée." }
     Assert-FileSha256 -Path $archivePath -ExpectedDigest $expectedDigest | Out-Null
 
