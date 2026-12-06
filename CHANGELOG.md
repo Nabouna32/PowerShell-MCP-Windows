@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.1.21 — 2026-12-06
+
+- Ajoute le choix entre un mode portable exécuté depuis le dossier sélectionné et une installation classique dans Program Files.
+- Conserve l'élévation administrateur et l'exécution PowerShell arbitraire dans les deux modes.
+- Place les profils, l'état, le client tunnel et les dépendances dans le dossier d'exécution du mode choisi.
+- Stocke la configuration et le secret DPAPI du mode portable dans un sous-dossier local ignoré par Git.
+- Ajoute des simulations CI des chemins et de l'environnement du mode portable.
+
 ## 0.1.20 — 2026-12-06
 
 - Renforce la validation Authenticode de PowerShell : l'attribut d'organisation du certificat signataire doit être exactement « Microsoft Corporation » ; le nom commun peut varier selon le moteur Windows signé.
