@@ -185,6 +185,7 @@ if ($null -ne $hostExitCode) {
 }
 
 $script:portableMode = $false
+$script:upgradeExistingRuntime = $false
 if ($isInstalledRuntime) {
     Write-Information -MessageData "Mode actuel : installation classique dans Program Files." -InformationAction Continue
 }
@@ -224,6 +225,7 @@ else {
                 if ($upgradeChoice -notin @("O", "o", "Oui", "oui")) {
                     throw "La mise à jour initiale a été annulée."
                 }
+                $script:upgradeExistingRuntime = $true
             }
             else {
                 $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
@@ -383,39 +385,58 @@ try {
         }
     }
 
-    $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
-    if ([string]::IsNullOrWhiteSpace($tunnelId)) {
-        $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
+    $secureKey = $null
+    if ($script:upgradeExistingRuntime) {
+        if (-not (Test-Path -LiteralPath $configPath -PathType Leaf) -or -not (Test-Path -LiteralPath $secretPath -PathType Leaf)) {
+            throw "La configuration ou la clé DPAPI existante est absente ; la mise à jour initiale ne peut pas préserver l'identité du tunnel."
+        }
+        $existingConfiguration = Read-TunnelConfiguration -Path $configPath -ExpectedProfile $profileName
+        $tunnelId = [string]$existingConfiguration.tunnelId
+        $env:CONTROL_PLANE_API_KEY = Unprotect-LocalSecret -Path $secretPath
+        if ([string]::IsNullOrWhiteSpace($env:CONTROL_PLANE_API_KEY)) {
+            throw "La clé runtime existante n'a pas pu être déchiffrée ; aucune nouvelle clé ne sera demandée automatiquement."
+        }
+        Write-Information -MessageData "Mise à jour : conservation de l'identifiant du tunnel et du secret DPAPI existants." -InformationAction Continue
     }
-    if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
-        throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
-    }
-
-    $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
-    try {
+    else {
+        $tunnelId = $env:CONTROL_PLANE_TUNNEL_ID
+        if ([string]::IsNullOrWhiteSpace($tunnelId)) {
+            $tunnelId = Read-Host -Prompt "Identifiant du tunnel OpenAI dédié à PowerShell MCP : "
+        }
+        if ($tunnelId -notmatch "^tunnel_[A-Za-z0-9_-]+$") {
+            throw "L'identifiant de tunnel ne respecte pas le format attendu tunnel_..."
+        }
+        $secureKey = Read-MaskedInput -Prompt "Clé runtime OpenAI : " -AsSecureString
         if ($secureKey.Length -eq 0) {
             throw "La clé runtime OpenAI est vide."
         }
-
         Protect-LocalSecret -SecureValue $secureKey -Path $secretPath
-
-        $config = [ordered]@{
-            tunnelId = $tunnelId
-            profile = $profileName
-            nodeExecutable = $nodePath
-            updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
-        }
-        $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+        $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
         try {
-            $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
-            Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+            $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
         }
         finally {
-            if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
-                Remove-Item -LiteralPath $configTemporaryPath -Force
-            }
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($plainPointer)
         }
+    }
 
+    $config = [ordered]@{
+        tunnelId = $tunnelId
+        profile = $profileName
+        nodeExecutable = $nodePath
+        updatedAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
+    }
+    $configTemporaryPath = $configPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
+    try {
+        $config | ConvertTo-Json | Set-Content -LiteralPath $configTemporaryPath -Encoding UTF8
+        Move-Item -LiteralPath $configTemporaryPath -Destination $configPath -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $configTemporaryPath -PathType Leaf) {
+            Remove-Item -LiteralPath $configTemporaryPath -Force
+        }
+    }
+    $env:CONTROL_PLANE_TUNNEL_ID = $tunnelId
         $plainPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
         try {
             $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($plainPointer)
@@ -471,7 +492,7 @@ try {
         Write-Information -MessageData "Clé runtime : enregistrée chiffrée DPAPI CurrentUser." -InformationAction Continue
     }
     finally {
-        $secureKey.Dispose()
+        if ($null -ne $secureKey) { $secureKey.Dispose() }
     }
 }
 finally {
