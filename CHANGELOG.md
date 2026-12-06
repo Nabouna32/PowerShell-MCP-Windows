@@ -2,7 +2,7 @@
 
 ## 0.1.20 — 2026-12-06
 
-- Renforce la validation Authenticode de PowerShell : le nom simple du certificat signataire doit être exactement « Microsoft Corporation », et non simplement contenir cette chaîne.
+- Renforce la validation Authenticode de PowerShell : l'attribut d'organisation du certificat signataire doit être exactement « Microsoft Corporation » ; le nom commun peut varier selon le moteur Windows signé.
 - Ajoute des tests de non-régression pour le nom de signataire exact et les noms ressemblants.
 - Aligne la documentation d'installation, d'architecture, de tests et de maintenance sur cette règle.
 
