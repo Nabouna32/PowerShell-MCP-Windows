@@ -142,31 +142,14 @@ function Install-VerifiedRelease {
     param([string]$ExtractedRoot, [string]$StageRoot, [string]$RuntimeRoot)
     $stageApp = $ExtractedRoot
 
-    $npmConfigPath = Join-Path $stageApp ".npmrc"
-    $npmCachePath = Join-Path $stageApp ".npm-cache"
-    [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
-    New-Item -ItemType Directory -Path $npmCachePath -Force | Out-Null
-    $npmEnvironmentNames = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
-    $originalNpmEnvironment = @{}
-    foreach ($name in $npmEnvironmentNames) { if (Test-Path -LiteralPath ("Env:" + $name)) { $originalNpmEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value } }
+    Push-Location $stageApp
     try {
-        $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
-        $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
-        $env:NPM_CONFIG_CACHE = $npmCachePath
-        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-        Push-Location $stageApp
-        try {
-            & $script:NpmPath ci --no-audit --no-fund
-            if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
-        }
-        finally { Pop-Location }
-    }
-    finally {
-        foreach ($name in $npmEnvironmentNames) {
-            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
-            if ($originalNpmEnvironment.ContainsKey($name)) { Set-Item -Path ("Env:" + $name) -Value $originalNpmEnvironment[$name] }
+        & $script:NpmPath ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) {
+            throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE."
         }
     }
+    finally { Pop-Location }
 
     $tunnelBinaryStagePath = Get-TunnelClientUpdateBinary -ExtractedRoot $ExtractedRoot -StageRoot $StageRoot
     $backupRoot = Join-Path $StageRoot "backup"
@@ -176,7 +159,7 @@ function Install-VerifiedRelease {
     foreach ($name in @("scripts", "src", "node_modules")) {
         $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
-    foreach ($name in @("package.json", "package-lock.json", ".npmrc", "Setup.cmd", "Start.cmd")) {
+    foreach ($name in @("package.json", "package-lock.json", "Setup.cmd", "Start.cmd")) {
         $replacements.Add([pscustomobject]@{ Source = (Join-Path $ExtractedRoot $name); Target = (Join-Path $RuntimeRoot $name); Name = $name })
     }
 
