@@ -72,7 +72,7 @@ jobs:
           if (-not $updateContent.Contains("Continuer avec la version")) {
             throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
           }
-          if (-not $setupContent.Contains('$script:portableMode = $true') -or -not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
+          if (-not $setupContent.Contains('$script:portableMode = $true') -or -not $startContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime")) {
             throw "Setup doit toujours utiliser le dossier portable et l'updater commun."
           }
           if (-not $setupContent.Contains("Resolve-PowerShellMcpNodeRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
