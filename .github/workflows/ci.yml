@@ -161,20 +161,6 @@ jobs:
       - name: Simuler le parcours de configuration et du tunnel
         shell: powershell
         run: .\test\windows-integration.ps1
-      - name: Vérifier la syntaxe JavaScript
-        run: npm run check
-      - name: Tester PowerShell et le protocole MCP stdio
-        run: npm test
-      - name: Installer Node.js 24 pour la compatibilité
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-          cache: npm
-      - name: Vérifier Node.js 24
-        run: |
-          npm ci --no-audit --no-fund
-          npm run check
-          npm test
       - name: Auditer les dépendances
         run: npm audit --audit-level=high
       - name: Examiner les nouvelles dépendances
@@ -182,6 +168,31 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
         with:
           fail-on-severity: high
+
+  node-tests:
+    name: Tests Node.js \${{ matrix.node-version }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Installer Node.js \${{ matrix.node-version }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: \${{ matrix.node-version }}
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Vérifier la syntaxe JavaScript
+        run: npm run check
+      - name: Tester PowerShell et le protocole MCP stdio
+        run: npm test
 
   powershell-7-compatibility:
     name: Compatibilité PowerShell 7 du runner
@@ -226,3 +237,54 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Les tests Node.js/MCP ont échoué sous PowerShell 7."
           }
+powershell-7-pinned:
+    name: Compatibilité PowerShell 7.6.6 épinglée
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Installer Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer PowerShell 7.6.6 avec empreinte épinglée
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archivePath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6-win-x64.zip"
+          $installPath = Join-Path $env:RUNNER_TEMP "PowerShell-7.6.6"
+          Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip" -OutFile $archivePath
+          $expectedSha256 = "02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860"
+          $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -cne $expectedSha256) {
+            throw "L'empreinte SHA-256 de PowerShell 7.6.6 ne correspond pas à la valeur épinglée."
+          }
+          Expand-Archive -LiteralPath $archivePath -DestinationPath $installPath
+          $executable = Join-Path $installPath "pwsh.exe"
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+            throw "L'archive PowerShell 7.6.6 ne contient pas pwsh.exe à l'emplacement attendu."
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "POWERSHELL_MCP_EXECUTABLE=$executable"
+      - name: Installer les dépendances verrouillées
+        run: npm ci --no-audit --no-fund
+      - name: Exécuter les tests Windows sous PowerShell 7.6.6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & $env:POWERSHELL_MCP_EXECUTABLE -NoLogo -NoProfile -File ".\test\windows-integration.ps1"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Les tests d'intégration Windows ont échoué sous PowerShell 7.6.6."
+          }
+          npm run check
+          if ($LASTEXITCODE -ne 0) {
+            throw "La vérification syntaxique JavaScript a échoué."
+          }
+          npm test
+          if ($LASTEXITCODE -ne 0) {
+            throw "Les tests Node.js/MCP ont échoué sous PowerShell 7.6.6."
+          }
+
