@@ -30,6 +30,7 @@ function Get-ReleaseAsset {
 
 function Expand-VerifiedReleaseArchive {
     param([string]$ArchivePath, [string]$Destination, [string]$Version)
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $prefix = "PowerShell-MCP-Windows-$Version/"
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
