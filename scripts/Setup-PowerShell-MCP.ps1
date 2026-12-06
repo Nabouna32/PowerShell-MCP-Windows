@@ -18,25 +18,11 @@ $profileName = "powershell-recovery"
 
 function Install-NodeDependency {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$NpmCommandPath, [Parameter(Mandatory)][string]$NpmConfigPath, [Parameter(Mandatory)][string]$NpmCachePath)
-    if ([IO.Path]::GetExtension($NpmCommandPath) -notin @('.cmd', '.exe')) { throw 'Le lanceur npm doit être npm.cmd ou npm.exe.' }
-    if (-not (Test-Path -LiteralPath $NpmConfigPath -PathType Leaf)) { throw "La configuration npm est absente : $NpmConfigPath" }
-    $names = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
-    $original = @{}
-    foreach ($name in $names) { if (Test-Path -LiteralPath ("Env:" + $name)) { $original[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value } }
-    try {
-        $env:NPM_CONFIG_USERCONFIG = $NpmConfigPath
-        $env:NPM_CONFIG_GLOBALCONFIG = $NpmConfigPath
-        $env:NPM_CONFIG_CACHE = $NpmCachePath
-        $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-        & $NpmCommandPath ci --no-audit --no-fund
-        if ($LASTEXITCODE -ne 0) { throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE." }
-    }
-    finally {
-        foreach ($name in $names) {
-            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
-            if ($original.ContainsKey($name)) { Set-Item -Path ("Env:" + $name) -Value $original[$name] }
-        }
+    param([Parameter(Mandatory)][string]$NpmCommandPath)
+
+    & $NpmCommandPath ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) {
+        throw "L'installation des dépendances Node.js a échoué avec le code $LASTEXITCODE."
     }
 }
 
@@ -107,13 +93,9 @@ try {
     $npmPath = $nodeRuntime.NpmPath
     $nodeVersion = $nodeRuntime.Version
 
-    $npmConfigPath = Join-Path $appRoot ".npmrc"
-    $npmCachePath = Join-Path $appRoot ".npm-cache"
-    $npmConfigContent = "registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine
-    [IO.File]::WriteAllText($npmConfigPath, $npmConfigContent, [Text.UTF8Encoding]::new($false))
     Push-Location $appRoot
     try {
-        Install-NodeDependency -NpmCommandPath $npmPath -NpmConfigPath $npmConfigPath -NpmCachePath $npmCachePath
+        Install-NodeDependency -NpmCommandPath $npmPath
     }
     finally {
         Pop-Location
