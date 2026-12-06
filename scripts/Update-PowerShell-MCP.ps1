@@ -38,7 +38,7 @@ function Expand-VerifiedReleaseArchive {
             if (-not $entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { throw "L'archive contient un chemin hors du dossier de version attendu." }
             $relativePath = $entry.FullName.Substring($prefix.Length)
             if ([string]::IsNullOrWhiteSpace($relativePath)) { continue }
-            $pathSegments = $relativePath -split "/"
+            $pathSegments = $relativePath.TrimEnd("/") -split "/"
             if ($relativePath.Contains("\") -or $relativePath.Contains(":") -or $relativePath.StartsWith("/") -or $pathSegments -contains "" -or $pathSegments -contains ".." -or $pathSegments -contains ".") { throw "L'archive contient un chemin non sûr." }
             if (-not $seen.Add($relativePath)) { throw "L'archive contient des chemins en double." }
             $attributeBytes = [BitConverter]::GetBytes([int]$entry.ExternalAttributes)
