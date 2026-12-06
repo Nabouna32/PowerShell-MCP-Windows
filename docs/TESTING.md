@@ -1,7 +1,7 @@
 # Tests et intégration continue
 
 Version : 1.2.0  
-Dernière mise à jour : 2026-12-06 07:12:43 (Europe/Paris)
+Dernière mise à jour : 2026-12-06 07:13:58 (Europe/Paris)
 
 Ce document décrit ce que les contrôles automatisés vérifient réellement et ce qu'ils ne prouvent pas.
 
@@ -66,7 +66,7 @@ Les environnements PowerShell vérifiés par la CI actuelle et les validations h
 | PowerShell 7 | 7.6.6 LTS | Version explicitement téléchargée, vérifiée par SHA-256 épinglé, puis utilisée pour les tests d'intégration et MCP |
 | PowerShell 7 | 7.0.0 et 7.7.0 | Versions vérifiées dans les PR précédentes |
 
-La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont l'archive x64 est épinglée par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt.
+La CI valide à la fois le moteur fourni par le runner au moment du run et PowerShell 7.6.6 LTS dont l'archive x64 est épinglée par SHA-256 dans le workflow. Cette version reproductible ne constitue pas une liste blanche. Setup accepte toute version PowerShell 7 ou ultérieure signée par Microsoft à partir de 7.0.0, préversion comprise. Une version hors matrice n'est pas garantie par les tests du dépôt. L'empreinte attendue est figée dans le dépôt et comparée à l'archive téléchargée ; sa valeur initiale provient du digest publié par la release GitHub officielle. Ce contrôle détecte une modification ultérieure de l'asset, mais ne constitue pas une attestation cryptographique indépendante de cette source.
 
 Le minimum technique PowerShell 7.0.0 est confirmé par le succès des tests d'intégration Windows et MCP dans la [CI de la PR #32](https://github.com/Nabouna32/PowerShell-MCP-Windows/actions/runs/47573651164).
 
