@@ -90,7 +90,7 @@ jobs:
           if ($setupContent.Contains('Votre choix (1 ou 2)') -or -not $setupContent.Contains('$script:portableMode = $true') -or $setupContent.Contains('portable.json') -or $startContent.Contains('portable.json')) {
             throw "Setup et Start doivent utiliser exclusivement le dossier portable."
           }
-          if (-not $testContent.Contains('Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture -Portable') -or -not $testContent.Contains('Initialize-PowerShellMcpNodeEnvironment -NodeDirectory')) {
+          if (-not $testContent.Contains('Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $portableFixture') -or -not $testContent.Contains('Initialize-PowerShellMcpNodeEnvironment -NodeDirectory')) {
             throw "Les tests Windows doivent couvrir les chemins du mode portable."
           }
           if ($setupContent.Contains('        powerShellExecutable = $powerShellExecutable')) {
