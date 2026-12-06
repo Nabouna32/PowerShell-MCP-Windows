@@ -163,6 +163,7 @@ try {
     finally {
         Pop-Location
         Protect-PowerShellMcpRuntime -Path $appRoot
+        Assert-PowerShellMcpTrustedTree -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
     }
     Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $runtimeRoot
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
@@ -278,6 +279,8 @@ try {
         $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
@@ -285,6 +288,8 @@ try {
         $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
         if ($doctorExitCode -ne 0) {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }

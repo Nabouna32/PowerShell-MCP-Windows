@@ -122,6 +122,7 @@ try {
     [IO.File]::WriteAllText($npmConfigPath, "registry=https://registry.npmjs.org/")
     Assert-PowerShellMcpTrustedPath -Path $npmConfigPath -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
     Assert-PowerShellMcpTrustedPath -Path (Join-Path $protectedProgramFilesFixture "npm-cache") -AllowedRoots @($protectedProgramFilesFixture) | Out-Null
+    Assert-PowerShellMcpTrustedTree -Path $protectedProgramFilesFixture -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
     $fakeNpmContent = "@echo off" + $lineBreak +
         "echo %NODE_OPTIONS%>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +
         "echo %NPM_CONFIG_USERCONFIG%>>" + '"' + $npmEnvironmentLog + '"' + $lineBreak +

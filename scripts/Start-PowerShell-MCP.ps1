@@ -27,6 +27,9 @@ Assert-PowerShellMcpTrustedPath -Path $appRoot -AllowedRoots @($runtimeRoot) | O
 Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
 Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
 Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+Assert-PowerShellMcpTrustedTree -Path $appRoot -AllowedRoots @($runtimeRoot) | Out-Null
+Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
+Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
 
 $hostExitCode = Invoke-PowerShellMcpHostSelection -ScriptPath $PSCommandPath
 if ($null -ne $hostExitCode) {
@@ -84,6 +87,7 @@ try {
 
     $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
     Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+    Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
     if ($doctorExitCode -ne 0) {
         throw "Le diagnostic du tunnel a échoué. Le serveur MCP n'a pas été démarré."
     }
@@ -98,6 +102,7 @@ try {
     finally {
         Pop-Location
         Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
     }
 }
 finally {
