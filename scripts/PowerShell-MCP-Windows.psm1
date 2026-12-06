@@ -317,67 +317,21 @@ function Protect-PowerShellMcpRuntime {
 
 function Initialize-PowerShellMcpTunnelEnvironment {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$RuntimeRoot,
-        [switch]$Portable
-    )
-
+    param([Parameter(Mandatory)][string]$RuntimeRoot)
     $profileDirectory = Join-Path $RuntimeRoot "profiles"
     $stateDirectory = Join-Path $RuntimeRoot "state"
-    foreach ($directory in @($profileDirectory, $stateDirectory)) {
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            throw "Un dossier de données du tunnel est absent : $directory"
-        }
-        if (-not $Portable) {
-            Assert-PowerShellMcpTrustedPath -Path $directory -AllowedRoots @($RuntimeRoot) | Out-Null
-        }
-    }
-
-    foreach ($name in @("TUNNEL_CLIENT_CONFIG", "TUNNEL_CLIENT_PROFILE", "TUNNEL_CLIENT_PROFILE_FILE")) {
-        if (Test-Path -LiteralPath ("Env:" + $name)) {
-            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction Stop
-        }
-    }
+    New-Item -ItemType Directory -Force -Path $profileDirectory, $stateDirectory | Out-Null
     $env:TUNNEL_CLIENT_PROFILE_DIR = $profileDirectory
     $env:TUNNEL_CLIENT_STATE_DIR = $stateDirectory
 }
 
 function Initialize-PowerShellMcpNodeEnvironment {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$NodeDirectory,
-        [Parameter(Mandatory)][string]$RuntimeRoot,
-        [switch]$Portable
-    )
-
-    Assert-PowerShellMcpTrustedPath -Path $NodeDirectory -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-    if (-not $Portable) {
-        Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
-    }
-    $windowsRoot = Get-PowerShellMcpWindowsRoot
-    $system32Path = Join-Path $windowsRoot "System32"
-    $commandProcessor = Join-Path $system32Path "cmd.exe"
-    Assert-PowerShellMcpTrustedExecutable -Path $commandProcessor -AllowedRoots @($windowsRoot) | Out-Null
-    $temporaryDirectory = Join-Path $RuntimeRoot "temp"
-    if (-not (Test-Path -LiteralPath $temporaryDirectory -PathType Container)) {
-        throw "Le dossier temporaire du runtime est absent : $temporaryDirectory"
-    }
-    if (-not $Portable) {
-        Assert-PowerShellMcpTrustedPath -Path $temporaryDirectory -AllowedRoots @($RuntimeRoot) | Out-Null
-    }
-
-    $powerShellDirectory = Join-Path $system32Path "WindowsPowerShell\v1.0"
-    Assert-PowerShellMcpTrustedPath -Path $powerShellDirectory -AllowedRoots @($windowsRoot) | Out-Null
-    $env:PATH = [string]::Join(";", @($NodeDirectory, $system32Path, $powerShellDirectory, $windowsRoot))
-    $env:TEMP = $temporaryDirectory
-    $env:TMP = $temporaryDirectory
-    $env:COMSPEC = $commandProcessor
-    $env:PATHEXT = ".COM;.EXE;.BAT;.CMD"
-    $environmentVariables = @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in @("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY") })
-    foreach ($environmentVariable in $environmentVariables) {
-        Remove-Item -LiteralPath ("Env:" + $environmentVariable.Name) -ErrorAction Stop
-    }
-    $env:NODE_TLS_REJECT_UNAUTHORIZED = "1"
+    param([Parameter(Mandatory)][string]$NodeDirectory, [Parameter(Mandatory)][string]$RuntimeRoot)
+    # Keep the user's normal Windows environment unchanged.
+    $null = $NodeDirectory
+    $null = $RuntimeRoot
+    return
 }
 
 function Install-PowerShellMcpRuntime {
@@ -422,41 +376,25 @@ function Install-PowerShellMcpRuntime {
 
 function Resolve-PowerShellMcpNodeRuntime {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$RuntimeRoot,
-        [string[]]$CandidatePaths,
-        [switch]$Portable
-    )
-
-    $programFilesRoots = Get-PowerShellMcpProgramFilesRootCollection
-    if ($PSBoundParameters.ContainsKey("CandidatePaths")) {
-        $detectedPaths = $CandidatePaths
-    }
+    param([Parameter(Mandatory)][string]$RuntimeRoot, [string[]]$CandidatePaths, [switch]$Portable)
+    if ($PSBoundParameters.ContainsKey("CandidatePaths")) { $detectedPaths = $CandidatePaths }
     else {
         $nodeCommands = @(Get-Command "node.exe" -CommandType Application -All -ErrorAction Stop)
         $detectedPaths = @($nodeCommands | ForEach-Object { $_.Source })
     }
     foreach ($candidatePath in $detectedPaths) {
-        if (-not (Test-PowerShellMcpPathWithinRoot -Path $candidatePath -AllowedRoots $programFilesRoots)) {
-            Write-Information -MessageData "Node.js détecté à $candidatePath ignoré : l'installation n'est pas située sous Program Files." -InformationAction Continue
-            continue
-        }
-        $nodePath = Assert-PowerShellMcpTrustedExecutable -Path $candidatePath -AllowedRoots $programFilesRoots
+        if ([string]::IsNullOrWhiteSpace($candidatePath) -or -not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { continue }
+        $nodePath = [IO.Path]::GetFullPath($candidatePath)
         $npmPath = Join-Path (Split-Path -Parent $nodePath) "npm.cmd"
-        if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { throw "npm.cmd est absent du dossier du Node.js protégé : $npmPath" }
-        Assert-PowerShellMcpTrustedExecutable -Path $npmPath -AllowedRoots $programFilesRoots | Out-Null
-        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $nodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
+        if (-not (Test-Path -LiteralPath $npmPath -PathType Leaf)) { continue }
         $versionOutput = (& $nodePath --version).Trim()
-        if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") {
-            throw "La version du Node.js protégé n'a pas pu être vérifiée : $nodePath"
-        }
+        if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "^v(?<version>\d+\.\d+\.\d+)$") { continue }
         $version = [version]$Matches.version
-        if ($version -lt [version]"22.0.0") { throw "Node.js 22 ou supérieur est requis dans Program Files. Version détectée : $versionOutput" }
+        if ($version -lt [version]"22.0.0") { continue }
         return [pscustomobject]@{ NodePath = $nodePath; NpmPath = $npmPath; Version = $versionOutput }
     }
-    throw "Aucun Node.js 22 ou supérieur dans un emplacement protégé sous Program Files n'a été détecté. Installez Node.js pour tous les utilisateurs, puis relancez Setup.cmd."
+    throw "Node.js 22 ou supérieur avec npm.cmd est introuvable dans PATH. Installez Node.js ou ajoutez son dossier au PATH, puis relancez Setup.cmd."
 }
-
 function Get-PowerShellMcpVersionStatus {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$VersionOutput)

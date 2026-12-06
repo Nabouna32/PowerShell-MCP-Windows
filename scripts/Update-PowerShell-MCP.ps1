@@ -3,8 +3,6 @@
 param(
     [Parameter(Mandatory)][string]$RuntimeRoot,
     [Parameter(Mandatory)][string]$AppRoot,
-    [Parameter(Mandatory)][string]$NodePath,
-    [Parameter(Mandatory)][string]$NpmPath,
     [Parameter(Mandatory)][string]$ModulePath,
     [string]$MinimumVersion,
     [switch]$Portable,
@@ -13,6 +11,8 @@ param(
 )
 $ErrorActionPreference = "Stop"
 Import-Module -Name $ModulePath -Force
+$nodeRuntime = Resolve-PowerShellMcpNodeRuntime -RuntimeRoot $RuntimeRoot -Portable:$Portable
+$script:NpmPath = $nodeRuntime.NpmPath
 
 function Write-UpdateMessage {
     param([Parameter(Mandatory)][string]$Message)
@@ -140,7 +140,7 @@ function Get-TunnelClientUpdateBinary {
 }
 
 function Install-VerifiedRelease {
-    param([string]$ExtractedRoot, [string]$StageRoot, [string]$Version)
+    param([string]$ExtractedRoot, [string]$StageRoot, [switch]$Portable)
     $stageApp = Join-Path $StageRoot "application"
     if (-not $Portable) {
         New-Item -ItemType Directory -Path $stageApp -Force | Out-Null
@@ -149,41 +149,29 @@ function Install-VerifiedRelease {
     }
     else { $stageApp = $ExtractedRoot }
 
-    Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-    Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
     $npmConfigPath = Join-Path $stageApp ".npmrc"
     $npmCachePath = Join-Path $stageApp ".npm-cache"
     [IO.File]::WriteAllText($npmConfigPath, ("registry=https://registry.npmjs.org/" + [Environment]::NewLine + "strict-ssl=true" + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
     New-Item -ItemType Directory -Path $npmCachePath -Force | Out-Null
-    $originalEnvironment = @{}
-    $environmentNames = @("PATH", "COMSPEC", "PATHEXT", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_NO_VERIFY")
-    foreach ($variable in Get-ChildItem Env:) {
-        if ($variable.Name -match "^(NODE_|NPM_CONFIG_)" -or $variable.Name -in $environmentNames) {
-            $originalEnvironment[$variable.Name] = $variable.Value
-        }
-    }
+    $npmEnvironmentNames = @("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE", "NPM_CONFIG_REGISTRY")
+    $originalNpmEnvironment = @{}
+    foreach ($name in $npmEnvironmentNames) { if (Test-Path -LiteralPath ("Env:" + $name)) { $originalNpmEnvironment[$name] = (Get-Item -LiteralPath ("Env:" + $name)).Value } }
     try {
-        Initialize-PowerShellMcpNodeEnvironment -NodeDirectory (Split-Path -Parent $NodePath) -RuntimeRoot $RuntimeRoot -Portable:$Portable
         $env:NPM_CONFIG_USERCONFIG = $npmConfigPath
         $env:NPM_CONFIG_GLOBALCONFIG = $npmConfigPath
         $env:NPM_CONFIG_CACHE = $npmCachePath
         $env:NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
-        $env:NPM_CONFIG_STRICT_SSL = "true"
-        $env:NPM_CONFIG_AUDIT = "false"
-        $env:NPM_CONFIG_FUND = "false"
         Push-Location $stageApp
         try {
-            & $NpmPath ci --ignore-scripts --no-audit --no-fund
+            & $script:NpmPath ci --no-audit --no-fund
             if ($LASTEXITCODE -ne 0) { throw "La préparation des dépendances de la nouvelle version a échoué avec le code $LASTEXITCODE." }
         }
         finally { Pop-Location }
     }
     finally {
-        foreach ($variable in @(Get-ChildItem Env: | Where-Object { $_.Name -match "^(NODE_|NPM_CONFIG_)" -or $_.Name -in $environmentNames })) {
-            Remove-Item -LiteralPath ("Env:" + $variable.Name) -ErrorAction Stop
-        }
-        foreach ($name in $originalEnvironment.Keys) {
-            Set-Item -Path ("Env:" + $name) -Value $originalEnvironment[$name] -ErrorAction Stop
+        foreach ($name in $npmEnvironmentNames) {
+            Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
+            if ($originalNpmEnvironment.ContainsKey($name)) { Set-Item -Path ("Env:" + $name) -Value $originalNpmEnvironment[$name] }
         }
     }
 
@@ -217,24 +205,7 @@ function Install-VerifiedRelease {
             $completed.Add([pscustomobject]@{ Target = $replacement.Target; Backup = $backupPath; HadBackup = $hadBackup })
             Move-Item -LiteralPath $replacement.Source -Destination $replacement.Target
         }
-        if ($Portable) {
-            $markerPath = Join-Path $RuntimeRoot "portable.json"
-            $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
-            if ($marker.mode -ne "portable") { throw "Le marqueur portable a changé pendant la mise à jour." }
-            $marker.version = $Version
-            $markerTemporaryPath = $markerPath + "." + [guid]::NewGuid().ToString("N") + ".tmp"
-            try {
-                $marker | ConvertTo-Json | Set-Content -LiteralPath $markerTemporaryPath -Encoding UTF8
-                Move-Item -LiteralPath $markerTemporaryPath -Destination $markerPath -Force
-            }
-            finally {
-                if (Test-Path -LiteralPath $markerTemporaryPath -PathType Leaf) { Remove-Item -LiteralPath $markerTemporaryPath -Force }
-            }
-        }
-        else {
-            Protect-PowerShellMcpRuntime -Path $RuntimeRoot
-            Assert-PowerShellMcpTrustedPath -Path $RuntimeRoot -AllowedRoots @((Get-PowerShellMcpProgramFilesRoot)) | Out-Null
-        }
+        # The portable folder is the only supported installation layout.
     }
     catch {
         $updateError = $_
@@ -258,8 +229,6 @@ function Install-VerifiedRelease {
 
 if ($LoadFunctionsOnly) { return }
 
-Assert-PowerShellMcpTrustedExecutable -Path $NodePath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
-Assert-PowerShellMcpTrustedExecutable -Path $NpmPath -AllowedRoots (Get-PowerShellMcpProgramFilesRootCollection) | Out-Null
 $script:preserveUpdateWorkRoot = $false
 $currentPackagePath = Join-Path $AppRoot "package.json"
 if (-not (Test-Path -LiteralPath $currentPackagePath -PathType Leaf)) { throw "Le manifeste de version installé est absent : $currentPackagePath" }
@@ -276,7 +245,7 @@ if (-not $Portable) {
 }
 
 try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $releaseApiUrl = "https://api.github.com/repos/Nabouna32/PowerShell-MCP-Windows/releases/latest"
     try {
         $release = Invoke-RestMethod -Uri $releaseApiUrl -Headers @{ Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" } -UserAgent "PowerShell-MCP-Windows-Updater" -Method Get -TimeoutSec 15
@@ -336,7 +305,7 @@ try {
     $extractedRoot = Join-Path $updateWorkRoot "extracted"
     New-Item -ItemType Directory -Path $extractedRoot -Force | Out-Null
     Expand-VerifiedReleaseArchive -ArchivePath $archivePath -Destination $extractedRoot -Version $latestVersionText
-    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Version $latestVersionText
+    Install-VerifiedRelease -ExtractedRoot $extractedRoot -StageRoot $updateWorkRoot -Portable:$Portable
     Write-UpdateMessage "Mise à jour $latestVersionText installée. Redémarrage du MCP avec les nouveaux fichiers."
     exit 10
 }

@@ -6,7 +6,6 @@ npm-debug.log*
 *.local.json
 *.dpapi
 .tunnel-client/
-portable.json
 .powershell-mcp-data/
 bin/
 profiles/
