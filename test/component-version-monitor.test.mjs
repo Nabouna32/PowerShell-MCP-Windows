@@ -140,7 +140,17 @@ test("updateTunnelClientManifest refuse un asset absent ou un hash incohérent",
   };
   await assert.rejects(
     updateTunnelClientManifest(currentTunnelClient, missingAssetRelease, fetch),
-    /Asset officiel absent/
+    /Un seul asset officiel est attendu/
+  );
+
+  const duplicateAssetRelease = createTunnelRelease("v0.0.23", {
+    amd64: "c".repeat(64),
+    arm64: "d".repeat(64)
+  });
+  duplicateAssetRelease.assets.push({ ...duplicateAssetRelease.assets[0] });
+  await assert.rejects(
+    updateTunnelClientManifest(currentTunnelClient, duplicateAssetRelease, fetch),
+    /Un seul asset officiel est attendu/
   );
 
   const bytes = Buffer.from("archive incorrecte");
