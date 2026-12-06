@@ -171,6 +171,7 @@ if ($isInstalledRuntime) {
     Assert-PowerShellMcpTrustedExecutable -Path $PSCommandPath -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -AllowedRoots @($runtimeRoot) | Out-Null
+    Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "Update-PowerShell-MCP.ps1") -AllowedRoots @($runtimeRoot) | Out-Null
     Assert-PowerShellMcpTrustedExecutable -Path (Join-Path $PSScriptRoot "component-versions.json") -AllowedRoots @($runtimeRoot) | Out-Null
 }
 
@@ -207,9 +208,28 @@ else {
             Remove-Item -LiteralPath $portableMarkerPath -Force
         }
         if ($hasInstalledRuntime) {
-            $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
-            & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
-            exit $LASTEXITCODE
+            $sourcePackage = Get-Content -LiteralPath (Join-Path $sourceRoot "package.json") -Raw | ConvertFrom-Json
+            $installedPackagePath = Join-Path (Join-Path $runtimeRoot "app") "package.json"
+            if (-not (Test-Path -LiteralPath $installedPackagePath -PathType Leaf)) {
+                throw "Le manifeste de l'installation existante est absent : $installedPackagePath"
+            }
+            $installedPackage = Get-Content -LiteralPath $installedPackagePath -Raw | ConvertFrom-Json
+            if ($sourcePackage.version -notmatch "^\d+\.\d+\.\d+$" -or $installedPackage.version -notmatch "^\d+\.\d+\.\d+$") {
+                throw "La version de l'installation ou de l'archive source est invalide."
+            }
+            if ([version]$sourcePackage.version -gt [version]$installedPackage.version) {
+                Write-Information -MessageData "Une version plus récente a été détectée dans le dossier sélectionné : $($sourcePackage.version)." -InformationAction Continue
+                Write-Warning "Cette mise à jour initiale exécute le Setup de l'archive sélectionnée avec élévation. Utilisez uniquement une Release officielle téléchargée depuis GitHub."
+                $upgradeChoice = Read-Host -Prompt "Mettre à jour l'installation Program Files depuis cette Release ? (O/N)"
+                if ($upgradeChoice -notin @("O", "o", "Oui", "oui")) {
+                    throw "La mise à jour initiale a été annulée."
+                }
+            }
+            else {
+                $selectedExecutable = Resolve-PowerShellMcpExecutable -Configuration ([pscustomobject]@{})
+                & $selectedExecutable -NoLogo -NoProfile -ExecutionPolicy Bypass -File $installedSetupScript -WaitAtEnd
+                exit $LASTEXITCODE
+            }
         }
     }
     else {
