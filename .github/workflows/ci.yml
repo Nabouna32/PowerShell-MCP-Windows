@@ -72,8 +72,8 @@ jobs:
           if (-not $updateContent.Contains("Continuer avec la version")) {
             throw "Le vérificateur doit demander confirmation avant de continuer après un échec."
           }
-          if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Unprotect-LocalSecret -Path $secretPath")) {
-            throw "La mise à jour initiale doit préserver la configuration et le secret DPAPI existants."
+          if (-not $setupContent.Contains("upgradeExistingRuntime") -or -not $setupContent.Contains("Update-PowerShell-MCP.ps1") -or -not $setupContent.Contains("-Confirmed")) {
+            throw "La première transition Program Files doit utiliser le même updater transactionnel après confirmation."
           }
           if (-not $setupContent.Contains("Install-PowerShellMcpRuntime") -or -not $setupContent.Contains("Initialize-PowerShellMcpTunnelEnvironment") -or -not $setupContent.Contains("Initialize-PowerShellMcpNodeEnvironment")) {
             throw "Setup doit installer le runtime, neutraliser l'environnement Node et sélectionner les profils tunnel protégés."
