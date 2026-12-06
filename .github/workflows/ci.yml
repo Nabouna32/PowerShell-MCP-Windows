@@ -123,7 +123,7 @@ jobs:
       - name: Vérifier les hooks d'installation npm
         shell: pwsh
         run: |
-          node -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); const packages = Object.entries(lock.packages || {}).filter(([, item]) => item.hasInstallScript === true); const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); const hooks = ["preinstall", "install", "postinstall", "prepare"].filter(name => Object.prototype.hasOwnProperty.call(pkg.scripts || {}, name)); if (packages.length || hooks.length) { throw new Error("Un hook d'installation npm est présent ; une revue de sécurité est requise avant l'installation élevée."); }'
+          node -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); const packages = Object.entries(lock.packages || {}).filter(([, item]) => item.hasInstallScript === true); const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); const hooks = ["preinstall", "install", "postinstall", "prepare"].filter(name => Object.prototype.hasOwnProperty.call(pkg.scripts || {}, name)); if (packages.length || hooks.length) { throw new Error("Un hook npm est present ; revue de securite requise."); }'
           if ($LASTEXITCODE -ne 0) {
             throw "La vérification des scripts d'installation npm a échoué."
           }
