@@ -2,18 +2,11 @@
 param([switch]$WaitAtEnd, [switch]$LoadFunctionsOnly)
 $ErrorActionPreference = "Stop"
 $sourceRoot = Split-Path -Parent $PSScriptRoot
-$runtimeRoot = $sourceRoot
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Windows.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "PowerShell-MCP-Presentation.psm1") -Force
 
-$appRoot = $runtimeRoot
-$localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
-$secretDirectory = Join-Path $localRoot "secrets"
-$secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
-$configPath = Join-Path $localRoot "config.json"
-$binaryDirectory = Join-Path $runtimeRoot "bin"
 $profileName = "powershell-recovery"
 
 function Install-NodeDependency {
@@ -55,13 +48,6 @@ function Get-ZipEntrySha256 {
     }
 }
 
-function Select-PowerShellExecutable {
-    [CmdletBinding()]
-    param()
-
-    return Resolve-PowerShellMcpExecutable
-}
-
 if ($LoadFunctionsOnly) {
     return
 }
@@ -75,9 +61,8 @@ if ($null -ne $hostExitCode) {
 }
 
 $runtimeRoot = $sourceRoot
-$appRoot = $sourceRoot
+$appRoot = $runtimeRoot
 $localRoot = Join-Path $runtimeRoot ".powershell-mcp-data"
-
 $binaryDirectory = Join-Path $runtimeRoot "bin"
 $secretDirectory = Join-Path $localRoot "secrets"
 $secretPath = Join-Path $secretDirectory "control-plane-api-key.dpapi"
@@ -87,7 +72,6 @@ $runtimeLock = Enter-PowerShellMcpRuntimeLock -Path (Join-Path $localRoot "runti
 try {
     Write-Information -MessageData "=== Installation PowerShell MCP Windows ===" -InformationAction Continue
 
-    $appRoot = $runtimeRoot
     $nodeRuntime = Resolve-PowerShellMcpNodeRuntime
     $nodePath = $nodeRuntime.NodePath
     $npmPath = $nodeRuntime.NpmPath
@@ -102,7 +86,6 @@ try {
     }
     Initialize-PowerShellMcpTunnelEnvironment -RuntimeRoot $runtimeRoot
 
-    New-Item -ItemType Directory -Force -Path $localRoot, $secretDirectory, $binaryDirectory | Out-Null
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if ([string]::IsNullOrWhiteSpace($architecture)) {
         $architecture = $env:PROCESSOR_ARCHITECTURE
@@ -113,7 +96,7 @@ try {
         default { throw "Architecture Windows non prise en charge : $architecture" }
     }
 
-    $powerShellExecutable = Select-PowerShellExecutable
+    $powerShellExecutable = Resolve-PowerShellMcpExecutable
 
     $componentManifestPath = Join-Path (Join-Path $runtimeRoot "scripts") "component-versions.json"
     if (-not (Test-Path -LiteralPath $componentManifestPath -PathType Leaf)) {
@@ -227,20 +210,12 @@ try {
         $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
-        try {
-            $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
-        }
-        finally {
-        }
+        $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
 
-        try {
-            $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
-        }
-        finally {
-        }
+        $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
         if ($doctorExitCode -ne 0) {
             throw "Le diagnostic tunnel-client a échoué. Lire les détails ci-dessus avant de relancer Setup.cmd."
         }
