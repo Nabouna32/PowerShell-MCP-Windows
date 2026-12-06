@@ -603,7 +603,7 @@ function Resolve-PowerShellMcpExecutable {
             }
             $trustedCandidatePath = Assert-PowerShellMcpTrustedExecutable -Path $fullCandidatePath -AllowedRoots $trustedRoots
             $signature = Get-AuthenticodeSignature -FilePath $trustedCandidatePath -ErrorAction Stop
-            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") {
+            if ($signature.Status -ne "Valid" -or $null -eq $signature.SignerCertificate -or -not (Test-MicrosoftPowerShellSigner -Certificate $signature.SignerCertificate)) {
                 Write-Information -MessageData "PowerShell détecté à $fullCandidatePath ignoré : signature Microsoft absente ou invalide." -InformationAction Continue
                 continue
             }
