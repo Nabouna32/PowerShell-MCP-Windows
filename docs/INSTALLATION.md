@@ -134,7 +134,7 @@ Le mode portable ne copie pas le programme dans Program Files et n'applique pas 
 
 Dans les deux modes, Node.js doit provenir d'une installation machine sous Program Files et les commandes MCP sont lancées avec élévation administrateur. Les profils et l'état du tunnel sont stockés dans le dossier d'exécution du mode choisi. Les données locales ne doivent pas être ajoutées au dépôt Git ni partagées dans une issue.
 
-Le workflow quotidien peut proposer un nouveau manifeste tunnel-client par PR, mais ne modifie pas encore le runtime d'un PC. Le mécanisme de mise à jour validé dans l'issue [#39](https://github.com/Nabouna32/PowerShell-MCP-Windows/issues/39) sera livré dans une PR ultérieure.
+Le workflow quotidien peut proposer un nouveau manifeste tunnel-client par PR sans fusion automatique. Le runtime installé vérifie les Releases au démarrage et propose l'installation après confirmation ; le parcours et la première transition sont décrits dans la section « Mises à jour » ci-dessus.
 
 ## Variable d'environnement facultative
 
