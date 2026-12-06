@@ -53,7 +53,7 @@ Pour les détails, les emplacements locaux, les contrôles et le dépannage, con
 |---|---|---|
 | `script` | chaîne obligatoire | Script PowerShell à exécuter. |
 | `workingDirectory` | chaîne facultative | Chemin facultatif ; s'il est fourni, il doit désigner un répertoire existant. Le répertoire courant du serveur est utilisé s'il est omis. |
-| `timeoutSeconds` | entier facultatif | Délai de 1 à 3600 secondes ; 90 par défaut. |
+| `timeoutSeconds` | entier facultatif | Délai de 1 à 3600 secondes ; 300 par défaut (5 minutes). |
 
 La sortie standard et la sortie d'erreur sont renvoyées dans le résultat MCP. Un code de sortie non nul ou un timeout est signalé comme une erreur d'exécution.
 
