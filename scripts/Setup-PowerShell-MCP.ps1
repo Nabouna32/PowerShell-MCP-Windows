@@ -278,18 +278,26 @@ try {
         $mcpCommand = Get-McpCommandLine -NodePath $nodePath -ServerPath $serverPath
 
         $binaryPath = Join-Path $binaryDirectory "tunnel-client.exe"
-        $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        try {
+            $initExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("init", "--sample", "sample_mcp_stdio_local", "--profile", $profileName, "--tunnel-id", $tunnelId, "--mcp-command", $mcpCommand, "--control-plane-api-key-ref", "env:CONTROL_PLANE_API_KEY", "--force") -Component "INSTALLATION"
+        }
+        finally {
+            Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+            Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        }
         Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
-        Assert-PowerShellMcpTrustedPath -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
+        Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
         if ($initExitCode -ne 0) {
             throw "La création du profil tunnel-client a échoué."
         }
 
-        $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
-        Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        try {
+            $doctorExitCode = Invoke-TunnelClientWithPresentation -CommandPath $binaryPath -Arguments @("doctor", "--profile", $profileName, "--explain") -Component "DIAGNOSTIC"
+        }
+        finally {
+            Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "profiles")
+            Protect-PowerShellMcpRuntime -Path (Join-Path $runtimeRoot "state")
+        }
         Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "profiles") -AllowedRoots @($runtimeRoot) | Out-Null
         Assert-PowerShellMcpTrustedTree -Path (Join-Path $runtimeRoot "state") -AllowedRoots @($runtimeRoot) | Out-Null
         if ($doctorExitCode -ne 0) {
